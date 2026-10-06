@@ -234,7 +234,7 @@ const ARMUS_I18N_EN = {
   "about.storyText2": "Today, ARMUS has become Turkey's English-learning platform, matching thousands of students with the right teacher.",
   "about.teamLabel": "OUR TEAM",
   "about.teamTitle": "Meet the team.",
-  "about.chiefOfStaffTitle": "Chief of Staff",
+  "about.eduCoordinatorTitle": "Education Coordinator",
   "about.closingTitle": "Join our community too.",
   "about.closingCta": "Find Your Teacher →",
 
