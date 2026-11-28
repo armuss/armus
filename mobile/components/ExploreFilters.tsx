@@ -646,7 +646,7 @@ const styles = StyleSheet.create({
   grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 14 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   sheetTitle: { flex: 1, fontFamily: fonts.display, fontSize: 21, color: colors.ink, letterSpacing: -0.4 },
-  bigValue: { fontFamily: fonts.display, fontSize: 30, color: colors.goldText, letterSpacing: -0.6 },
+  bigValue: { fontFamily: fonts.display, fontSize: 30, color: colors.red, letterSpacing: -0.6 },
   hint: { fontFamily: fonts.body, fontSize: 12.5, color: colors.muted, marginTop: 2, marginBottom: 6 },
   slider: { height: 44, justifyContent: 'center', marginTop: 6, marginHorizontal: 13 },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.border },
