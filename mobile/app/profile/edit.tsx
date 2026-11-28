@@ -232,7 +232,7 @@ export default function EditProfile() {
   if (loading) {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
-        <ActivityIndicator color={colors.red} />
+        <ActivityIndicator color={colors.goldText} />
       </SafeAreaView>
     );
   }

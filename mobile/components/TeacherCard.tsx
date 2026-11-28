@@ -34,7 +34,7 @@ export default function TeacherCard({ teacher, width, onPress, isFavorite, onTog
           style={styles.heart}
           accessibilityLabel={isFavorite ? t("Favorilerden çıkar") : t("Favorilere ekle")}
         >
-          <Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={17} color={isFavorite ? colors.red : colors.ink} />
+          <Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={17} color={isFavorite ? colors.red : '#0a0a0a'} />
         </Pressable>
       )}
       <View style={styles.text}>
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  ratingText: { fontFamily: fonts.bodyExtraBold, fontSize: 11.5, color: colors.ink },
+  ratingText: { fontFamily: fonts.bodyExtraBold, fontSize: 11.5, color: '#0a0a0a' },
   heart: {
     position: 'absolute',
     right: 8,
