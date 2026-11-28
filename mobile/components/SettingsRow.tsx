@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   rowLine: { borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
   rowIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.redSoft },
-  rowIconDanger: { backgroundColor: colors.errorSoft },
+  rowIconDanger: { backgroundColor: '#fbeceb' },
   rowLabel: { fontFamily: fonts.bodySemibold, fontSize: 14.5, color: colors.ink, flexShrink: 1 },
   rowValue: { marginLeft: 'auto', flexShrink: 1, fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted, maxWidth: '50%' },
 });

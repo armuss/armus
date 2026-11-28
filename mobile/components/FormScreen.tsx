@@ -48,7 +48,7 @@ const styles = StyleSheet.create({
     height: 50,
     borderRadius: 15,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: '#e8ddcc',
     backgroundColor: colors.panel,
     paddingHorizontal: 15,
     fontFamily: fonts.body,

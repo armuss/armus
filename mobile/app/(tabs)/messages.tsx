@@ -72,7 +72,7 @@ export default function Messages() {
         // while the list loaded
         <View style={[styles.list, styles.clip]}>
           <ScrollBand height={0} />
-          <ActivityIndicator color={colors.goldText} style={{ marginTop: 60 }} />
+          <ActivityIndicator color={colors.red} style={{ marginTop: 60 }} />
         </View>
       ) : loadError && !conversations.length ? (
         <View style={[styles.list, styles.clip]}>
