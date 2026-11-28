@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontFamily: fonts.body,
     fontSize: 14.5,
-    color: 'rgba(250,245,226,0.85)',
+    color: 'rgba(255,255,255,0.85)',
     marginTop: 8,
     marginBottom: 64,
     textAlign: 'center',

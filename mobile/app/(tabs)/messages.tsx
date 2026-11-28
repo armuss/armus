@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   sub: {
     fontFamily: fonts.bodyMedium,
     fontSize: 13.5,
-    color: 'rgba(250,245,226,0.85)',
+    color: 'rgba(255,255,255,0.85)',
     marginTop: 4,
   },
   listContent: {

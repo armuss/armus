@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
   backText: {
     fontFamily: fonts.bodySemibold,
     fontSize: 13.5,
-    color: 'rgba(250,245,226,0.85)',
+    color: 'rgba(255,255,255,0.85)',
   },
   screenTitle: {
     fontFamily: fonts.display,
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
   photoRule: {
     fontFamily: fonts.bodyMedium,
     fontSize: 11.5,
-    color: 'rgba(250,245,226,0.8)',
+    color: 'rgba(255,255,255,0.8)',
     marginTop: 2,
   },
   photoEditText: {
