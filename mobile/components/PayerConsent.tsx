@@ -34,5 +34,5 @@ const styles = StyleSheet.create({
   boxChecked: { backgroundColor: colors.red, borderColor: colors.red },
   tick: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.onRed },
   text: { flex: 1, fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.muted },
-  link: { fontFamily: fonts.bodySemibold, color: colors.red, textDecorationLine: 'underline' },
+  link: { fontFamily: fonts.bodySemibold, color: colors.goldText, textDecorationLine: 'underline' },
 });

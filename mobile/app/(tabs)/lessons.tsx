@@ -631,7 +631,7 @@ export default function Lessons() {
       {loading ? (
         <View style={styles.list}>
           <ScrollBand height={0} />
-          <ActivityIndicator color={colors.red} style={{ marginTop: 60 }} />
+          <ActivityIndicator color={colors.goldText} style={{ marginTop: 60 }} />
         </View>
       ) : (
         <ScrollView
@@ -966,11 +966,11 @@ const styles = StyleSheet.create({
   agHour: { width: 46, fontFamily: fonts.bodyBold, fontSize: 13, color: colors.faint, paddingTop: 13 },
   // a regular lesson is champagne, a trial petrol - the website's colours
   agCard: { flex: 1, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border, borderLeftWidth: 4, borderLeftColor: colors.champagneDeep },
-  agCardTrial: { backgroundColor: '#eef5f4', borderColor: '#cfe3e0', borderLeftColor: colors.petrol },
+  agCardTrial: { backgroundColor: colors.petrolSoft, borderColor: '#2c5a55', borderLeftColor: colors.petrol },
   agTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   agTitle: { fontFamily: fonts.bodyExtraBold, fontSize: 15, color: colors.ink },
   agSub: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted, marginTop: 2 },
-  dots: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.8)', alignItems: 'center', justifyContent: 'center' },
+  dots: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(250,245,226,0.12)', alignItems: 'center', justifyContent: 'center' },
   agJoin: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -983,7 +983,7 @@ const styles = StyleSheet.create({
   },
   agJoinText: { fontFamily: fonts.bodyExtraBold, fontSize: 13.5, color: colors.onRed },
   agEmpty: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.champagneDeep, borderRadius: 18, padding: 16, alignItems: 'center' },
-  agEmptyText: { fontFamily: fonts.bodySemibold, fontSize: 13.5, color: '#9a9a9a' },
+  agEmptyText: { fontFamily: fonts.bodySemibold, fontSize: 13.5, color: colors.faint },
   laterTitle: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.faint, letterSpacing: 0.5, textTransform: 'uppercase', marginTop: 22, marginBottom: 8 },
   later: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 10, marginBottom: 8 },
   laterDate: { width: 44, alignItems: 'center', backgroundColor: colors.panel2, borderRadius: 12, paddingVertical: 5 },
@@ -991,14 +991,14 @@ const styles = StyleSheet.create({
   laterNum: { fontFamily: fonts.bodyExtraBold, fontSize: 16, color: colors.ink },
   laterName: { fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.ink },
   laterTime: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.muted, marginTop: 1 },
-  laterRequest: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.red, marginTop: 2 },
+  laterRequest: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.goldText, marginTop: 2 },
   hist: { backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: 14, marginBottom: 10 },
   statusPill: { backgroundColor: colors.panel2, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 4 },
-  statusPillCancelled: { backgroundColor: '#fbeceb' },
+  statusPillCancelled: { backgroundColor: colors.errorSoft },
   statusText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.muted },
   statusTextCancelled: { color: colors.error },
   cancelLine: { fontFamily: fonts.bodySemibold, fontSize: 12.5, lineHeight: 18, color: colors.error, marginTop: 8 },
-  requestBox: { marginTop: 10, backgroundColor: '#fff', borderRadius: 12, padding: 10, gap: 8 },
+  requestBox: { marginTop: 10, backgroundColor: colors.panel2, borderRadius: 12, padding: 10, gap: 8 },
   requestText: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18, color: colors.ink },
   requestSlot: { fontFamily: fonts.bodyBold },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -1008,7 +1008,7 @@ const styles = StyleSheet.create({
   smallBtnTextPrimary: { color: colors.onRed },
   sheetShade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 34 },
-  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#ddd', alignSelf: 'center', marginBottom: 14 },
+  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 14 },
   sheetTitle: { fontFamily: fonts.bodyExtraBold, fontSize: 17, color: colors.ink },
   sheetSub: { fontFamily: fonts.bodyMedium, fontSize: 13.5, color: colors.muted, marginTop: 2, marginBottom: 10 },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
