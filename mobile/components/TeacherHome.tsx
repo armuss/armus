@@ -412,7 +412,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyBold,
     fontSize: 11.5,
     letterSpacing: 1,
-    color: 'rgba(250,245,226,0.8)',
+    color: 'rgba(255,255,255,0.8)',
     marginBottom: 8,
   },
   title: {
@@ -431,10 +431,10 @@ const styles = StyleSheet.create({
   // the three numbers sit on the red band: see-through cream tiles
   statCard: {
     flex: 1,
-    backgroundColor: 'rgba(250,245,226,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.14)',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(250,245,226,0.24)',
+    borderColor: 'rgba(255,255,255,0.24)',
     paddingVertical: 14,
     alignItems: 'center',
   },
@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
   statLabel: {
     fontFamily: fonts.body,
     fontSize: 11,
-    color: 'rgba(250,245,226,0.82)',
+    color: 'rgba(255,255,255,0.82)',
     marginTop: 3,
     textAlign: 'center',
   },
@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
   earningsLabel: {
     fontFamily: fonts.bodySemibold,
     fontSize: 12,
-    color: 'rgba(250,245,226,0.8)',
+    color: 'rgba(255,255,255,0.8)',
   },
   earningsValue: {
     fontFamily: fonts.display,

@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyBold,
     fontSize: 11.5,
     letterSpacing: 1,
-    color: 'rgba(250,245,226,0.8)',
+    color: 'rgba(255,255,255,0.8)',
     marginBottom: 8,
   },
   title: {

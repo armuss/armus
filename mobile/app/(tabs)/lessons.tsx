@@ -907,9 +907,9 @@ const styles = StyleSheet.create({
   // on the red band: a see-through cream switch, the open side in cream
   seg: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(250,245,226,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(250,245,226,0.28)',
+    borderColor: 'rgba(255,255,255,0.28)',
     borderRadius: 13,
     padding: 3,
   },
@@ -947,7 +947,7 @@ const styles = StyleSheet.create({
   bannerGo: { backgroundColor: colors.cream, borderRadius: 13, paddingHorizontal: 16, paddingVertical: 11 },
   bannerGoText: { fontFamily: fonts.bodyExtraBold, fontSize: 13.5, color: colors.red },
   bannerSoon: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: 92 },
-  bannerSoonText: { fontFamily: fonts.bodySemibold, fontSize: 11, color: 'rgba(250,245,226,0.78)' },
+  bannerSoonText: { fontFamily: fonts.bodySemibold, fontSize: 11, color: 'rgba(255,255,255,0.78)' },
   emptyBanner: { backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 16, marginBottom: 14 },
   emptyBannerTitle: { fontFamily: fonts.bodyExtraBold, fontSize: 16, color: colors.ink },
   emptyBannerText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted, marginTop: 3 },

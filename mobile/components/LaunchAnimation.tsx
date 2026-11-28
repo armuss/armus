@@ -1,54 +1,42 @@
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { useAuth } from '../lib/auth';
 
 /**
- * The launch animation, played once when the app opens, on top of the
- * first screen:
+ * The launch animation (design L4), played once when the app opens, on top
+ * of the first screen:
  *
- *   1. the still launch screen's black dolphin on white (this layer draws
- *      the very same picture, so the hand-over from the native launch
- *      screen can't be seen)
- *   2. the hand-drawn ARMUS wordmark comes up under it, then goes
- *   3. the dolphin dips, then grows until the app shows through its shape
- *      and it has swallowed the whole screen
+ *   1. the still launch screen: white, with a small red dot in the middle
+ *      (assets/splash-icon.png - this layer draws the very same dot, so the
+ *      hand-over from the native launch screen can't be seen)
+ *   2. the dot opens into a red circle until the whole screen is red
+ *   3. the hand-written ARMUS wordmark comes up on the red, in white
+ *   4. the whole layer fades away and the app shows
  *
- * How it's drawn: a white sheet with a dolphin-shaped hole lies over the
- * app. Under the hole sits a black sheet, so at first the hole reads as a
- * black dolphin. Scaling the white sheet up makes the hole grow; fading
- * the black sheet lets the app show through it. Only transforms and
- * opacity move, so it runs on the native driver and stays smooth while
- * the first screen is still loading.
+ * Only transforms and opacity move, so it runs on the native driver and
+ * stays smooth while the first screen is still loading.
  */
 
 // The still launch image is this many points wide - the same numbers as
 // "imageWidth" for expo-splash-screen in app.json. They have to match, or
-// the dolphin jumps when this layer takes over.
+// the dot jumps when this layer takes over.
 const CANVAS = Platform.OS === 'ios' ? 280 : 200;
-
-// Where things sit on the launch artwork's square canvas
-// (assets/splash-icon.png), as shares of its width.
-const WORDMARK = { left: 247 / 1024, top: 703.5 / 1024, width: 530 / 1024, height: 163 / 1024 };
-// The point deepest inside the dolphin's body, and how far it is from the
-// dolphin's edge. Growing around it is what lets the shape cover the screen.
-const FOCUS = { x: 542 / 1024, y: 322 / 1024 };
-const CLEARANCE = 52 / 1024;
-
-const DIP = 0.83;
-const WHITE = '#ffffff';
+// the red dot's diameter on that 1024-wide launch image
+const DOT = (56 / 1024) * CANVAS;
+const RED = '#8c1c24';
 const NATIVE = Platform.OS !== 'web';
 
-const stencil = require('../assets/launch-stencil.png');
 const wordmark = require('../assets/launch-wordmark.png');
+const WORDMARK_RATIO = 240 / 780;
 
 export default function LaunchAnimation() {
   const { loading } = useAuth();
   const windowSize = useWindowDimensions();
   // this layer's own measured size - on some Android phones the window
   // size leaves out a system bar that the layer itself covers, which would
-  // put the dolphin a few points off the still launch screen's
+  // put the dot a few points off the still launch screen's
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
   const width = box?.width ?? windowSize.width;
   const height = box?.height ?? windowSize.height;
@@ -58,35 +46,16 @@ export default function LaunchAnimation() {
   const started = useRef(false);
   const reduceMotion = useRef(false);
 
-  const wordIn = useRef(new Animated.Value(0)).current;
-  const wordOut = useRef(new Animated.Value(1)).current;
-  const dip = useRef(new Animated.Value(0)).current;
-  const zoom = useRef(new Animated.Value(0)).current;
-  const dark = useRef(new Animated.Value(1)).current;
+  const grow = useRef(new Animated.Value(0)).current;
+  const word = useRef(new Animated.Value(0)).current;
   const sheet = useRef(new Animated.Value(1)).current;
 
-  // the canvas sits in the middle of the screen, like the still launch image
-  const left0 = width / 2 - CANVAS / 2;
-  const top0 = height / 2 - CANVAS / 2;
-  const fx = FOCUS.x * CANVAS;
-  const fy = FOCUS.y * CANVAS;
-  // the white sheet reaches this far from the focus point in every direction,
-  // enough to cover the screen even while the dolphin dips
-  const half = Math.ceil(Math.max(width, height) * 1.4);
-
-  // how much the hole has to grow for the screen's farthest corner to fall
-  // inside the dolphin, with some to spare
-  const zoomScale = useMemo(() => {
-    const focusX = left0 + fx;
-    const focusY = top0 + fy;
-    const farthest = Math.hypot(Math.max(focusX, width - focusX), Math.max(focusY, height - focusY));
-    const target = (farthest / (CLEARANCE * CANVAS)) * 1.25;
-    // the growth speeds up like a camera pushing in: equal steps multiply
-    // the size rather than add to it
-    const steps = 24;
-    const inputRange = Array.from({ length: steps + 1 }, (_, i) => i / steps);
-    return zoom.interpolate({ inputRange, outputRange: inputRange.map((p) => Math.pow(target / DIP, p)) });
-  }, [zoom, left0, top0, fx, fy, width, height]);
+  // the circle is drawn at its full size (enough to cover the screen from
+  // its middle) and starts scaled down to the launch screen's dot - a
+  // small circle blown up would come out blurred at the edge
+  const full = Math.ceil(Math.hypot(width, height) * 1.04);
+  const scale = grow.interpolate({ inputRange: [0, 1], outputRange: [DOT / full, 1] });
+  const wordWidth = Math.min(width * 0.56, 260);
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled()
@@ -106,24 +75,21 @@ export default function LaunchAnimation() {
       return;
     }
 
-    // "reduce motion" is on: no zoom, the launch screen just fades away
+    // "reduce motion" is on: no circle, the launch screen just fades away
     if (reduceMotion.current) {
       Animated.timing(sheet, { toValue: 0, duration: 260, delay: 200, useNativeDriver: NATIVE }).start(() => setDone(true));
       return;
     }
 
-    const ease = Easing.inOut(Easing.cubic);
     Animated.parallel([
-      Animated.timing(wordIn, { toValue: 1, duration: 360, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }),
-      Animated.timing(wordOut, { toValue: 0, delay: 750, duration: 200, easing: ease, useNativeDriver: NATIVE }),
-      Animated.timing(dip, { toValue: 1, delay: 800, duration: 200, easing: ease, useNativeDriver: NATIVE }),
-      Animated.timing(zoom, { toValue: 1, delay: 1000, duration: 650, easing: Easing.poly(1.7), useNativeDriver: NATIVE }),
-      Animated.timing(dark, { toValue: 0, delay: 1060, duration: 340, easing: ease, useNativeDriver: NATIVE }),
+      Animated.timing(grow, { toValue: 1, delay: 120, duration: 820, easing: Easing.inOut(Easing.cubic), useNativeDriver: NATIVE }),
+      Animated.timing(word, { toValue: 1, delay: 760, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }),
+      Animated.timing(sheet, { toValue: 0, delay: 1700, duration: 360, easing: Easing.inOut(Easing.cubic), useNativeDriver: NATIVE }),
     ]).start(() => setDone(true));
   }
 
   // start once the first screen can be drawn for real (sign-in state known)
-  // and this layer is laid out with its stencil on screen - until then the
+  // and this layer is laid out with its wordmark loaded - until then the
   // native launch screen stays up over it
   useEffect(() => {
     if (!loading && artReady && box) begin(true);
@@ -138,62 +104,50 @@ export default function LaunchAnimation() {
 
   if (done) return null;
 
-  const scale = Animated.multiply(dip.interpolate({ inputRange: [0, 1], outputRange: [1, DIP] }), zoomScale);
-
   return (
     <Animated.View
-      style={[StyleSheet.absoluteFill, { opacity: sheet }]}
+      style={[StyleSheet.absoluteFill, styles.white, { opacity: sheet }]}
       onLayout={(e) => setBox({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Animated.View style={[StyleSheet.absoluteFill, styles.dark, { opacity: dark }]} />
-
-      {/* the white sheet: four plain panels around the stencil, all scaled
-          together around the focus point (the middle of this box) */}
       <Animated.View
-        style={{
-          position: 'absolute',
-          left: left0 + fx - half,
-          top: top0 + fy - half,
-          width: half * 2,
-          height: half * 2,
-          transform: [{ scale }],
-        }}
-      >
-        <View style={[styles.white, { left: 0, right: 0, top: 0, height: half - fy + 1 }]} />
-        <View style={[styles.white, { left: 0, right: 0, top: half - fy + CANVAS - 1, bottom: 0 }]} />
-        <View style={[styles.white, { left: 0, top: half - fy, width: half - fx + 1, height: CANVAS }]} />
-        <View style={[styles.white, { left: half - fx + CANVAS - 1, right: 0, top: half - fy, height: CANVAS }]} />
-        <Image
-          source={stencil}
+        style={[
+          styles.circle,
+          {
+            left: width / 2 - full / 2,
+            top: height / 2 - full / 2,
+            width: full,
+            height: full,
+            borderRadius: full / 2,
+            transform: [{ scale }],
+          },
+        ]}
+      />
+      <View style={styles.center} pointerEvents="none">
+        <Animated.Image
+          source={wordmark}
+          fadeDuration={0}
           onLoad={() => {
             artReadyNow.current = true;
             setArtReady(true);
           }}
-          fadeDuration={0}
-          style={{ position: 'absolute', left: half - fx, top: half - fy, width: CANVAS, height: CANVAS }}
+          resizeMode="contain"
+          style={{
+            width: wordWidth,
+            height: wordWidth * WORDMARK_RATIO,
+            tintColor: '#ffffff',
+            opacity: word,
+            transform: [{ scale: word.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }],
+          }}
         />
-      </Animated.View>
-
-      <Animated.Image
-        source={wordmark}
-        fadeDuration={0}
-        style={{
-          position: 'absolute',
-          left: left0 + WORDMARK.left * CANVAS,
-          top: top0 + WORDMARK.top * CANVAS,
-          width: WORDMARK.width * CANVAS,
-          height: WORDMARK.height * CANVAS,
-          opacity: Animated.multiply(wordIn, wordOut),
-          transform: [{ translateY: wordIn.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
-        }}
-      />
+      </View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  dark: { backgroundColor: '#0a0a0a' },
-  white: { position: 'absolute', backgroundColor: WHITE },
+  white: { backgroundColor: '#ffffff' },
+  circle: { position: 'absolute', backgroundColor: RED },
+  center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
 });

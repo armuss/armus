@@ -616,7 +616,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
   },
   timeMine: {
-    color: 'rgba(250,245,226,0.6)',
+    color: 'rgba(255,255,255,0.6)',
   },
   errorBox: {
     flex: 1,

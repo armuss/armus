@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
   avatarFallback: { alignItems: 'center', justifyContent: 'center' },
   avatarInitial: { fontFamily: fonts.display, fontSize: 30, color: colors.red },
   name: { fontFamily: fonts.display, fontSize: 21, color: colors.onRed, marginTop: 10, letterSpacing: -0.5, textAlign: 'center' },
-  roleLine: { fontFamily: fonts.bodyMedium, fontSize: 13, color: 'rgba(250,245,226,0.85)', marginTop: 3 },
+  roleLine: { fontFamily: fonts.bodyMedium, fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 3 },
   editPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -328,9 +328,9 @@ const styles = StyleSheet.create({
     height: 32,
     paddingHorizontal: 12,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(250,245,226,0.16)',
+    backgroundColor: 'rgba(255,255,255,0.16)',
     borderWidth: 1,
-    borderColor: 'rgba(250,245,226,0.3)',
+    borderColor: 'rgba(255,255,255,0.3)',
   },
   editPillText: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.onRed },
 
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
   wordsUnit: { fontFamily: fonts.bodyBold, fontSize: 13, letterSpacing: 0, color: colors.muted },
   wordsMeta: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18, color: colors.muted, marginTop: 6 },
   wordsLearned: { fontFamily: fonts.bodyBold, color: colors.petrol },
-  track: { height: 6, borderRadius: 3, backgroundColor: '#f0e7d8', overflow: 'hidden', marginTop: 10 },
+  track: { height: 6, borderRadius: 3, backgroundColor: '#ececee', overflow: 'hidden', marginTop: 10 },
   trackFill: { height: '100%', borderRadius: 3, backgroundColor: colors.petrol },
   mini: { width: 108, height: 96 },
   miniCard: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 14, borderWidth: 1, borderColor: colors.champagneDeep },
@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
   btn: { height: 44, borderRadius: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 14 },
   btnRed: { backgroundColor: colors.red },
   btnRedText: { fontFamily: fonts.bodyExtraBold, fontSize: 14, color: colors.onRed },
-  btnLight: { backgroundColor: colors.panel, borderWidth: 1, borderColor: '#e2d6c3' },
+  btnLight: { backgroundColor: colors.panel, borderWidth: 1, borderColor: '#dcdce0' },
   btnLightText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
 
   sectionTitle: { fontFamily: fonts.displayBold, fontSize: 15, color: colors.ink, marginTop: 22, marginBottom: 10, marginLeft: 4 },

@@ -276,10 +276,10 @@ const styles = StyleSheet.create({
   radioOn: { borderColor: colors.red },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.red },
   reasonText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink, flex: 1 },
-  noteInput: { minHeight: 70, borderRadius: 14, borderWidth: 1, borderColor: '#e8ddcc', backgroundColor: colors.panel, padding: 12, fontFamily: fonts.body, fontSize: 14, color: colors.ink, textAlignVertical: 'top' },
+  noteInput: { minHeight: 70, borderRadius: 14, borderWidth: 1, borderColor: '#e5e5ea', backgroundColor: colors.panel, padding: 12, fontFamily: fonts.body, fontSize: 14, color: colors.ink, textAlignVertical: 'top' },
   sheetBtns: { flexDirection: 'row', gap: 10, marginTop: 14 },
   sheetBtn: { flex: 1, height: 50, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  sheetBtnLight: { backgroundColor: colors.panel, borderWidth: 1, borderColor: '#e2d6c3' },
+  sheetBtnLight: { backgroundColor: colors.panel, borderWidth: 1, borderColor: '#dcdce0' },
   sheetBtnLightText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
   sheetBtnRed: { backgroundColor: colors.red },
   sheetBtnRedText: { fontFamily: fonts.bodyExtraBold, fontSize: 15, color: colors.onRed },
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
   sub: {
     fontFamily: fonts.bodyMedium,
     fontSize: 13.5,
-    color: 'rgba(250,245,226,0.85)',
+    color: 'rgba(255,255,255,0.85)',
     marginTop: 4,
   },
   listContent: {

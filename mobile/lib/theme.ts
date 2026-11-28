@@ -1,14 +1,15 @@
 /**
- * ARMUS — shared design tokens for the mobile app (design A, the website
- * panels' twin): a champagne ground under white cards, the website's red
- * (Kan kırmızısı) for everything you press, a red band behind the top of
- * the main screens, petrol for a trial / first lesson and champagne for a
- * regular one. Unbounded for headings and Inter for text.
+ * ARMUS — shared design tokens for the mobile app (design W4): a very
+ * light grey ground under white cards, the website's red (Kan kırmızısı)
+ * for everything you press, a red band behind the top of the main screens
+ * and a white floating tab bar. The first screen (welcome) is all red.
+ * Petrol marks a trial / first lesson, navy money. Unbounded for headings
+ * and Inter for text.
  *
- * The older names (gold*, dark, silver*) stay as aliases of the new
- * colours so every screen picks the palette up: "dark" was the colour of
- * the main action and is now the red, "gold2" was the accent on it and is
- * now cream.
+ * The older names (gold*, dark, silver*, cream) stay as aliases so every
+ * screen picks the palette up: "dark" was the colour of the main action
+ * and is the red, "cream"/"gold2" were the light colour on it and are
+ * white now.
  */
 
 export const colors = {
@@ -16,15 +17,15 @@ export const colors = {
   red: '#8c1c24',
   redLight: '#a54e54',
   redDeep: '#6d161c',
-  onRed: '#faf5e2',
+  onRed: '#ffffff',
   redSoft: '#f6e3e4',
 
   // the warm neutrals
-  cream: '#faf5e2',
-  champagne: '#f3e5cf',
-  champagneDeep: '#e2cba6',
-  champagneText: '#6b5330',
-  wash: '#fbf5ec',
+  cream: '#ffffff',
+  champagne: '#f4f2f0',
+  champagneDeep: '#d8d3ce',
+  champagneText: '#5c5550',
+  wash: '#f5f5f6',
 
   // the two quiet colours: navy for money, petrol for a trial / first lesson
   navy: '#2b3a7c',
@@ -32,30 +33,30 @@ export const colors = {
   petrolSoft: '#e3efee',
 
   // aliases kept for the screens written against the gold theme
-  gold1: '#faf5e2',
-  gold2: '#faf5e2',
+  gold1: '#ffffff',
+  gold2: '#ffffff',
   gold3: '#6d161c',
   goldText: '#8c1c24',
-  onGold: '#faf5e2',
-  goldSoft: '#f3e5cf',
-  goldPale: '#f6ecdc',
-  goldDot: '#b08d57',
+  onGold: '#ffffff',
+  goldSoft: '#f4f2f0',
+  goldPale: '#f7f6f5',
+  goldDot: '#b8b0a8',
 
-  silver1: '#f7f3ec',
-  silver2: '#d9ccb6',
-  silver3: '#7a6d58',
+  silver1: '#f7f7f8',
+  silver2: '#dedee2',
+  silver3: '#6e6e73',
 
-  bg: '#fbf5ec',
+  bg: '#f5f5f6',
   panel: '#ffffff',
-  panel2: '#f3ece1',
-  border: '#ece4d6',
-  borderSoft: '#f0ebe2',
+  panel2: '#ececee',
+  border: '#e8e8ea',
+  borderSoft: '#f0f0f2',
   dark: '#8c1c24',
   dark2: '#6d161c',
 
   ink: '#0a0a0a',
-  muted: '#6f6455',
-  faint: '#8f8370',
+  muted: '#6e6e73',
+  faint: '#8e8e93',
 
   success: '#1f5f5b',
   error: '#b3261e',
@@ -67,11 +68,11 @@ export const goldGradient = redGradient;
 export const silverGradient = ['#f7f3ec', '#e2cba6', '#b08d57'] as const;
 // A lighter wash for large surfaces (buttons, cards) where a full gradient
 // would get too dark for dark-ink text to stay legible.
-export const silverGradientLight = ['#fffdf9', '#f6ecdc', '#efe2cc'] as const;
+export const silverGradientLight = ['#ffffff', '#f7f7f8', '#efeff1'] as const;
 
 // the red band behind the top of a main screen, fading into the ground; it
 // starts on the plain red so a fixed header painted red joins it seamlessly
-export const bandGradient = ['#8c1c24', '#8c1c24', '#a54e54', '#d9b0b2', '#fbf5ec'] as const;
+export const bandGradient = ['#8c1c24', '#8c1c24', '#a54e54', '#e3c2c4', '#f5f5f6'] as const;
 
 export const fonts = {
   display: 'Unbounded_800ExtraBold',

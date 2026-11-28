@@ -436,7 +436,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontFamily: fonts.body,
     fontSize: 14,
-    color: 'rgba(250,245,226,0.85)',
+    color: 'rgba(255,255,255,0.85)',
     lineHeight: 20,
     marginTop: 10,
   },
