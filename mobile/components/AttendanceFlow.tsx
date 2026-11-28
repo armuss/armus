@@ -91,7 +91,7 @@ export default function AttendanceFlow({ booking, studentId, lessonStarted = tru
   if (step.kind === 'sending') {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.goldText} />
+        <ActivityIndicator color={colors.red} />
         <Text style={styles.text}>{t("Gönderiliyor...")}</Text>
       </View>
     );

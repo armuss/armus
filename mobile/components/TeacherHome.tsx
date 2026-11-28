@@ -585,7 +585,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dark,
   },
   smallBtnDanger: {
-    borderColor: 'rgba(255,155,147,0.5)',
+    borderColor: '#f3c9c6',
   },
   smallBtnText: {
     fontFamily: fonts.bodyBold,

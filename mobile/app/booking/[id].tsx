@@ -377,7 +377,7 @@ export default function Booking() {
   if (loading) {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
-        <ActivityIndicator color={colors.goldText} />
+        <ActivityIndicator color={colors.red} />
       </SafeAreaView>
     );
   }
@@ -781,7 +781,7 @@ const styles = StyleSheet.create({
   dayName: { fontFamily: fonts.bodySemibold, fontSize: 11.5, color: colors.faint },
   dayNameOn: { color: colors.red },
   dayNum: { fontFamily: fonts.displayBold, fontSize: 16, color: colors.ink, marginTop: 2 },
-  dayNumClosed: { color: colors.disabled },
+  dayNumClosed: { color: '#cdbfae' },
   dayNumOn: { color: colors.red },
   dayDot: { position: 'absolute', bottom: 4, width: 5, height: 5, borderRadius: 3, backgroundColor: colors.goldDot },
   per: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, marginBottom: 8 },

@@ -10,7 +10,6 @@ import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { router, Stack, useRootNavigationState, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -119,8 +118,6 @@ export default function RootLayout() {
         <PushNotifications />
         <EmailVerificationGate />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
-        {/* design D: light status bar text on the dark red ground */}
-        <StatusBar style="light" />
         {/* over everything until it has played; it also lets go of the native launch screen */}
         <LaunchAnimation />
       </AuthProvider>

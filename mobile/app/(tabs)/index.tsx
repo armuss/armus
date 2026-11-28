@@ -152,7 +152,7 @@ function StudentBrowse() {
             </View>
             {incomplete && (
               <View style={styles.failRow}>
-                <Ionicons name="cloud-offline-outline" size={16} color={colors.goldText} />
+                <Ionicons name="cloud-offline-outline" size={16} color={colors.red} />
                 <Text style={styles.failText}>{t("Bazı öğretmenler yüklenemedi.")}</Text>
                 <Pressable
                   onPress={() => {
@@ -214,7 +214,7 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
 const styles = StyleSheet.create({
   countRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10, marginLeft: 2 },
   countText: { fontFamily: fonts.bodyExtraBold, fontSize: 12.5, color: colors.ink },
-  countClear: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.goldText, textDecorationLine: 'underline' },
+  countClear: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.red, textDecorationLine: 'underline' },
   failRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 10, marginLeft: 2 },
   failText: { flexShrink: 1, fontFamily: fonts.bodySemibold, fontSize: 12.5, color: colors.muted },
   screen: { flex: 1, backgroundColor: colors.bg },

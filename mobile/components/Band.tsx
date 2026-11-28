@@ -59,8 +59,7 @@ export function useLightStatusBar() {
   useFocusEffect(
     useCallback(() => {
       setStatusBarStyle('light');
-      // every screen is dark now (design D): it stays light
-      return () => setStatusBarStyle('light');
+      return () => setStatusBarStyle('dark');
     }, [])
   );
 }

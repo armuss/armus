@@ -70,7 +70,7 @@ export default function Favorites() {
             ListHeaderComponent={
               incomplete ? (
                 <View style={styles.failRow}>
-                  <Ionicons name="cloud-offline-outline" size={16} color={colors.goldText} />
+                  <Ionicons name="cloud-offline-outline" size={16} color={colors.red} />
                   <Text style={styles.failText}>{t("Bazı öğretmenler yüklenemedi.")}</Text>
                   <Pressable
                     onPress={() => {
@@ -92,7 +92,7 @@ export default function Favorites() {
               incomplete ? undefined : (
               <View style={styles.empty}>
                 <View style={styles.emptyIcon}>
-                  <Ionicons name="heart-outline" size={28} color={colors.goldText} />
+                  <Ionicons name="heart-outline" size={28} color={colors.red} />
                 </View>
                 <Text style={styles.emptyTitle}>{t("Henüz favorin yok")}</Text>
                 <Text style={styles.emptyText}>{t("Keşfet'te bir öğretmenin fotoğrafındaki kalbe dokunarak buraya ekleyebilirsin.")}</Text>
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 30 },
   failRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 12 },
   failText: { flexShrink: 1, fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.muted },
-  failRetry: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.goldText, textDecorationLine: 'underline' },
+  failRetry: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.red, textDecorationLine: 'underline' },
   empty: { alignItems: 'center', marginTop: 70, paddingHorizontal: 24, gap: 10 },
   emptyIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { fontFamily: fonts.display, fontSize: 18, color: colors.ink, marginTop: 4 },
