@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  outline: { backgroundColor: colors.panel, borderWidth: 1, borderColor: '#e2d6c3' },
+  outline: { backgroundColor: colors.panel, borderWidth: 1, borderColor: '#dcdce0' },
   label: {
     fontFamily: fonts.bodyExtraBold,
     fontSize: 15,

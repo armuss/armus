@@ -327,7 +327,7 @@ export default function Words() {
                   </Text>
                   <View style={styles.hint}>
                     <Ionicons name="sync-outline" size={13} color="rgba(250,245,226,0.8)" />
-                    <Text style={[styles.hintText, { color: 'rgba(250,245,226,0.8)' }]}>{t("Kelimeye dönmek için dokun")}</Text>
+                    <Text style={[styles.hintText, { color: 'rgba(255,255,255,0.8)' }]}>{t("Kelimeye dönmek için dokun")}</Text>
                   </View>
                 </Animated.View>
                 </View>
@@ -552,14 +552,14 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12 },
   headText: { flex: 1, alignItems: 'center' },
   title: { fontFamily: fonts.bodyExtraBold, fontSize: 16, color: colors.onRed },
-  sub: { fontFamily: fonts.bodyMedium, fontSize: 12, color: 'rgba(250,245,226,0.8)', marginTop: 1 },
+  sub: { fontFamily: fonts.bodyMedium, fontSize: 12, color: 'rgba(255,255,255,0.8)', marginTop: 1 },
   roundBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(250,245,226,0.16)',
+    backgroundColor: 'rgba(255,255,255,0.16)',
     borderWidth: 1,
-    borderColor: 'rgba(250,245,226,0.3)',
+    borderColor: 'rgba(255,255,255,0.3)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -567,9 +567,9 @@ const styles = StyleSheet.create({
   chips: { flexGrow: 0 },
   chipsInner: { paddingHorizontal: 16, gap: 7 },
   chip: {
-    backgroundColor: 'rgba(250,245,226,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(250,245,226,0.3)',
+    borderColor: 'rgba(255,255,255,0.3)',
     borderRadius: radius.pill,
     paddingHorizontal: 13,
     paddingVertical: 7,
@@ -632,11 +632,11 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyBold,
     fontSize: 11,
     letterSpacing: 0.6,
-    color: 'rgba(250,245,226,0.75)',
+    color: 'rgba(255,255,255,0.75)',
   },
-  backLabel: { fontFamily: fonts.bodyExtraBold, fontSize: 11, letterSpacing: 1.4, color: 'rgba(250,245,226,0.72)' },
+  backLabel: { fontFamily: fonts.bodyExtraBold, fontSize: 11, letterSpacing: 1.4, color: 'rgba(255,255,255,0.72)' },
   backMeaning: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: colors.onRed, textAlign: 'center', letterSpacing: -0.5 },
-  backTerm: { fontFamily: fonts.bodySemibold, fontSize: 14, color: 'rgba(250,245,226,0.7)', marginTop: 4 },
+  backTerm: { fontFamily: fonts.bodySemibold, fontSize: 14, color: 'rgba(255,255,255,0.7)', marginTop: 4 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   cat: {
     fontFamily: fonts.bodyBold,
@@ -672,7 +672,7 @@ const styles = StyleSheet.create({
 
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 22, marginTop: 22 },
   progressText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.muted },
-  track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: '#f0e7d8', overflow: 'hidden' },
+  track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: '#ececee', overflow: 'hidden' },
   trackFill: { height: '100%', borderRadius: 3, backgroundColor: colors.petrol },
 
   shuffleArea: { alignItems: 'center', marginTop: 18, gap: 10 },
@@ -713,7 +713,7 @@ const styles = StyleSheet.create({
     height: 50,
     borderRadius: 15,
     borderWidth: 1,
-    borderColor: '#e8ddcc',
+    borderColor: '#e5e5ea',
     backgroundColor: colors.panel,
     paddingHorizontal: 15,
     fontFamily: fonts.body,
@@ -721,7 +721,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   catRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  catChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.panel, borderWidth: 1, borderColor: '#e8ddcc' },
+  catChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.panel, borderWidth: 1, borderColor: '#e5e5ea' },
   catChipOn: { backgroundColor: colors.red, borderColor: colors.red },
   catChipText: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.ink },
   catChipTextOn: { color: colors.onRed },

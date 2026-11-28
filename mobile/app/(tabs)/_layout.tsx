@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useRef, useState } from 'react';
@@ -12,7 +11,7 @@ import { teacherGate } from '../../components/TeacherStatusGate';
 import { needsEmailVerification, useAuth } from '../../lib/auth';
 import { syncOwnTimezone } from '../../lib/profile';
 import { supabase } from '../../lib/supabase';
-import { colors, floatShadow, fonts, redGradient } from '../../lib/theme';
+import { colors, floatShadow, fonts } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -37,7 +36,7 @@ function Dock({ state, descriptors, emitter, navigateToTab, home }: BottomTabBar
   );
   return (
     <View style={[styles.dockWrap, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-      <LinearGradient colors={redGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.dock}>
+      <View style={[styles.dock, styles.dockWhite]}>
         {visible.map((route) => {
           const focused = state.routes[state.index]?.key === route.key;
           const { options } = descriptors[route.key];
@@ -58,7 +57,7 @@ function Dock({ state, descriptors, emitter, navigateToTab, home }: BottomTabBar
               <Ionicons
                 name={focused ? (icon.replace('-outline', '') as IconName) : icon}
                 size={21}
-                color={focused ? colors.red : 'rgba(250,245,226,0.8)'}
+                color={focused ? '#ffffff' : colors.faint}
               />
               <Text style={[styles.label, focused && styles.labelOn]} numberOfLines={1}>
                 {label}
@@ -66,7 +65,7 @@ function Dock({ state, descriptors, emitter, navigateToTab, home }: BottomTabBar
             </Pressable>
           );
         })}
-      </LinearGradient>
+      </View>
     </View>
   );
 }
@@ -242,7 +241,17 @@ const styles = StyleSheet.create({
     gap: 3,
     paddingHorizontal: 2,
   },
-  itemOn: { backgroundColor: colors.cream },
-  label: { fontFamily: fonts.bodyBold, fontSize: 10.5, color: 'rgba(250,245,226,0.8)' },
-  labelOn: { color: colors.red },
+  // design W4: a white bar with a soft, neutral lift
+  dockWhite: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: '#000000',
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    elevation: 8,
+  },
+  itemOn: { backgroundColor: colors.red },
+  label: { fontFamily: fonts.bodyBold, fontSize: 10.5, color: colors.faint },
+  labelOn: { color: '#ffffff' },
 });

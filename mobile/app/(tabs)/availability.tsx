@@ -273,14 +273,14 @@ const styles = StyleSheet.create({
   retryLink: { fontFamily: fonts.bodyExtraBold, color: colors.red },
   content: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 24 },
   title: { fontFamily: fonts.display, fontSize: 26, color: colors.onRed, letterSpacing: -0.8 },
-  subtitle: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 19, color: 'rgba(250,245,226,0.85)', marginTop: 4 },
+  subtitle: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.85)', marginTop: 4 },
   presets: { marginHorizontal: -16, marginTop: 14, marginBottom: 12 },
   presetsInner: { paddingHorizontal: 16, gap: 8 },
   // quick-fill chips on the red band
   preset: {
-    backgroundColor: 'rgba(250,245,226,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(250,245,226,0.3)',
+    borderColor: 'rgba(255,255,255,0.3)',
     borderRadius: 99,
     paddingHorizontal: 13,
     paddingVertical: 8,

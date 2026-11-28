@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   safeRed: { flex: 1, backgroundColor: colors.red },
   list: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: 16, paddingBottom: 40 },
-  intro: { fontFamily: fonts.bodyMedium, fontSize: 13.5, lineHeight: 19, color: 'rgba(250,245,226,0.9)', marginTop: 4, marginBottom: 6, paddingHorizontal: 4 },
+  intro: { fontFamily: fonts.bodyMedium, fontSize: 13.5, lineHeight: 19, color: 'rgba(255,255,255,0.9)', marginTop: 4, marginBottom: 6, paddingHorizontal: 4 },
   note: { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.muted, marginTop: 8, marginHorizontal: 6 },
 
   dangerLabel: { fontFamily: fonts.bodyExtraBold, fontSize: 11, letterSpacing: 1, color: colors.error, marginTop: 34, marginBottom: 8, marginLeft: 6 },
