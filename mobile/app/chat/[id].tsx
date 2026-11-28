@@ -373,7 +373,7 @@ export default function Chat() {
           is added. */}
       <KeyboardAvoidingView style={styles.body} behavior="padding">
         {loading && !messages.length ? (
-          <ActivityIndicator color={colors.red} style={{ marginTop: 40 }} />
+          <ActivityIndicator color={colors.goldText} style={{ marginTop: 40 }} />
         ) : loadError && !messages.length ? (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>{t("Mesajlar yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.")}</Text>

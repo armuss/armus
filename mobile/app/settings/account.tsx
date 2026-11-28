@@ -161,9 +161,9 @@ const styles = StyleSheet.create({
   note: { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.muted, marginTop: 8, marginHorizontal: 6 },
 
   dangerLabel: { fontFamily: fonts.bodyExtraBold, fontSize: 11, letterSpacing: 1, color: colors.error, marginTop: 34, marginBottom: 8, marginLeft: 6 },
-  dangerBox: { backgroundColor: colors.panel, borderRadius: 18, borderWidth: 1, borderColor: '#efcfcc', padding: 16, gap: 10 },
+  dangerBox: { backgroundColor: colors.panel, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,155,147,0.35)', padding: 16, gap: 10 },
   dangerHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  dangerIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fbeceb' },
+  dangerIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.errorSoft },
   dangerTitle: { fontFamily: fonts.bodyExtraBold, fontSize: 14.5, color: colors.ink },
   dangerText: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.muted },
   dangerBtn: {

@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   link: {
     fontFamily: fonts.bodyBold,
     fontSize: 14,
-    color: colors.red,
+    color: colors.goldText,
     textDecorationLine: 'underline',
     marginTop: 18,
   },

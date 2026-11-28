@@ -113,7 +113,7 @@ export default function Earnings() {
   if (loading || !summary) {
     return (
       <SafeAreaView style={[styles.screen, styles.centered]}>
-        <ActivityIndicator color={colors.red} />
+        <ActivityIndicator color={colors.goldText} />
       </SafeAreaView>
     );
   }
@@ -280,5 +280,5 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   badgePaid: { color: colors.petrol, backgroundColor: colors.petrolSoft },
-  badgeRejected: { color: colors.error, backgroundColor: '#fbeceb' },
+  badgeRejected: { color: colors.error, backgroundColor: colors.errorSoft },
 });

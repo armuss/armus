@@ -253,7 +253,7 @@ export default function Words() {
         ) : entries.length === 0 ? (
           <View style={styles.empty}>
             <View style={styles.emptyIcon}>
-              <Ionicons name="albums-outline" size={30} color={colors.red} />
+              <Ionicons name="albums-outline" size={30} color={colors.goldText} />
             </View>
             <Text style={styles.emptyTitle}>{t("Henüz kelimen yok")}</Text>
             <Text style={styles.emptyText}>{t("Derste öğrendiğin kelimeleri anlamlarıyla birlikte ekle, sonra kart kart çalış.")}</Text>
@@ -366,10 +366,10 @@ export default function Words() {
               </Pressable>
               <Pressable onPress={toggleMastered} disabled={!current || busy} style={[styles.knowBtn, current?.mastered && styles.knowBtnUndo]}>
                 {busy ? (
-                  <ActivityIndicator color={current?.mastered ? colors.petrol : '#fff'} />
+                  <ActivityIndicator color={current?.mastered ? colors.petrol : colors.petrolSoft} />
                 ) : (
                   <>
-                    <Ionicons name={current?.mastered ? 'refresh' : 'checkmark'} size={18} color={current?.mastered ? colors.petrol : '#fff'} />
+                    <Ionicons name={current?.mastered ? 'refresh' : 'checkmark'} size={18} color={current?.mastered ? colors.petrol : colors.petrolSoft} />
                     <Text style={[styles.knowText, current?.mastered && { color: colors.petrol }]}>
                       {current?.mastered ? t("Tekrar çalış") : t("Öğrendim")}
                     </Text>
@@ -389,12 +389,12 @@ export default function Words() {
                 accessibilityRole="button"
                 accessibilityLabel={t("Kartları karıştır")}
               >
-                <Ionicons name="shuffle" size={18} color={colors.red} />
+                <Ionicons name="shuffle" size={18} color={colors.goldText} />
                 <Text style={styles.shuffleText}>{t("Kartları karıştır")}</Text>
               </Pressable>
               {!!toast && (
                 <Animated.View style={[styles.toast, { opacity: toastOpacity }]} pointerEvents="none">
-                  <Ionicons name="checkmark" size={14} color="#fff" />
+                  <Ionicons name="checkmark" size={14} color={colors.bg} />
                   <Text style={styles.toastText}>{toast}</Text>
                 </Animated.View>
               )}
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     borderRadius: 26,
-    backgroundColor: colors.champagne,
+    backgroundColor: colors.panel2,
     borderWidth: 1,
     borderColor: colors.champagneDeep,
     transform: [{ rotate: '-4deg' }, { translateX: -6 }, { translateY: 10 }],
@@ -672,7 +672,7 @@ const styles = StyleSheet.create({
 
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 22, marginTop: 22 },
   progressText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.muted },
-  track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: '#f0e7d8', overflow: 'hidden' },
+  track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.track, overflow: 'hidden' },
   trackFill: { height: '100%', borderRadius: 3, backgroundColor: colors.petrol },
 
   shuffleArea: { alignItems: 'center', marginTop: 18, gap: 10 },
@@ -689,12 +689,12 @@ const styles = StyleSheet.create({
   },
   shuffleText: { fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.ink },
   toast: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.ink, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
-  toastText: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: '#fff' },
+  toastText: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: colors.bg },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginTop: 22 },
   navBtn: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   knowBtn: { minWidth: 150, height: 54, borderRadius: 27, backgroundColor: colors.petrol, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
   knowBtnUndo: { backgroundColor: colors.petrolSoft },
-  knowText: { fontFamily: fonts.bodyExtraBold, fontSize: 14.5, color: '#fff' },
+  knowText: { fontFamily: fonts.bodyExtraBold, fontSize: 14.5, color: colors.petrolSoft },
 
   empty: { alignItems: 'center', marginTop: 70, paddingHorizontal: 32, gap: 10 },
   emptyIcon: { width: 68, height: 68, borderRadius: 34, backgroundColor: colors.panel, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
@@ -713,7 +713,7 @@ const styles = StyleSheet.create({
     height: 50,
     borderRadius: 15,
     borderWidth: 1,
-    borderColor: '#e8ddcc',
+    borderColor: colors.border,
     backgroundColor: colors.panel,
     paddingHorizontal: 15,
     fontFamily: fonts.body,
@@ -721,7 +721,7 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   catRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  catChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.panel, borderWidth: 1, borderColor: '#e8ddcc' },
+  catChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border },
   catChipOn: { backgroundColor: colors.red, borderColor: colors.red },
   catChipText: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.ink },
   catChipTextOn: { color: colors.onRed },

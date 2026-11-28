@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
   error: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18, color: colors.error, marginTop: 12 },
   resendRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 22, flexWrap: 'wrap' },
   resendText: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
-  resendLink: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.red },
+  resendLink: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.goldText },
   resendOff: { color: colors.faint },
   signOut: { alignSelf: 'center', marginTop: 26 },
   signOutText: { fontFamily: fonts.bodySemibold, fontSize: 13.5, color: colors.muted, textDecorationLine: 'underline' },
