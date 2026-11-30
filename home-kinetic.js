@@ -346,8 +346,11 @@
       });
       reads.forEach(([s, r, num, h, par]) => {
         // the row's top travelling from 85% of the screen up to 25%:
-        // everything below plays out across that stretch of scrolling
-        const p = clamp((vh * 0.85 - r.top) / (vh * 0.6), 0, 1);
+        // everything below plays out across that stretch of scrolling -
+        // forward only: the rule, the gold number and the picture stay
+        // once drawn, scrolling back up no longer undoes them
+        const p = Math.max(s._hkP || 0, clamp((vh * 0.85 - r.top) / (vh * 0.6), 0, 1));
+        s._hkP = p;
         const f = clamp((p - 0.1) / 0.85, 0, 1);
         s.style.setProperty("--p", p.toFixed(3));
         num.style.setProperty("--fy", (-16 + (h + 32) * (1 - f)).toFixed(1) + "px");
@@ -420,7 +423,8 @@
       const vh = window.innerHeight, stacked = window.innerWidth <= 900;
       const r = box.getBoundingClientRect();
       const p = clamp((vh * 0.85 - r.top) / (vh * (stacked ? 0.8 : 0.6)), 0, 1);
-      const cut = Math.floor(p * (rates.length + 0.2));
+      // struck rates stay struck when scrolling back up
+      const cut = Math.max(prev, Math.floor(p * (rates.length + 0.2)));
       if (cut !== prev) { prev = cut; set(cut); }
     });
   }
