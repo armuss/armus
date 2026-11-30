@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import WebView from 'react-native-webview';
 
@@ -247,62 +247,66 @@ export default function PackageOffer() {
         </View>
         {/* automaticallyAdjustKeyboardInsets: on iPhone the keyboard otherwise
             covers the T.C. kimlik field and the pay button */}
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-          <Text style={styles.sectionTitle}>{t("Özet")}</Text>
-          <View style={styles.confirmBox}>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>{t("Öğretmen")}</Text>
-              <Text style={styles.summaryValue}>{shortDisplayName(teacher.name)}</Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>{t("Paket")}</Text>
-              <Text style={styles.summaryValue}>{t("{0} ders / hafta", selected.lessonsPerWeek)}</Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>{t("Toplam ders")}</Text>
-              <Text style={styles.summaryValue}>{selected.totalLessons}</Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>{t("Tutar")}</Text>
-              <Text style={styles.summaryValue}>{formatMoney(selected.totalPrice)}</Text>
-            </View>
+        {/* Android draws edge to edge: the window isn't resized for the keyboard,
+            so the fields at the bottom would sit under it (iPhone: automaticallyAdjustKeyboardInsets) */}
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+            <Text style={styles.sectionTitle}>{t("Özet")}</Text>
+            <View style={styles.confirmBox}>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>{t("Öğretmen")}</Text>
+                <Text style={styles.summaryValue}>{shortDisplayName(teacher.name)}</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>{t("Paket")}</Text>
+                <Text style={styles.summaryValue}>{t("{0} ders / hafta", selected.lessonsPerWeek)}</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>{t("Toplam ders")}</Text>
+                <Text style={styles.summaryValue}>{selected.totalLessons}</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>{t("Tutar")}</Text>
+                <Text style={styles.summaryValue}>{formatMoney(selected.totalPrice)}</Text>
+              </View>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>{t("Telefon")}</Text>
-              <TextInput
-                value={phone}
-                onChangeText={setPhone}
-                placeholder={t("05XX XXX XX XX")}
-                placeholderTextColor={colors.faint}
-                keyboardType="phone-pad"
-                style={styles.input}
+              <View style={styles.field}>
+                <Text style={styles.label}>{t("Telefon")}</Text>
+                <TextInput
+                  value={phone}
+                  onChangeText={setPhone}
+                  placeholder={t("05XX XXX XX XX")}
+                  placeholderTextColor={colors.faint}
+                  keyboardType="phone-pad"
+                  style={styles.input}
+                />
+              </View>
+              <View style={styles.field}>
+                <Text style={styles.label}>{t("T.C. Kimlik No")}</Text>
+                <TextInput
+                  value={identityNumber}
+                  onChangeText={setIdentityNumber}
+                  placeholder={t("11 haneli kimlik numaran")}
+                  placeholderTextColor={colors.faint}
+                  keyboardType="number-pad"
+                  maxLength={11}
+                  style={styles.input}
+                />
+              </View>
+
+              <PayerConsent checked={payerConsent} onChange={setPayerConsent} />
+              <WithdrawalConsent checked={withdrawalConsent} onChange={setWithdrawalConsent} />
+
+              {!!error && <Text style={styles.error}>{error}</Text>}
+
+              <Button
+                label={submitting ? t("Yönlendiriliyor…") : t("Ödemeye Geç")}
+                onPress={handleConfirm}
+                loading={submitting}
               />
             </View>
-            <View style={styles.field}>
-              <Text style={styles.label}>{t("T.C. Kimlik No")}</Text>
-              <TextInput
-                value={identityNumber}
-                onChangeText={setIdentityNumber}
-                placeholder={t("11 haneli kimlik numaran")}
-                placeholderTextColor={colors.faint}
-                keyboardType="number-pad"
-                maxLength={11}
-                style={styles.input}
-              />
-            </View>
-
-            <PayerConsent checked={payerConsent} onChange={setPayerConsent} />
-            <WithdrawalConsent checked={withdrawalConsent} onChange={setWithdrawalConsent} />
-
-            {!!error && <Text style={styles.error}>{error}</Text>}
-
-            <Button
-              label={submitting ? t("Yönlendiriliyor…") : t("Ödemeye Geç")}
-              onPress={handleConfirm}
-              loading={submitting}
-            />
-          </View>
-        </ScrollView>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     );
   }

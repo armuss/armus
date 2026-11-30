@@ -117,7 +117,7 @@ export default function TeacherAttendanceBanner({ reloadKey }: { reloadKey?: num
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.shade} onPress={() => setOpen(false)} />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior="padding">
           <View style={styles.sheet}>
             <View style={styles.grab} />
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>

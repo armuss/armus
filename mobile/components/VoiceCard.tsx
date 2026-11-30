@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -13,6 +13,11 @@ import { colors, fonts } from '../lib/theme';
  * fills as it plays - tap the waveform to jump. The bars are a stable
  * pattern from the message id, as on the website (mesajlar.html), not the
  * real sound. One voice message plays at a time.
+ *
+ * The player is made on the first tap, not when the card appears: a chat
+ * with many voice messages used to load one player per message straight
+ * away (heavy on a slower Android phone). The length shows once it's
+ * loaded, as on the website.
  */
 
 const BARS = 34;
@@ -21,59 +26,73 @@ const INK = '#141416';
 // whichever card is playing, so starting another one pauses it
 let pauseActive: (() => void) | null = null;
 
+type Status = { playing: boolean; currentTime: number; duration: number };
+
 export default function VoiceCard({ id, url, mine }: { id: string; url: string; mine: boolean }) {
   const t = useT();
-  const player = useAudioPlayer(url, { updateInterval: 100 });
-  const status = useAudioPlayerStatus(player);
+  const playerRef = useRef<AudioPlayer | null>(null);
+  const [status, setStatus] = useState<Status>({ playing: false, currentTime: 0, duration: 0 });
   const bars = useMemo(() => voiceBars(id, BARS), [id]);
   const [failed, setFailed] = useState(false);
   const [waveWidth, setWaveWidth] = useState(0);
   const loadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pauseThis = useRef(() => player.pause()).current;
+  const pauseThis = useRef(() => playerRef.current?.pause()).current;
 
   const duration = status.duration > 0 && Number.isFinite(status.duration) ? status.duration : 0;
   const progress = duration > 0 ? Math.min(1, status.currentTime / duration) : 0;
   const playing = status.playing;
 
-  // back to the start once it has played through
-  useEffect(() => {
-    if (!status.didJustFinish) return;
-    player.pause();
-    player.seekTo(0).catch(() => {});
-  }, [status.didJustFinish, player]);
+  // made once, on the first tap
+  function player(): AudioPlayer {
+    if (playerRef.current) return playerRef.current;
+    const p = createAudioPlayer(url, { updateInterval: 100 });
+    p.addListener('playbackStatusUpdate', (s) => {
+      setStatus({ playing: !!s.playing, currentTime: s.currentTime || 0, duration: s.duration || 0 });
+      // back to the start once it has played through
+      if (s.didJustFinish) {
+        p.pause();
+        p.seekTo(0).catch(() => {});
+      }
+    });
+    playerRef.current = p;
+    return p;
+  }
 
   useEffect(
     () => () => {
       if (loadTimer.current) clearTimeout(loadTimer.current);
       if (pauseActive === pauseThis) pauseActive = null;
+      playerRef.current?.remove();
+      playerRef.current = null;
     },
     [pauseThis]
   );
 
   async function toggle() {
+    const p = player();
     if (playing) {
-      player.pause();
+      p.pause();
       return;
     }
     if (pauseActive && pauseActive !== pauseThis) pauseActive();
     pauseActive = pauseThis;
     // plays with the iPhone's silent switch on, through the speaker
     await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
-    if (duration > 0 && status.currentTime >= duration - 0.1) await player.seekTo(0).catch(() => {});
-    player.play();
+    if (duration > 0 && status.currentTime >= duration - 0.1) await p.seekTo(0).catch(() => {});
+    p.play();
     // a file this phone can't play never loads (a .webm recorded in Chrome,
     // on an iPhone): offer the browser instead of a button that does nothing
-    if (!player.isLoaded) {
+    if (!p.isLoaded) {
       if (loadTimer.current) clearTimeout(loadTimer.current);
       loadTimer.current = setTimeout(() => {
-        if (!player.isLoaded) setFailed(true);
+        if (!p.isLoaded) setFailed(true);
       }, 6000);
     }
   }
 
   function seek(x: number) {
-    if (!duration || !waveWidth) return;
-    player.seekTo(Math.max(0, Math.min(1, x / waveWidth)) * duration).catch(() => {});
+    if (!duration || !waveWidth || !playerRef.current) return;
+    playerRef.current.seekTo(Math.max(0, Math.min(1, x / waveWidth)) * duration).catch(() => {});
   }
 
   const shown = playing || status.currentTime > 0.05 ? status.currentTime : duration;

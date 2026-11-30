@@ -476,7 +476,7 @@ function AddWordSheet({
           under the status bar and scrolls, instead of pushing the title and
           the word field off the top of the screen */}
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         style={[styles.sheetWrap, { paddingTop: insets.top + 8 }]}
         pointerEvents="box-none"
       >

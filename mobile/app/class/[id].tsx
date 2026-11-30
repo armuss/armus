@@ -546,7 +546,7 @@ export default function Class() {
     return (
       <SafeAreaView style={styles.screen}>
         {/* "how many minutes" is typed here - on a small iPhone the keyboard covered "Devam Et" */}
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}>
+        <KeyboardAvoidingView behavior="padding" style={styles.screen}>
         <ScrollView contentContainerStyle={styles.checkinContent} keyboardShouldPersistTaps="handled">
           <Text style={styles.reviewTitle}>{t("Bu ders gerçekleşti mi?")}</Text>
           <Text style={[styles.gateSubtitle, { marginBottom: 20 }]}>
@@ -569,7 +569,7 @@ export default function Class() {
     return (
       <SafeAreaView style={styles.screen}>
         {/* on iPhone the keyboard otherwise covers the note box and "Gönder" */}
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.screen, styles.centered, { paddingHorizontal: 28 }]}>
+        <KeyboardAvoidingView behavior="padding" style={[styles.screen, styles.centered, { paddingHorizontal: 28 }]}>
         <Text style={styles.reviewTitle}>{t("Bu ders nasıldı?")}</Text>
         <View style={styles.starsRow}>
           {[1, 2, 3, 4, 5].map((n) => (
@@ -659,7 +659,7 @@ export default function Class() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.room, { paddingTop: insets.top + 6 }]}>
+    <KeyboardAvoidingView behavior="padding" style={[styles.room, { paddingTop: insets.top + 6 }]}>
       <View style={styles.roomTop}>
         <View style={[styles.timer, overtime && styles.timerOver]} accessibilityLabel={progressLabel}>
           <View style={[styles.timerDot, overtime && { backgroundColor: '#fff' }]} />
@@ -813,7 +813,7 @@ export default function Class() {
       <Modal visible={reportOpen} transparent animationType="slide" onRequestClose={() => setReportOpen(false)}>
         <Pressable style={styles.sheetShade} onPress={() => setReportOpen(false)} />
         {/* "how many minutes late" is typed here: keep the sheet above the keyboard */}
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior="padding">
         <View style={[styles.reportSheet, { maxHeight: windowHeight * 0.86, paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
           <View style={styles.sheetGrab} />
           <Text style={styles.reportTitle}>{t("Bir sorun bildir")}</Text>

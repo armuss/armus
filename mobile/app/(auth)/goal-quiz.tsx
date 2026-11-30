@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScrollBand } from '../../components/Band';
@@ -304,347 +304,351 @@ export default function GoalQuiz() {
         <Text style={styles.backArrow}>←</Text>
       </Pressable>
 
-      <ScrollView key={step} style={styles.list} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* the question sits on the red band; the band ends just below it */}
-        <ScrollBand height={bandH ? bandH + 26 : 0} inset={0} />
-        {step === 'goal' && (
-          <>
-            <Illustration />
-            <Text style={styles.title} onLayout={growBand}>{t("Hedefin ne?")}</Text>
-            <View style={styles.options}>
-              {GOAL_OPTIONS.map((o) => (
-                <RadioRow
-                  key={o.value}
-                  label={o.label}
-                  selected={answers.goal === o.value}
-                  onPress={() => setAnswers((prev) => ({ ...prev, goal: o.value }))}
-                />
-              ))}
-            </View>
-          </>
-        )}
-
-        {step === 'timeline' && (
-          <>
-            <Illustration />
-            <Text style={styles.title} onLayout={growBand}>{t("Bu hedefe ne zaman ulaşmak istersin?")}</Text>
-            <View style={styles.options}>
-              {TIMELINE_OPTIONS.map((o) => (
-                <RadioRow
-                  key={o}
-                  label={o}
-                  selected={answers.timeline === o}
-                  onPress={() => setAnswers((prev) => ({ ...prev, timeline: o }))}
-                />
-              ))}
-            </View>
-          </>
-        )}
-
-        {step === 'industry' && (
-          <>
-            <Illustration />
-            <Text style={styles.title} onLayout={growBand}>{t("Hangi sektörde çalışıyorsun?")}</Text>
-            <Text style={styles.subtitle} onLayout={growBand}>{t("Bu, sana en uygun öğretmeni önermemize yardımcı olur.")}</Text>
-            <View style={styles.options}>
-              {(showAllIndustries ? INDUSTRY_OPTIONS_ALL : INDUSTRY_OPTIONS_BASE).map((o) => (
-                <RadioRow
-                  key={o}
-                  label={o}
-                  selected={answers.industry === o}
-                  onPress={() => setAnswers((prev) => ({ ...prev, industry: o }))}
-                />
-              ))}
-            </View>
-            {!showAllIndustries && (
-              <Pressable onPress={() => setShowAllIndustries(true)} hitSlop={10}>
-                <Text style={styles.link}>{t("Tüm sektörleri göster")}</Text>
-              </Pressable>
-            )}
-          </>
-        )}
-
-        {step === 'jobTitle' && (
-          <>
-            <Illustration />
-            <Text style={styles.title} onLayout={growBand}>{t("Ünvanın veya pozisyonun ne?")}</Text>
-            <Text style={styles.subtitle} onLayout={growBand}>{t("Birkaç kelimeyle anlat")}</Text>
-            <TextInput
-              value={answers.jobTitle}
-              onChangeText={(text) => setAnswers((prev) => ({ ...prev, jobTitle: text }))}
-              placeholder={t("Örn. Yazılım Geliştirici, Pazarlama Uzmanı...")}
-              placeholderTextColor={colors.faint}
-              style={styles.input}
-              multiline
-            />
-          </>
-        )}
-
-        {step === 'skills' && (
-          <>
-            <Illustration />
-            <Text style={styles.title} onLayout={growBand}>{t("Hangi kariyer becerilerini geliştirmek istersin?")}</Text>
-            <View style={styles.chipRow}>
-              {SKILL_OPTIONS.map((o) => (
-                <Chip
-                  key={o}
-                  label={o}
-                  selected={answers.skills.includes(o)}
-                  onPress={() => toggleMulti('skills', o)}
-                />
-              ))}
-            </View>
-          </>
-        )}
-
-        {step === 'topics' && (
-          <>
-            <Illustration />
-            <Text style={styles.title} onLayout={growBand}>{t("Odaklanmak istediğin başka konular var mı?")}</Text>
-            <View style={styles.chipRow}>
-              {(showAllTopics ? TOPIC_OPTIONS_ALL : TOPIC_OPTIONS_BASE).map((o) => (
-                <Chip
-                  key={o}
-                  label={o}
-                  selected={answers.topics.includes(o)}
-                  onPress={() => toggleMulti('topics', o)}
-                />
-              ))}
-            </View>
-            {!showAllTopics && (
-              <Pressable onPress={() => setShowAllTopics(true)} hitSlop={10} style={{ marginTop: 4 }}>
-                <Text style={styles.link}>{t("Tümünü göster")}</Text>
-              </Pressable>
-            )}
-          </>
-        )}
-
-        {step === 'level' && (
-          <>
-            <Illustration />
-            <Text style={styles.title} onLayout={growBand}>{t("İngilizce seviyen nedir?")}</Text>
-            <View style={styles.options}>
-              {LEVEL_OPTIONS.map((o) => (
-                <RadioRow
-                  key={o}
-                  label={o}
-                  selected={answers.level === o}
-                  onPress={() => setAnswers((prev) => ({ ...prev, level: o }))}
-                />
-              ))}
-            </View>
-          </>
-        )}
-
-        {step === 'teachingStyle' && (
-          <>
-            <Illustration />
-            <Text style={styles.title} onLayout={growBand}>{t("Senin için en iyi öğretim tarzı hangisi?")}</Text>
-            <Text style={styles.subtitle} onLayout={growBand}>
-              {t("En sevdiğin ")}<Text style={styles.subtitleAccent}>{MAX_STYLES}</Text> {t(" özelliği seç.")}</Text>
-            <View style={styles.chipRow}>
-              {STYLE_OPTIONS.map((o) => (
-                <Chip
-                  key={o}
-                  label={o}
-                  selected={answers.teachingStyle.includes(o)}
-                  onPress={() => toggleMulti('teachingStyle', o, MAX_STYLES)}
-                />
-              ))}
-            </View>
-          </>
-        )}
-
-        {step === 'tutorCountry' && (
-          <>
-            <Illustration />
-            <Text style={styles.title} onLayout={growBand}>{t("Öğretmenin hangi ülkeden olmasını istersin?")}</Text>
-            <View style={styles.toggleRow}>
-              <Text style={styles.toggleLabel}>{t("Sadece anadili İngilizce olanlar")}</Text>
-              <Switch
-                value={answers.nativeOnly}
-                onValueChange={(v) => setAnswers((prev) => ({ ...prev, nativeOnly: v }))}
-                trackColor={{ true: colors.dark, false: colors.border }}
-                thumbColor="#fff"
-              />
-            </View>
-            <View style={styles.chipRow}>
-              {(showAllCountries ? COUNTRY_OPTIONS_ALL : COUNTRY_OPTIONS_BASE).map((o) => (
-                <Chip
-                  key={o.value}
-                  label={`${o.flag} ${o.label}`}
-                  selected={answers.tutorCountry === o.value}
-                  onPress={() => setAnswers((prev) => ({ ...prev, tutorCountry: o.value }))}
-                />
-              ))}
-            </View>
-            {!showAllCountries && (
-              <Pressable onPress={() => setShowAllCountries(true)} hitSlop={10} style={{ marginTop: 4 }}>
-                <Text style={styles.link}>{t("Tümünü göster")}</Text>
-              </Pressable>
-            )}
-          </>
-        )}
-
-        {step === 'otherLanguages' && (
-          <>
-            <Illustration />
-            <Text style={styles.title} onLayout={growBand}>{t("Öğretmeninin konuşmasını istediğin başka diller var mı?")}</Text>
-            <View style={styles.chipRow}>
-              {(showAllLanguages ? LANGUAGE_OPTIONS_ALL : LANGUAGE_OPTIONS_BASE).map((o) => (
-                <Chip
-                  key={o}
-                  label={o}
-                  selected={answers.otherLanguages.includes(o)}
-                  onPress={() => toggleMulti('otherLanguages', o)}
-                />
-              ))}
-            </View>
-            {!showAllLanguages && (
-              <Pressable onPress={() => setShowAllLanguages(true)} hitSlop={10} style={{ marginTop: 4 }}>
-                <Text style={styles.link}>{t("Tümünü göster")}</Text>
-              </Pressable>
-            )}
-          </>
-        )}
-
-        {step === 'schedule' && (
-          <>
-            <Illustration />
-            <Text style={styles.title} onLayout={growBand}>{t("Ne zaman ders alabilirsin?")}</Text>
-
-            <Text style={styles.sectionLabel}>{t("Günler")}</Text>
-            <View style={styles.chipRow}>
-              {DAY_OPTIONS.map((o) => (
-                <Chip key={o} label={o} selected={answers.days.includes(o)} onPress={() => toggleMulti('days', o)} />
-              ))}
-            </View>
-
-            <Text style={[styles.sectionLabel, { marginTop: 24 }]}>{t("Saatler")}</Text>
-            <View style={styles.chipRow}>
-              {TIME_OPTIONS.map((o) => (
-                <Chip
-                  key={o.value}
-                  label={o.label}
-                  selected={answers.times.includes(o.value)}
-                  onPress={() => toggleMulti('times', o.value)}
-                />
-              ))}
-            </View>
-          </>
-        )}
-
-        {step === 'budget' && (
-          <>
-            <Illustration />
-            <Text style={styles.title} onLayout={growBand}>{t("Ders başına bütçen ne kadar?")}</Text>
-            <Text style={styles.subtitle} onLayout={growBand}>{t("50 dakikalık bir ders için")}</Text>
-            <View style={styles.options}>
-              {BUDGET_OPTIONS.map((o) => (
-                <RadioRow
-                  key={o}
-                  label={o}
-                  selected={answers.budget === o}
-                  onPress={() => setAnswers((prev) => ({ ...prev, budget: o }))}
-                />
-              ))}
-            </View>
-          </>
-        )}
-
-        {step === 'futureSubjects' && (
-          <>
-            <Illustration />
-            <Text style={styles.title} onLayout={growBand}>{t("İleride başka bir dil öğrenmeyi düşünür müsün?")}</Text>
-            <Text style={styles.subtitle} onLayout={growBand}>{t("Bu tamamen opsiyonel - şu an sadece ilgini not ediyoruz.")}</Text>
-            <View style={styles.chipRow}>
-              {(showAllFutureSubjects ? FUTURE_SUBJECT_OPTIONS_ALL : FUTURE_SUBJECT_OPTIONS_BASE).map((o) => (
-                <Chip
-                  key={o}
-                  label={o}
-                  selected={answers.futureSubjects.includes(o)}
-                  onPress={() => toggleMulti('futureSubjects', o)}
-                />
-              ))}
-            </View>
-            {!showAllFutureSubjects && (
-              <Pressable onPress={() => setShowAllFutureSubjects(true)} hitSlop={10} style={{ marginTop: 4 }}>
-                <Text style={styles.link}>{t("Tümünü göster")}</Text>
-              </Pressable>
-            )}
-          </>
-        )}
-
-        {step === 'extraNotes' && (
-          <>
-            <Illustration />
-            <Text style={styles.title} onLayout={growBand}>{t("Sana en uygun öğretmeni bulmamıza yardımcı olacak başka bir şey var mı?")}</Text>
-            <Text style={styles.subtitle} onLayout={growBand}>{t("Eşleşmeni daha da iyileştirmek için bunu kullanacağız.")}</Text>
-
-            {recapEntries(answers).length > 0 && (
-              <View style={styles.recapCard}>
-                <Text style={styles.recapCardLabel}>{t("Senden öğrendiklerimiz")}</Text>
-                <View style={styles.recapChipRow}>
-                  {recapEntries(answers).map((entry, i) => (
-                    <RecapChip key={`${entry}-${i}`} label={entry} tone={i % 2 === 0 ? 'gold' : 'silver'} />
-                  ))}
-                </View>
+      {/* the job title / notes field and the button under it stay above
+          the keyboard (on Android the window isn't resized for it) */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <ScrollView key={step} style={styles.list} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          {/* the question sits on the red band; the band ends just below it */}
+          <ScrollBand height={bandH ? bandH + 26 : 0} inset={0} />
+          {step === 'goal' && (
+            <>
+              <Illustration />
+              <Text style={styles.title} onLayout={growBand}>{t("Hedefin ne?")}</Text>
+              <View style={styles.options}>
+                {GOAL_OPTIONS.map((o) => (
+                  <RadioRow
+                    key={o.value}
+                    label={o.label}
+                    selected={answers.goal === o.value}
+                    onPress={() => setAnswers((prev) => ({ ...prev, goal: o.value }))}
+                  />
+                ))}
               </View>
-            )}
+            </>
+          )}
 
-            <TextInput
-              value={answers.extraNotes}
-              onChangeText={(text) => setAnswers((prev) => ({ ...prev, extraNotes: text }))}
-              placeholder={t("Örn. Öğretmenimin iş görüşmelerinde daha doğal konuşmama yardımcı olmasını istiyorum...")}
-              placeholderTextColor={colors.faint}
-              style={styles.input}
-              multiline
-            />
-          </>
-        )}
-
-        {step === 'matching' && (
-          <View style={styles.matchingWrap}>
-            <View style={[styles.matchingCard, { backgroundColor: colors.dark }]}>
-              <View style={styles.matchingDots}>
-                <View style={styles.matchingDot} />
-                <View style={[styles.matchingDot, { opacity: 0.6 }]} />
-                <View style={[styles.matchingDot, { opacity: 0.3 }]} />
+          {step === 'timeline' && (
+            <>
+              <Illustration />
+              <Text style={styles.title} onLayout={growBand}>{t("Bu hedefe ne zaman ulaşmak istersin?")}</Text>
+              <View style={styles.options}>
+                {TIMELINE_OPTIONS.map((o) => (
+                  <RadioRow
+                    key={o}
+                    label={o}
+                    selected={answers.timeline === o}
+                    onPress={() => setAnswers((prev) => ({ ...prev, timeline: o }))}
+                  />
+                ))}
               </View>
-              <Text style={styles.matchingEyebrow}>{t("ARMUS SENİN İÇİN EŞLEŞTİRİYOR")}</Text>
-              {/* the word order differs between the two languages */}
-              {lang === 'en' ? (
-                <Text style={styles.matchingTitle}>
-                  We're finding the right teacher for{' '}
-                  <Text style={styles.matchingAccent}>{GOAL_MATCH_PHRASES_EN[answers.goal ?? ''] ?? 'your goals'}</Text>.
-                </Text>
-              ) : (
-                <Text style={styles.matchingTitle}>
-                  Sana,{' '}
-                  <Text style={styles.matchingAccent}>
-                    {GOAL_MATCH_PHRASES[answers.goal ?? ''] ?? 'hedeflerine en uygun'}
-                  </Text>{' '}
-                  için doğru öğretmeni buluyoruz.
-                </Text>
+            </>
+          )}
+
+          {step === 'industry' && (
+            <>
+              <Illustration />
+              <Text style={styles.title} onLayout={growBand}>{t("Hangi sektörde çalışıyorsun?")}</Text>
+              <Text style={styles.subtitle} onLayout={growBand}>{t("Bu, sana en uygun öğretmeni önermemize yardımcı olur.")}</Text>
+              <View style={styles.options}>
+                {(showAllIndustries ? INDUSTRY_OPTIONS_ALL : INDUSTRY_OPTIONS_BASE).map((o) => (
+                  <RadioRow
+                    key={o}
+                    label={o}
+                    selected={answers.industry === o}
+                    onPress={() => setAnswers((prev) => ({ ...prev, industry: o }))}
+                  />
+                ))}
+              </View>
+              {!showAllIndustries && (
+                <Pressable onPress={() => setShowAllIndustries(true)} hitSlop={10}>
+                  <Text style={styles.link}>{t("Tüm sektörleri göster")}</Text>
+                </Pressable>
               )}
-              <Text style={styles.matchingSubtitle}>{t("500'den fazla onaylı öğretmen arasından senin için en iyisini seçiyoruz.")}</Text>
-            </View>
-          </View>
-        )}
-      </ScrollView>
+            </>
+          )}
 
-      <SafeAreaView edges={['bottom']} style={styles.footer}>
-        {step === 'jobTitle' && <Button label={answers.jobTitle ? t("Devam et") : t("Atla")} onPress={next} />}
-        {step === 'futureSubjects' && (
-          <Button label={answers.futureSubjects.length > 0 ? t("Devam et") : t("Şimdilik geç")} onPress={next} />
-        )}
-        {step === 'extraNotes' && <Button label={t("Bitir ve devam et")} onPress={next} />}
-        {step === 'matching' && <Button label={t("Devam et →")} onPress={next} />}
-        {step !== 'jobTitle' &&
-          step !== 'futureSubjects' &&
-          step !== 'extraNotes' &&
-          step !== 'matching' && <Button label={t("Devam et")} onPress={next} disabled={!canContinue} />}
-      </SafeAreaView>
+          {step === 'jobTitle' && (
+            <>
+              <Illustration />
+              <Text style={styles.title} onLayout={growBand}>{t("Ünvanın veya pozisyonun ne?")}</Text>
+              <Text style={styles.subtitle} onLayout={growBand}>{t("Birkaç kelimeyle anlat")}</Text>
+              <TextInput
+                value={answers.jobTitle}
+                onChangeText={(text) => setAnswers((prev) => ({ ...prev, jobTitle: text }))}
+                placeholder={t("Örn. Yazılım Geliştirici, Pazarlama Uzmanı...")}
+                placeholderTextColor={colors.faint}
+                style={styles.input}
+                multiline
+              />
+            </>
+          )}
+
+          {step === 'skills' && (
+            <>
+              <Illustration />
+              <Text style={styles.title} onLayout={growBand}>{t("Hangi kariyer becerilerini geliştirmek istersin?")}</Text>
+              <View style={styles.chipRow}>
+                {SKILL_OPTIONS.map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    selected={answers.skills.includes(o)}
+                    onPress={() => toggleMulti('skills', o)}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+
+          {step === 'topics' && (
+            <>
+              <Illustration />
+              <Text style={styles.title} onLayout={growBand}>{t("Odaklanmak istediğin başka konular var mı?")}</Text>
+              <View style={styles.chipRow}>
+                {(showAllTopics ? TOPIC_OPTIONS_ALL : TOPIC_OPTIONS_BASE).map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    selected={answers.topics.includes(o)}
+                    onPress={() => toggleMulti('topics', o)}
+                  />
+                ))}
+              </View>
+              {!showAllTopics && (
+                <Pressable onPress={() => setShowAllTopics(true)} hitSlop={10} style={{ marginTop: 4 }}>
+                  <Text style={styles.link}>{t("Tümünü göster")}</Text>
+                </Pressable>
+              )}
+            </>
+          )}
+
+          {step === 'level' && (
+            <>
+              <Illustration />
+              <Text style={styles.title} onLayout={growBand}>{t("İngilizce seviyen nedir?")}</Text>
+              <View style={styles.options}>
+                {LEVEL_OPTIONS.map((o) => (
+                  <RadioRow
+                    key={o}
+                    label={o}
+                    selected={answers.level === o}
+                    onPress={() => setAnswers((prev) => ({ ...prev, level: o }))}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+
+          {step === 'teachingStyle' && (
+            <>
+              <Illustration />
+              <Text style={styles.title} onLayout={growBand}>{t("Senin için en iyi öğretim tarzı hangisi?")}</Text>
+              <Text style={styles.subtitle} onLayout={growBand}>
+                {t("En sevdiğin ")}<Text style={styles.subtitleAccent}>{MAX_STYLES}</Text> {t(" özelliği seç.")}</Text>
+              <View style={styles.chipRow}>
+                {STYLE_OPTIONS.map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    selected={answers.teachingStyle.includes(o)}
+                    onPress={() => toggleMulti('teachingStyle', o, MAX_STYLES)}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+
+          {step === 'tutorCountry' && (
+            <>
+              <Illustration />
+              <Text style={styles.title} onLayout={growBand}>{t("Öğretmenin hangi ülkeden olmasını istersin?")}</Text>
+              <View style={styles.toggleRow}>
+                <Text style={styles.toggleLabel}>{t("Sadece anadili İngilizce olanlar")}</Text>
+                <Switch
+                  value={answers.nativeOnly}
+                  onValueChange={(v) => setAnswers((prev) => ({ ...prev, nativeOnly: v }))}
+                  trackColor={{ true: colors.dark, false: colors.border }}
+                  thumbColor="#fff"
+                />
+              </View>
+              <View style={styles.chipRow}>
+                {(showAllCountries ? COUNTRY_OPTIONS_ALL : COUNTRY_OPTIONS_BASE).map((o) => (
+                  <Chip
+                    key={o.value}
+                    label={`${o.flag} ${o.label}`}
+                    selected={answers.tutorCountry === o.value}
+                    onPress={() => setAnswers((prev) => ({ ...prev, tutorCountry: o.value }))}
+                  />
+                ))}
+              </View>
+              {!showAllCountries && (
+                <Pressable onPress={() => setShowAllCountries(true)} hitSlop={10} style={{ marginTop: 4 }}>
+                  <Text style={styles.link}>{t("Tümünü göster")}</Text>
+                </Pressable>
+              )}
+            </>
+          )}
+
+          {step === 'otherLanguages' && (
+            <>
+              <Illustration />
+              <Text style={styles.title} onLayout={growBand}>{t("Öğretmeninin konuşmasını istediğin başka diller var mı?")}</Text>
+              <View style={styles.chipRow}>
+                {(showAllLanguages ? LANGUAGE_OPTIONS_ALL : LANGUAGE_OPTIONS_BASE).map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    selected={answers.otherLanguages.includes(o)}
+                    onPress={() => toggleMulti('otherLanguages', o)}
+                  />
+                ))}
+              </View>
+              {!showAllLanguages && (
+                <Pressable onPress={() => setShowAllLanguages(true)} hitSlop={10} style={{ marginTop: 4 }}>
+                  <Text style={styles.link}>{t("Tümünü göster")}</Text>
+                </Pressable>
+              )}
+            </>
+          )}
+
+          {step === 'schedule' && (
+            <>
+              <Illustration />
+              <Text style={styles.title} onLayout={growBand}>{t("Ne zaman ders alabilirsin?")}</Text>
+
+              <Text style={styles.sectionLabel}>{t("Günler")}</Text>
+              <View style={styles.chipRow}>
+                {DAY_OPTIONS.map((o) => (
+                  <Chip key={o} label={o} selected={answers.days.includes(o)} onPress={() => toggleMulti('days', o)} />
+                ))}
+              </View>
+
+              <Text style={[styles.sectionLabel, { marginTop: 24 }]}>{t("Saatler")}</Text>
+              <View style={styles.chipRow}>
+                {TIME_OPTIONS.map((o) => (
+                  <Chip
+                    key={o.value}
+                    label={o.label}
+                    selected={answers.times.includes(o.value)}
+                    onPress={() => toggleMulti('times', o.value)}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+
+          {step === 'budget' && (
+            <>
+              <Illustration />
+              <Text style={styles.title} onLayout={growBand}>{t("Ders başına bütçen ne kadar?")}</Text>
+              <Text style={styles.subtitle} onLayout={growBand}>{t("50 dakikalık bir ders için")}</Text>
+              <View style={styles.options}>
+                {BUDGET_OPTIONS.map((o) => (
+                  <RadioRow
+                    key={o}
+                    label={o}
+                    selected={answers.budget === o}
+                    onPress={() => setAnswers((prev) => ({ ...prev, budget: o }))}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+
+          {step === 'futureSubjects' && (
+            <>
+              <Illustration />
+              <Text style={styles.title} onLayout={growBand}>{t("İleride başka bir dil öğrenmeyi düşünür müsün?")}</Text>
+              <Text style={styles.subtitle} onLayout={growBand}>{t("Bu tamamen opsiyonel - şu an sadece ilgini not ediyoruz.")}</Text>
+              <View style={styles.chipRow}>
+                {(showAllFutureSubjects ? FUTURE_SUBJECT_OPTIONS_ALL : FUTURE_SUBJECT_OPTIONS_BASE).map((o) => (
+                  <Chip
+                    key={o}
+                    label={o}
+                    selected={answers.futureSubjects.includes(o)}
+                    onPress={() => toggleMulti('futureSubjects', o)}
+                  />
+                ))}
+              </View>
+              {!showAllFutureSubjects && (
+                <Pressable onPress={() => setShowAllFutureSubjects(true)} hitSlop={10} style={{ marginTop: 4 }}>
+                  <Text style={styles.link}>{t("Tümünü göster")}</Text>
+                </Pressable>
+              )}
+            </>
+          )}
+
+          {step === 'extraNotes' && (
+            <>
+              <Illustration />
+              <Text style={styles.title} onLayout={growBand}>{t("Sana en uygun öğretmeni bulmamıza yardımcı olacak başka bir şey var mı?")}</Text>
+              <Text style={styles.subtitle} onLayout={growBand}>{t("Eşleşmeni daha da iyileştirmek için bunu kullanacağız.")}</Text>
+
+              {recapEntries(answers).length > 0 && (
+                <View style={styles.recapCard}>
+                  <Text style={styles.recapCardLabel}>{t("Senden öğrendiklerimiz")}</Text>
+                  <View style={styles.recapChipRow}>
+                    {recapEntries(answers).map((entry, i) => (
+                      <RecapChip key={`${entry}-${i}`} label={entry} tone={i % 2 === 0 ? 'gold' : 'silver'} />
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              <TextInput
+                value={answers.extraNotes}
+                onChangeText={(text) => setAnswers((prev) => ({ ...prev, extraNotes: text }))}
+                placeholder={t("Örn. Öğretmenimin iş görüşmelerinde daha doğal konuşmama yardımcı olmasını istiyorum...")}
+                placeholderTextColor={colors.faint}
+                style={styles.input}
+                multiline
+              />
+            </>
+          )}
+
+          {step === 'matching' && (
+            <View style={styles.matchingWrap}>
+              <View style={[styles.matchingCard, { backgroundColor: colors.dark }]}>
+                <View style={styles.matchingDots}>
+                  <View style={styles.matchingDot} />
+                  <View style={[styles.matchingDot, { opacity: 0.6 }]} />
+                  <View style={[styles.matchingDot, { opacity: 0.3 }]} />
+                </View>
+                <Text style={styles.matchingEyebrow}>{t("ARMUS SENİN İÇİN EŞLEŞTİRİYOR")}</Text>
+                {/* the word order differs between the two languages */}
+                {lang === 'en' ? (
+                  <Text style={styles.matchingTitle}>
+                    We're finding the right teacher for{' '}
+                    <Text style={styles.matchingAccent}>{GOAL_MATCH_PHRASES_EN[answers.goal ?? ''] ?? 'your goals'}</Text>.
+                  </Text>
+                ) : (
+                  <Text style={styles.matchingTitle}>
+                    Sana,{' '}
+                    <Text style={styles.matchingAccent}>
+                      {GOAL_MATCH_PHRASES[answers.goal ?? ''] ?? 'hedeflerine en uygun'}
+                    </Text>{' '}
+                    için doğru öğretmeni buluyoruz.
+                  </Text>
+                )}
+                <Text style={styles.matchingSubtitle}>{t("500'den fazla onaylı öğretmen arasından senin için en iyisini seçiyoruz.")}</Text>
+              </View>
+            </View>
+          )}
+        </ScrollView>
+
+        <SafeAreaView edges={['bottom']} style={styles.footer}>
+          {step === 'jobTitle' && <Button label={answers.jobTitle ? t("Devam et") : t("Atla")} onPress={next} />}
+          {step === 'futureSubjects' && (
+            <Button label={answers.futureSubjects.length > 0 ? t("Devam et") : t("Şimdilik geç")} onPress={next} />
+          )}
+          {step === 'extraNotes' && <Button label={t("Bitir ve devam et")} onPress={next} />}
+          {step === 'matching' && <Button label={t("Devam et →")} onPress={next} />}
+          {step !== 'jobTitle' &&
+            step !== 'futureSubjects' &&
+            step !== 'extraNotes' &&
+            step !== 'matching' && <Button label={t("Devam et")} onPress={next} disabled={!canContinue} />}
+        </SafeAreaView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

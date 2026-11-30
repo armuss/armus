@@ -11,7 +11,7 @@ export default function FormScreen({ title, intro, children }: { title: string; 
   return (
     <SafeAreaView style={styles.safeRed} edges={['top']}>
       <SimpleHeader title={title} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView style={styles.list} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <ScrollBand height={30} />
           {!!intro && <Text style={styles.intro}>{intro}</Text>}

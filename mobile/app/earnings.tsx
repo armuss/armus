@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScrollBand } from '../components/Band';
@@ -122,96 +122,100 @@ export default function Earnings() {
     <SafeAreaView style={styles.safeRed} edges={['top']}>
       {/* automaticallyAdjustKeyboardInsets: on iPhone the keyboard otherwise
           covers the IBAN, name and note fields at the bottom of the form */}
-      <ScrollView style={styles.list} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-        <ScrollBand height={statsBottom + 10} inset={20} />
-        <Pressable onPress={() => router.back()} style={{ marginBottom: 12 }}>
-          <Text style={styles.back}>{t("← Geri")}</Text>
-        </Pressable>
-        <Text style={styles.title}>{t("Kazançlarım")}</Text>
+      {/* Android draws edge to edge: the window isn't resized for the keyboard,
+          so the fields at the bottom would sit under it (iPhone: automaticallyAdjustKeyboardInsets) */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
+        <ScrollView style={styles.list} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+          <ScrollBand height={statsBottom + 10} inset={20} />
+          <Pressable onPress={() => router.back()} style={{ marginBottom: 12 }}>
+            <Text style={styles.back}>{t("← Geri")}</Text>
+          </Pressable>
+          <Text style={styles.title}>{t("Kazançlarım")}</Text>
 
-        <View style={styles.statRow} onLayout={(e) => setStatsBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{formatMoney(summary.netThisMonth)}</Text>
-            <Text style={styles.statLabel}>{t("Bu ay (tahmini)")}</Text>
+          <View style={styles.statRow} onLayout={(e) => setStatsBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+            <View style={styles.statCard}>
+              <Text style={styles.statValue}>{formatMoney(summary.netThisMonth)}</Text>
+              <Text style={styles.statLabel}>{t("Bu ay (tahmini)")}</Text>
+            </View>
+            <View style={styles.statCard}>
+              <Text style={styles.statValue}>%{summary.rate}</Text>
+              <Text style={styles.statLabel}>{t("Komisyon · {0}", summary.range)}</Text>
+            </View>
           </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>%{summary.rate}</Text>
-            <Text style={styles.statLabel}>{t("Komisyon · {0}", summary.range)}</Text>
-          </View>
-        </View>
 
-        <View style={styles.balanceCard}>
-          <Text style={styles.balanceLabel}>{t("Çekilebilir bakiye (tahmini)")}</Text>
-          <Text style={styles.balanceValue}>{formatMoney(summary.withdrawableBalance)}</Text>
-          {summary.heldNet > 0 && (
-            <Text style={styles.held}>
-              {t(
-                "Bekleyen: {0}. Son {1} günün derslerinden gelir, her dersin ücreti dersten {1} gün sonra çekilebilir olur{2}.",
-                formatMoney(summary.heldNet),
-                PAYOUT_HOLD_DAYS,
-                summary.nextReleaseAt
-                  ? t(" (sıradaki: {0} {1})", summary.nextReleaseAt.getDate(), MONTH_NAMES[summary.nextReleaseAt.getMonth()])
-                  : ''
-              )}
+          <View style={styles.balanceCard}>
+            <Text style={styles.balanceLabel}>{t("Çekilebilir bakiye (tahmini)")}</Text>
+            <Text style={styles.balanceValue}>{formatMoney(summary.withdrawableBalance)}</Text>
+            {summary.heldNet > 0 && (
+              <Text style={styles.held}>
+                {t(
+                  "Bekleyen: {0}. Son {1} günün derslerinden gelir, her dersin ücreti dersten {1} gün sonra çekilebilir olur{2}.",
+                  formatMoney(summary.heldNet),
+                  PAYOUT_HOLD_DAYS,
+                  summary.nextReleaseAt
+                    ? t(" (sıradaki: {0} {1})", summary.nextReleaseAt.getDate(), MONTH_NAMES[summary.nextReleaseAt.getMonth()])
+                    : ''
+                )}
+              </Text>
+            )}
+            <Text style={styles.hint}>
+              {t("Bu rakam, tamamlanan derslerinden şu anki komisyon oranınla hesaplanan bir tahmindir; kesin tutarı ARMUS ekibi talebini incelerken doğrular.")}</Text>
+          </View>
+
+          <Text style={styles.sectionTitle}>{t("Para çekme talebi")}</Text>
+          <Text style={styles.hint}>
+            {t("Kazandığın parayı IBAN'ına çekmek için bir talep gönder. ARMUS ekibi talebini inceleyip ödemeyi elden gönderir, bu yüzden işlem birkaç gün sürebilir.")}</Text>
+          <Text style={styles.label}>{t("Çekmek istediğin tutar (₺)")}</Text>
+          <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={colors.faint} style={styles.input} />
+          <Text style={styles.label}>{t("IBAN")}</Text>
+          <TextInput value={iban} onChangeText={setIban} autoCapitalize="characters" placeholder={t("TR..")} placeholderTextColor={colors.faint} style={styles.input} />
+          <Text style={styles.label}>{t("Hesap sahibinin adı soyadı")}</Text>
+          <TextInput value={ibanName} onChangeText={setIbanName} placeholder={t("Ad Soyad")} placeholderTextColor={colors.faint} style={styles.input} />
+          <Text style={styles.label}>{t("Not (isteğe bağlı)")}</Text>
+          <TextInput value={note} onChangeText={setNote} placeholder="" placeholderTextColor={colors.faint} style={styles.input} />
+          {status && <Text style={[styles.status, status.error && { color: colors.error }]}>{status.text}</Text>}
+          {requestsFailed && (
+            <Text style={[styles.status, { color: colors.error }]}>
+              {t("Önceki para çekme taleplerin yüklenemedi, bu yüzden bakiyen şu anda kesin değil. Lütfen tekrar dene.")}
             </Text>
           )}
-          <Text style={styles.hint}>
-            {t("Bu rakam, tamamlanan derslerinden şu anki komisyon oranınla hesaplanan bir tahmindir; kesin tutarı ARMUS ekibi talebini incelerken doğrular.")}</Text>
-        </View>
+          <View style={{ marginTop: 14 }}>
+            {requestsFailed ? (
+              <Button label={t("Tekrar dene")} variant="outline" onPress={load} />
+            ) : (
+              <Button label={t("Talep Gönder")} onPress={submit} loading={sending} disabled={summary.withdrawableBalance <= 0} />
+            )}
+          </View>
 
-        <Text style={styles.sectionTitle}>{t("Para çekme talebi")}</Text>
-        <Text style={styles.hint}>
-          {t("Kazandığın parayı IBAN'ına çekmek için bir talep gönder. ARMUS ekibi talebini inceleyip ödemeyi elden gönderir, bu yüzden işlem birkaç gün sürebilir.")}</Text>
-        <Text style={styles.label}>{t("Çekmek istediğin tutar (₺)")}</Text>
-        <TextInput value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={colors.faint} style={styles.input} />
-        <Text style={styles.label}>{t("IBAN")}</Text>
-        <TextInput value={iban} onChangeText={setIban} autoCapitalize="characters" placeholder={t("TR..")} placeholderTextColor={colors.faint} style={styles.input} />
-        <Text style={styles.label}>{t("Hesap sahibinin adı soyadı")}</Text>
-        <TextInput value={ibanName} onChangeText={setIbanName} placeholder={t("Ad Soyad")} placeholderTextColor={colors.faint} style={styles.input} />
-        <Text style={styles.label}>{t("Not (isteğe bağlı)")}</Text>
-        <TextInput value={note} onChangeText={setNote} placeholder="" placeholderTextColor={colors.faint} style={styles.input} />
-        {status && <Text style={[styles.status, status.error && { color: colors.error }]}>{status.text}</Text>}
-        {requestsFailed && (
-          <Text style={[styles.status, { color: colors.error }]}>
-            {t("Önceki para çekme taleplerin yüklenemedi, bu yüzden bakiyen şu anda kesin değil. Lütfen tekrar dene.")}
-          </Text>
-        )}
-        <View style={{ marginTop: 14 }}>
-          {requestsFailed ? (
-            <Button label={t("Tekrar dene")} variant="outline" onPress={load} />
+          <Text style={styles.sectionTitle}>{t("Geçmiş talepler")}</Text>
+          {requests.length === 0 ? (
+            <Text style={styles.hint}>{t("Henüz bir para çekme talebin yok.")}</Text>
           ) : (
-            <Button label={t("Talep Gönder")} onPress={submit} loading={sending} disabled={summary.withdrawableBalance <= 0} />
+            requests.map((r) => (
+              <View key={r.id} style={styles.row}>
+                <Text style={styles.rowText}>{new Date(r.requested_at).toLocaleDateString(getLocale())}</Text>
+                <Text style={styles.rowStrong}>{formatMoney(r.amount)}</Text>
+                <Text style={[styles.badge, r.status === 'paid' && styles.badgePaid, r.status === 'rejected' && styles.badgeRejected]}>
+                  {t(STATUS_LABELS[r.status] || r.status)}
+                </Text>
+              </View>
+            ))
           )}
-        </View>
 
-        <Text style={styles.sectionTitle}>{t("Geçmiş talepler")}</Text>
-        {requests.length === 0 ? (
-          <Text style={styles.hint}>{t("Henüz bir para çekme talebin yok.")}</Text>
-        ) : (
-          requests.map((r) => (
-            <View key={r.id} style={styles.row}>
-              <Text style={styles.rowText}>{new Date(r.requested_at).toLocaleDateString(getLocale())}</Text>
-              <Text style={styles.rowStrong}>{formatMoney(r.amount)}</Text>
-              <Text style={[styles.badge, r.status === 'paid' && styles.badgePaid, r.status === 'rejected' && styles.badgeRejected]}>
-                {t(STATUS_LABELS[r.status] || r.status)}
-              </Text>
-            </View>
-          ))
-        )}
-
-        <Text style={styles.sectionTitle}>{t("Aylık kazanç")}</Text>
-        {summary.months.length === 0 ? (
-          <Text style={styles.hint}>{t("Tamamlanan dersin olduğunda burada aylara göre görünecek.")}</Text>
-        ) : (
-          summary.months.map((m) => (
-            <View key={m.key} style={styles.row}>
-              <Text style={styles.rowText}>{monthLabel(m.key)}</Text>
-              <Text style={styles.rowText}>{t("{0} ders", m.count)}</Text>
-              <Text style={styles.rowStrong}>{formatMoney(m.net)}</Text>
-            </View>
-          ))
-        )}
-      </ScrollView>
+          <Text style={styles.sectionTitle}>{t("Aylık kazanç")}</Text>
+          {summary.months.length === 0 ? (
+            <Text style={styles.hint}>{t("Tamamlanan dersin olduğunda burada aylara göre görünecek.")}</Text>
+          ) : (
+            summary.months.map((m) => (
+              <View key={m.key} style={styles.row}>
+                <Text style={styles.rowText}>{monthLabel(m.key)}</Text>
+                <Text style={styles.rowText}>{t("{0} ders", m.count)}</Text>
+                <Text style={styles.rowStrong}>{formatMoney(m.net)}</Text>
+              </View>
+            ))
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

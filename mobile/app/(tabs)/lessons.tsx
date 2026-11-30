@@ -808,7 +808,7 @@ export default function Lessons() {
       <Modal visible={!!sheetBooking} transparent animationType="slide" onRequestClose={() => setSheet(null)} onDismiss={runAfterSheet}>
         <Pressable style={styles.sheetShade} onPress={() => setSheet(null)} />
         {/* the "Bir sorun bildir" form types into this sheet - keep it above the keyboard */}
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior="padding">
         {sheetBooking && (
           <View style={styles.sheet}>
             <View style={styles.grab} />

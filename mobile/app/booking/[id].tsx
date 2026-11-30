@@ -4,13 +4,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  View,
   useWindowDimensions,
+  View,
   type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -604,145 +606,149 @@ export default function Booking() {
 
       {/* automaticallyAdjustKeyboardInsets: on iPhone the keyboard otherwise
           covers the phone / T.C. kimlik fields at the bottom of the summary */}
-      <ScrollView
-        ref={scrollRef}
-        style={styles.list}
-        contentContainerStyle={[styles.content, { paddingBottom: barShown ? barHeight + 24 : 32 }]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-      >
-        {blockedByTeacher && (
-          <Text style={styles.notice}>
-            {t("Bu öğretmen seni engelledi. Artık ona mesaj gönderemez ya da onunla yeni bir ders rezervasyonu yapamazsın.")}
-          </Text>
-        )}
-        {teacherAccount && (
-          <Text style={styles.notice}>{t("Ders rezervasyonu öğrenci hesabıyla yapılır. Öğretmen hesabınla ders alamazsın.")}</Text>
-        )}
+      {/* Android draws edge to edge: the window isn't resized for the keyboard,
+          so the fields at the bottom would sit under it (iPhone: automaticallyAdjustKeyboardInsets) */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
+        <ScrollView
+          ref={scrollRef}
+          style={styles.list}
+          contentContainerStyle={[styles.content, { paddingBottom: barShown ? barHeight + 24 : 32 }]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
+          {blockedByTeacher && (
+            <Text style={styles.notice}>
+              {t("Bu öğretmen seni engelledi. Artık ona mesaj gönderemez ya da onunla yeni bir ders rezervasyonu yapamazsın.")}
+            </Text>
+          )}
+          {teacherAccount && (
+            <Text style={styles.notice}>{t("Ders rezervasyonu öğrenci hesabıyla yapılır. Öğretmen hesabınla ders alamazsın.")}</Text>
+          )}
 
-        {trialTakenNotice && (
-          <Text style={styles.notice}>
-            {t("Bu öğretmenle daha önce deneme dersi aldın, bu yüzden bu rezervasyon normal ders olarak yapılacak. Deneme dersi her öğretmenle bir kez alınabilir.")}</Text>
-        )}
+          {trialTakenNotice && (
+            <Text style={styles.notice}>
+              {t("Bu öğretmenle daha önce deneme dersi aldın, bu yüzden bu rezervasyon normal ders olarak yapılacak. Deneme dersi her öğretmenle bir kez alınabilir.")}</Text>
+          )}
 
-        {type === 'trial' && (
-          <DurationTiles
-            minutes={trialMinutes}
-            lessonPrice={Number(teacher.price)}
-            onChange={(m) => {
-              setTrialMinutes(m);
-              setError('');
-            }}
-          />
-        )}
+          {type === 'trial' && (
+            <DurationTiles
+              minutes={trialMinutes}
+              lessonPrice={Number(teacher.price)}
+              onChange={(m) => {
+                setTrialMinutes(m);
+                setError('');
+              }}
+            />
+          )}
 
-        <CalendarCard days={dateOptions} openDays={openDays} selected={selectedDate} onPick={pickDate} />
+          <CalendarCard days={dateOptions} openDays={openDays} selected={selectedDate} onPick={pickDate} />
 
-        <View style={styles.tz}>
-          <Ionicons name="globe-outline" size={16} color={colors.muted} />
-          <Text style={styles.tzText}>{t("Saatler senin saat dilimine göre · {0}", viewerZoneLabel())}</Text>
-        </View>
+          <View style={styles.tz}>
+            <Ionicons name="globe-outline" size={16} color={colors.muted} />
+            <Text style={styles.tzText}>{t("Saatler senin saat dilimine göre · {0}", viewerZoneLabel())}</Text>
+          </View>
 
-        {selectedDateInfo ? (
-          activePart ? (
-            <>
-              <PartTabs key={selectedDateInfo.key} parts={groups} active={activePart.key} onPick={setPartKey} />
-              <TimeChips
-                key={`${selectedDateInfo.key}-${activePart.key}`}
-                items={activePart.items}
-                selected={selectedTime}
-                width={chipWidth}
-                onPick={(time) => {
-                  setSelectedTime(time);
-                  setError('');
-                }}
-              />
-            </>
-          ) : (
-            <Text style={styles.emptyHint}>{t("Bu gün boş saat yok. Başka bir gün seç.")}</Text>
-          )
-        ) : (
-          !anyOpenDay && <Text style={styles.emptyHint}>{t("Önümüzdeki günlerde boş saat yok.")}</Text>
-        )}
-
-        {selectedDate && selectedTime && (
-          <View style={styles.confirmBox}>
-            <Text style={styles.boxTitle}>{t("Özet")}</Text>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>{t("Tarih")}</Text>
-              <Text style={styles.summaryValue}>{selectedWhen?.dateLabel}</Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>{t("Saat")}</Text>
-              <Text style={styles.summaryValue}>{selectedWhen?.timeRange}</Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>{t("Ücret")}</Text>
-              <Text style={styles.summaryValue}>{formatMoney(price)}</Text>
-            </View>
-            {coverage && (
-              <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>{t("Ders hakkınla")}</Text>
-                <Text style={[styles.summaryValue, { color: colors.goldText }]}>
-                  {coversAll ? t("Ücretsiz") : `−${formatMoney(coverage.credit.value ?? 0)}`}
-                </Text>
-              </View>
-            )}
-            {coverage && !coversAll && (
-              <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>{t("Kartla ödenecek fark")}</Text>
-                <Text style={styles.summaryValue}>{formatMoney(coverage.topUp)}</Text>
-              </View>
-            )}
-
-            {coverage && !coversAll && (
-              <Text style={styles.creditNote}>
-                {t("Ders hakkın {0} değerinde, bu ders {1}. Ders hakkın {2} kısmını karşılıyor, kalan {3} kartla ödenir.", formatMoney(coverage.credit.value ?? 0), formatMoney(price), formatMoney(coverage.credit.value ?? 0), formatMoney(coverage.topUp))}</Text>
-            )}
-            {coversAll ? (
+          {selectedDateInfo ? (
+            activePart ? (
               <>
-                <Text style={styles.creditNote}>{t("Kart bilgisi gerekmiyor, ders hakkınla rezervasyon tamamlanacak.")}</Text>
-                {!!coverage && coverage.leftover > 0 && (
-                  <Text style={styles.creditNote}>
-                    {t("Bu ders hakkı {0} değerinde, bu ders {1}. Ders hakkın dersi tamamen karşılıyor; aradaki {2} iade edilmez.", formatMoney(coverage.credit.value ?? 0), formatMoney(price), formatMoney(coverage.leftover))}</Text>
-                )}
+                <PartTabs key={selectedDateInfo.key} parts={groups} active={activePart.key} onPick={setPartKey} />
+                <TimeChips
+                  key={`${selectedDateInfo.key}-${activePart.key}`}
+                  items={activePart.items}
+                  selected={selectedTime}
+                  width={chipWidth}
+                  onPick={(time) => {
+                    setSelectedTime(time);
+                    setError('');
+                  }}
+                />
               </>
             ) : (
-              <>
-                <View style={styles.field}>
-                  <Text style={styles.label}>{t("Telefon")}</Text>
-                  <TextInput
-                    value={phone}
-                    onChangeText={setPhone}
-                    placeholder={t("05XX XXX XX XX")}
-                    placeholderTextColor={colors.faint}
-                    keyboardType="phone-pad"
-                    style={styles.input}
-                  />
-                </View>
-                <View style={styles.field}>
-                  <Text style={styles.label}>{t("T.C. Kimlik No")}</Text>
-                  <TextInput
-                    value={identityNumber}
-                    onChangeText={setIdentityNumber}
-                    placeholder={t("11 haneli kimlik numaran")}
-                    placeholderTextColor={colors.faint}
-                    keyboardType="number-pad"
-                    maxLength={11}
-                    style={styles.input}
-                  />
-                </View>
-                <PayerConsent checked={payerConsent} onChange={setPayerConsent} />
-                <WithdrawalConsent checked={withdrawalConsent} onChange={setWithdrawalConsent} />
-              </>
-            )}
+              <Text style={styles.emptyHint}>{t("Bu gün boş saat yok. Başka bir gün seç.")}</Text>
+            )
+          ) : (
+            !anyOpenDay && <Text style={styles.emptyHint}>{t("Önümüzdeki günlerde boş saat yok.")}</Text>
+          )}
 
-            {!!error && <Text style={styles.error}>{error}</Text>}
-          </View>
-        )}
-        {!!error && !(selectedDate && selectedTime) && <Text style={styles.error}>{error}</Text>}
-      </ScrollView>
+          {selectedDate && selectedTime && (
+            <View style={styles.confirmBox}>
+              <Text style={styles.boxTitle}>{t("Özet")}</Text>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>{t("Tarih")}</Text>
+                <Text style={styles.summaryValue}>{selectedWhen?.dateLabel}</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>{t("Saat")}</Text>
+                <Text style={styles.summaryValue}>{selectedWhen?.timeRange}</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>{t("Ücret")}</Text>
+                <Text style={styles.summaryValue}>{formatMoney(price)}</Text>
+              </View>
+              {coverage && (
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>{t("Ders hakkınla")}</Text>
+                  <Text style={[styles.summaryValue, { color: colors.goldText }]}>
+                    {coversAll ? t("Ücretsiz") : `−${formatMoney(coverage.credit.value ?? 0)}`}
+                  </Text>
+                </View>
+              )}
+              {coverage && !coversAll && (
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>{t("Kartla ödenecek fark")}</Text>
+                  <Text style={styles.summaryValue}>{formatMoney(coverage.topUp)}</Text>
+                </View>
+              )}
+
+              {coverage && !coversAll && (
+                <Text style={styles.creditNote}>
+                  {t("Ders hakkın {0} değerinde, bu ders {1}. Ders hakkın {2} kısmını karşılıyor, kalan {3} kartla ödenir.", formatMoney(coverage.credit.value ?? 0), formatMoney(price), formatMoney(coverage.credit.value ?? 0), formatMoney(coverage.topUp))}</Text>
+              )}
+              {coversAll ? (
+                <>
+                  <Text style={styles.creditNote}>{t("Kart bilgisi gerekmiyor, ders hakkınla rezervasyon tamamlanacak.")}</Text>
+                  {!!coverage && coverage.leftover > 0 && (
+                    <Text style={styles.creditNote}>
+                      {t("Bu ders hakkı {0} değerinde, bu ders {1}. Ders hakkın dersi tamamen karşılıyor; aradaki {2} iade edilmez.", formatMoney(coverage.credit.value ?? 0), formatMoney(price), formatMoney(coverage.leftover))}</Text>
+                  )}
+                </>
+              ) : (
+                <>
+                  <View style={styles.field}>
+                    <Text style={styles.label}>{t("Telefon")}</Text>
+                    <TextInput
+                      value={phone}
+                      onChangeText={setPhone}
+                      placeholder={t("05XX XXX XX XX")}
+                      placeholderTextColor={colors.faint}
+                      keyboardType="phone-pad"
+                      style={styles.input}
+                    />
+                  </View>
+                  <View style={styles.field}>
+                    <Text style={styles.label}>{t("T.C. Kimlik No")}</Text>
+                    <TextInput
+                      value={identityNumber}
+                      onChangeText={setIdentityNumber}
+                      placeholder={t("11 haneli kimlik numaran")}
+                      placeholderTextColor={colors.faint}
+                      keyboardType="number-pad"
+                      maxLength={11}
+                      style={styles.input}
+                    />
+                  </View>
+                  <PayerConsent checked={payerConsent} onChange={setPayerConsent} />
+                  <WithdrawalConsent checked={withdrawalConsent} onChange={setWithdrawalConsent} />
+                </>
+              )}
+
+              {!!error && <Text style={styles.error}>{error}</Text>}
+            </View>
+          )}
+          {!!error && !(selectedDate && selectedTime) && <Text style={styles.error}>{error}</Text>}
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       <Animated.View
         onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
