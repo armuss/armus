@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ScrollBand } from '../../components/Band';
+import { ScrollBand, useBandFit } from '../../components/Band';
 import Button from '../../components/Button';
 import Logo from '../../components/Logo';
 import { signInThrottled } from '../../lib/signin';
@@ -22,6 +22,8 @@ import { useT } from '../../lib/i18n';
 
 export default function Login() {
   const t = useT();
+  // the red band reaches past the header however tall it grows
+  const [bandH, bandLayout] = useBandFit(150);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -82,8 +84,8 @@ export default function Login() {
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView style={styles.list} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {/* the logo and the greeting on the red band; the form below it */}
-          <ScrollBand height={150} inset={28} fade={80} />
-          <View style={styles.brandBlock}>
+          <ScrollBand height={bandH} inset={28} fade={80} />
+          <View style={styles.brandBlock} onLayout={bandLayout}>
             <Logo size={32} light />
             <Text style={styles.title}>{t("Tekrar hoş geldin")}</Text>
             <Text style={styles.subtitle}>{t("Öğretmeninle devam etmek için giriş yap.")}</Text>

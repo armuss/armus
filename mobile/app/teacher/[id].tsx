@@ -437,7 +437,7 @@ export default function TeacherDetail() {
                   {s.value}
                 </Text>
               </View>
-              <Text style={styles.statLabel} numberOfLines={1}>
+              <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {s.label}
               </Text>
             </View>

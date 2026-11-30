@@ -24,6 +24,9 @@ type Props = {
 };
 
 const INK = '#141416';
+// fixed-height chips, tiles and buttons: the phone's largest text setting
+// (common on Samsung / Xiaomi) grows the words only this far, not out of them
+const FONT_CAP = 1.3;
 const STAR = '#f5a524';
 // what a registered teacher's profile says when they wrote no bio (lib/teachers.ts)
 const NO_BIO = 'Bu öğretmen henüz bir tanıtım yazısı eklemedi.';
@@ -90,14 +93,14 @@ export default function TeacherCard({ teacher, onPress, isFavorite, onToggleFavo
                 </View>
               ) : (
                 <View style={styles.newPill}>
-                  <Text style={styles.newText}>{t('Yeni')}</Text>
+                  <Text maxFontSizeMultiplier={FONT_CAP} style={styles.newText}>{t('Yeni')}</Text>
                 </View>
               )}
-              <Text style={styles.statLabel}>{teacher.reviewCount ? t('{0} yorum', teacher.reviewCount) : t('Henüz yorum yok')}</Text>
+              <Text maxFontSizeMultiplier={FONT_CAP} style={styles.statLabel}>{teacher.reviewCount ? t('{0} yorum', teacher.reviewCount) : t('Henüz yorum yok')}</Text>
             </View>
             <View style={styles.stat}>
               <Text style={[styles.statValue, styles.money]}>₺{num(Number(teacher.price))}</Text>
-              <Text style={styles.statLabel}>{t('50 dk ders')}</Text>
+              <Text maxFontSizeMultiplier={FONT_CAP} style={styles.statLabel}>{t('50 dk ders')}</Text>
             </View>
           </View>
         </View>
@@ -151,7 +154,7 @@ export default function TeacherCard({ teacher, onPress, isFavorite, onToggleFavo
               style={({ pressed }) => [styles.book, trialTaken && styles.bookLesson, pressed && styles.btnPressed]}
               accessibilityRole="button"
             >
-              <Text style={styles.bookText} numberOfLines={1}>
+              <Text maxFontSizeMultiplier={FONT_CAP} style={styles.bookText} numberOfLines={1}>
                 {trialTaken ? t('Ders rezerve et') : t('Deneme dersi al')}
               </Text>
             </Pressable>
@@ -164,7 +167,7 @@ export default function TeacherCard({ teacher, onPress, isFavorite, onToggleFavo
               accessibilityRole="button"
               accessibilityState={{ busy: !!messaging }}
             >
-              {messaging ? <ActivityIndicator size="small" color={INK} /> : <Text style={styles.messageText}>{t('Mesaj')}</Text>}
+              {messaging ? <ActivityIndicator size="small" color={INK} /> : <Text maxFontSizeMultiplier={FONT_CAP} style={styles.messageText}>{t('Mesaj')}</Text>}
             </Pressable>
           )}
         </View>

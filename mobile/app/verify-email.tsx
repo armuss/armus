@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ScrollBand } from '../components/Band';
+import { ScrollBand, useBandFit } from '../components/Band';
 import Button from '../components/Button';
 import Logo from '../components/Logo';
 import { needsEmailVerification, useAuth } from '../lib/auth';
@@ -24,6 +24,8 @@ const RESEND_TOO_SOON = 'Çok sık istek gönderdin, biraz sonra tekrar dene.';
  */
 export default function VerifyEmail() {
   const t = useT();
+  // the red band reaches past the header however tall it grows
+  const [bandH, bandLayout] = useBandFit(170);
   const { profile, refreshProfile, signOut } = useAuth();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -101,8 +103,8 @@ export default function VerifyEmail() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView style={styles.list} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <ScrollBand height={170} inset={28} fade={80} />
-          <View style={styles.brand}>
+          <ScrollBand height={bandH} inset={28} fade={80} />
+          <View style={styles.brand} onLayout={bandLayout}>
             <Logo size={28} light />
             <Text style={styles.eyebrow}>{t("SON ADIM")}</Text>
             <Text style={styles.title}>{t("E-postanı doğrula")}</Text>
