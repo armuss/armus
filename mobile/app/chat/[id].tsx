@@ -1,8 +1,10 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   AppState,
   FlatList,
   Image,
@@ -19,8 +21,11 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLightStatusBar } from '../../components/Band';
+import VoiceCard from '../../components/VoiceCard';
+import VoiceRecorder from '../../components/VoiceRecorder';
 import { amIBlockedBy, getBlockedStudents } from '../../lib/blocks';
 import { useAuth } from '../../lib/auth';
+import { uploadVoiceMessage } from '../../lib/chatMedia';
 import { confirmAsync } from '../../lib/dialogs';
 import {
   attachmentPreviewLabel,
@@ -87,6 +92,16 @@ export default function Chat() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const isAdmin = !!profile?.is_admin;
   const listRef = useRef<FlatList<Message>>(null);
+  // the voice-message panel (design 3)
+  const [recorderOpen, setRecorderOpen] = useState(false);
+  // a student's teacher: the header opens their profile
+  const [otherTeacherId, setOtherTeacherId] = useState<string | null>(null);
+  // the round button is a microphone with nothing typed, "send" with text
+  const hasText = !!text.trim();
+  const sendMode = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(sendMode, { toValue: hasText || editingId ? 1 : 0, friction: 6, tension: 160, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [hasText, editingId, sendMode]);
   useLightStatusBar();
 
   useEffect(() => {
@@ -187,11 +202,13 @@ export default function Chat() {
         // already short, "Ayşe Y.") - not as the link says
         supabase
           .from('masked_profiles')
-          .select('name, photo_url')
+          .select('name, photo_url, role, status')
           .eq('id', otherId)
           .maybeSingle()
           .then(({ data: person }) => {
             if (!person) return;
+            // only an approved teacher has a profile page to open
+            setOtherTeacherId(profile.role === 'student' && person.role === 'teacher' && person.status === 'approved' ? otherId : null);
             setOther({
               name: person.name || undefined,
               photo: typeof person.photo_url === 'string' && /^https:\/\//i.test(person.photo_url) ? person.photo_url : undefined,
@@ -310,6 +327,19 @@ export default function Chat() {
     setWarning(t("Mesaj düzenlenemedi."));
   }
 
+  // a recorded voice message: uploaded into this conversation's folder,
+  // then sent as a message with no text (as on the website)
+  async function sendVoice(uri: string): Promise<boolean> {
+    if (!profile || blockedByTeacher) return false;
+    const url = await uploadVoiceMessage(id, profile.id, uri);
+    if (!url) return false;
+    const result = await sendMessage(id, profile.id, '', { url, type: 'audio' });
+    if (!result || result === 'blocked') return false;
+    setWarning(null);
+    setMessages((prev) => (prev.some((m) => m.id === result.id) ? prev : [...prev, result]));
+    return true;
+  }
+
   async function handleSend() {
     const body = text.trim();
     if (!body || !profile || sending || blockedByTeacher) return;
@@ -351,16 +381,26 @@ export default function Chat() {
         <Pressable onPress={goBack} style={styles.backBtn} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("Geri")}>
           <Text style={styles.backText}>←</Text>
         </Pressable>
-        {otherPhoto ? (
-          <Image source={{ uri: otherPhoto }} style={styles.headerAvatar} />
-        ) : (
-          <View style={[styles.headerAvatar, styles.headerAvatarFallback]}>
-            <Text style={styles.headerAvatarInitial}>{(otherName?.[0] || '?').toUpperCase()}</Text>
-          </View>
-        )}
-        <Text style={styles.headerName} numberOfLines={1}>
-          {capitalizeName(otherName) || t("Kullanıcı")}
-        </Text>
+        {/* a student's teacher: the photo and name open the teacher's profile */}
+        <Pressable
+          onPress={otherTeacherId ? () => router.push(`/teacher/${otherTeacherId}`) : undefined}
+          disabled={!otherTeacherId}
+          style={({ pressed }) => [styles.headerWho, pressed && { opacity: 0.75 }]}
+          accessibilityRole={otherTeacherId ? 'button' : undefined}
+          accessibilityHint={otherTeacherId ? t("Profili aç") : undefined}
+        >
+          {otherPhoto ? (
+            <Image source={{ uri: otherPhoto }} style={styles.headerAvatar} />
+          ) : (
+            <View style={[styles.headerAvatar, styles.headerAvatarFallback]}>
+              <Text style={styles.headerAvatarInitial}>{(otherName?.[0] || '?').toUpperCase()}</Text>
+            </View>
+          )}
+          <Text style={styles.headerName} numberOfLines={1}>
+            {capitalizeName(otherName) || t("Kullanıcı")}
+          </Text>
+          {!!otherTeacherId && <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.75)" />}
+        </Pressable>
       </View>
 
       {/* no keyboardVerticalOffset: this view's own layout already starts
@@ -413,14 +453,17 @@ export default function Chat() {
                     accessibilityHint={hasActions ? t("Düzenlemek veya silmek için basılı tut") : undefined}
                     style={({ pressed }) => [styles.bubble, isMine ? styles.bubbleMine : styles.bubbleTheirs, pressed && hasActions && { opacity: 0.8 }, editingId === item.id && styles.bubbleEditing]}
                   >
-                    {/* a photo / video / voice message sent from the website:
-                        the photo shows here, the others open in the browser */}
+                    {/* a photo shows here, a voice message plays here (design 3),
+                        a video opens in the browser */}
                     {item.attachmentUrl && item.attachmentType === 'image' && (
                       <Pressable onPress={() => Linking.openURL(item.attachmentUrl!).catch(() => {})} accessibilityLabel={attachmentPreviewLabel('image')}>
                         <Image source={{ uri: item.attachmentUrl }} style={styles.attachmentImage} resizeMode="cover" />
                       </Pressable>
                     )}
-                    {item.attachmentUrl && item.attachmentType !== 'image' && (
+                    {item.attachmentUrl && item.attachmentType === 'audio' && (
+                      <VoiceCard id={item.id} url={item.attachmentUrl} mine={isMine} />
+                    )}
+                    {item.attachmentUrl && item.attachmentType === 'video' && (
                       <Pressable onPress={() => Linking.openURL(item.attachmentUrl!).catch(() => {})} hitSlop={6}>
                         <Text style={[styles.bubbleText, styles.attachmentLink, isMine && styles.bubbleTextMine]}>
                           {attachmentPreviewLabel(item.attachmentType)}
@@ -457,24 +500,58 @@ export default function Chat() {
         )}
 
         <View style={[styles.inputRow, { paddingBottom: keyboardOpen ? 10 : Math.max(14, insets.bottom + 6) }]}>
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            placeholder={t("Mesaj yaz...")}
-            placeholderTextColor={colors.faint}
-            style={styles.input}
-            multiline
-            editable={!blockedByTeacher}
-          />
+          <View style={styles.field}>
+            <TextInput
+              value={text}
+              onChangeText={setText}
+              placeholder={t("Mesaj yaz...")}
+              placeholderTextColor={colors.faint}
+              style={styles.input}
+              multiline
+              editable={!blockedByTeacher}
+            />
+          </View>
+          {/* nothing typed: the microphone (a voice message); text: send */}
           <Pressable
-            onPress={handleSend}
-            disabled={!text.trim() || sending || blockedByTeacher}
-            style={[styles.sendBtn, (!text.trim() || sending || blockedByTeacher) && styles.sendBtnDisabled]}
+            onPress={hasText || editingId ? handleSend : () => setRecorderOpen(true)}
+            disabled={sending || blockedByTeacher || (!!editingId && !hasText)}
+            style={({ pressed }) => [styles.roundBtn, (sending || blockedByTeacher) && styles.sendBtnDisabled, pressed && styles.roundBtnPressed]}
+            accessibilityRole="button"
+            accessibilityLabel={editingId ? t("Kaydet") : hasText ? t("Gönder") : t("Sesli mesaj kaydet")}
           >
-            <Text style={styles.sendBtnText}>{editingId ? t("Kaydet") : t("Gönder")}</Text>
+            {sending ? (
+              <ActivityIndicator color={colors.onRed} />
+            ) : (
+              <>
+                <Animated.View
+                  style={[
+                    styles.roundIcon,
+                    {
+                      opacity: sendMode.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' }),
+                      transform: [{ translateY: sendMode.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }],
+                    },
+                  ]}
+                >
+                  <Ionicons name="mic" size={22} color={colors.onRed} />
+                </Animated.View>
+                <Animated.View
+                  style={[
+                    styles.roundIcon,
+                    {
+                      opacity: sendMode.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
+                      transform: [{ translateY: sendMode.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
+                    },
+                  ]}
+                >
+                  <Ionicons name={editingId ? 'checkmark' : 'arrow-up'} size={23} color={colors.onRed} />
+                </Animated.View>
+              </>
+            )}
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+
+      {recorderOpen && <VoiceRecorder onClose={() => setRecorderOpen(false)} onSend={(uri) => sendVoice(uri)} />}
     </SafeAreaView>
   );
 }
@@ -517,8 +594,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.red,
   },
-  headerName: {
+  headerWho: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  headerName: {
+    flexShrink: 1,
     fontFamily: fonts.bodyExtraBold,
     fontSize: 16,
     color: colors.onRed,
@@ -673,32 +756,39 @@ const styles = StyleSheet.create({
     borderTopColor: colors.borderSoft,
     backgroundColor: colors.panel,
   },
-  input: {
+  // design 3: a soft field, and the round red button next to it
+  field: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
+    borderRadius: 24,
+    backgroundColor: '#f4f4f6',
+    justifyContent: 'center',
+  },
+  input: {
+    minHeight: 48,
     maxHeight: 120,
-    borderRadius: 22,
-    backgroundColor: colors.panel2,
     paddingHorizontal: 16,
-    paddingVertical: 11,
+    paddingTop: 13,
+    paddingBottom: 13,
     fontFamily: fonts.body,
-    fontSize: 14.5,
+    fontSize: 15,
     color: colors.ink,
   },
-  sendBtn: {
-    height: 44,
-    borderRadius: 22,
-    paddingHorizontal: 16,
+  roundBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.red,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.dark,
+  },
+  roundBtnPressed: {
+    transform: [{ scale: 0.93 }],
+  },
+  roundIcon: {
+    position: 'absolute',
   },
   sendBtnDisabled: {
     opacity: 0.5,
-  },
-  sendBtnText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 13.5,
-    color: colors.onRed,
   },
 });

@@ -15,7 +15,7 @@
       "buildNumber": "1",
       "infoPlist": {
         "NSCameraUsageDescription": "Canlı ders odasına girmek için kameranı kullanmamız gerekiyor.",
-        "NSMicrophoneUsageDescription": "Canlı ders odasında konuşabilmen için mikrofonunu kullanmamız gerekiyor."
+        "NSMicrophoneUsageDescription": "Sesli mesaj kaydedebilmen ve canlı derste konuşabilmen için mikrofonunu kullanmamız gerekiyor."
       }
     },
     "android": {
@@ -62,7 +62,13 @@
       "expo-secure-store",
       "expo-status-bar",
       "expo-video",
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Sesli mesaj kaydedebilmen ve canlı derste konuşabilmen için mikrofonunu kullanmamız gerekiyor."
+        }
+      ]
     ],
     "extra": {
       "eas": {

@@ -216,11 +216,19 @@ export async function getMessages(conversationId: string): Promise<Message[] | n
 export async function sendMessage(
   conversationId: string,
   senderId: string,
-  body: string
+  body: string,
+  // a file already uploaded into this conversation's folder of
+  // chat-attachments (lib/chatMedia.ts) - a voice message has no text
+  attachment?: { url: string; type: AttachmentType }
 ): Promise<Message | null | 'blocked'> {
   const { data, error } = await supabase
     .from('messages')
-    .insert({ conversation_id: conversationId, sender_id: senderId, body })
+    .insert({
+      conversation_id: conversationId,
+      sender_id: senderId,
+      body,
+      ...(attachment ? { attachment_url: attachment.url, attachment_type: attachment.type } : {}),
+    })
     .select()
     .single();
 
