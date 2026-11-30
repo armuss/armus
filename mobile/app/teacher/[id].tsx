@@ -2,15 +2,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, type PressableInstance } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TeacherPhoto } from '../../components/TeacherCard';
+import TeacherPhotoZoom, { type ZoomOrigin } from '../../components/TeacherPhotoZoom';
 import TeacherReportSheet from '../../components/TeacherReportSheet';
 import TeacherVideo from '../../components/TeacherVideo';
 import { useAuth } from '../../lib/auth';
 import { amIBlockedBy } from '../../lib/blocks';
 import { DAY_NAMES, MONTH_NAMES, getTeacherBusyTimes, localDateKey, slotsForDate, todayIn, zonedTimeToUtc, type BusyTime } from '../../lib/bookings';
+import { teacherCountry } from '../../lib/countries';
 import { hasTakenTrialWith } from '../../lib/credits';
 import { notify } from '../../lib/dialogs';
 import { shortDisplayName } from '../../lib/displayName';
@@ -19,10 +21,11 @@ import { getOrCreateConversation } from '../../lib/messages';
 import { loadMarketplaceTeacher } from '../../lib/teachers';
 import type { Teacher } from '../../lib/teachers-data';
 import { colors, fonts } from '../../lib/theme';
-import { useT } from '../../lib/i18n';
+import { useLang, useT } from '../../lib/i18n';
 
 export default function TeacherDetail() {
   const t = useT();
+  const { lang } = useLang();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile } = useAuth();
   const insets = useSafeAreaInsets();
@@ -37,6 +40,9 @@ export default function TeacherDetail() {
   const [trialTaken, setTrialTaken] = useState(false);
   // the first three reviews, the rest a tap away
   const [allReviews, setAllReviews] = useState(false);
+  // the photo opened large: where the small one is on the screen (it grows out of it)
+  const [zoomFrom, setZoomFrom] = useState<ZoomOrigin | null>(null);
+  const avatarRef = useRef<PressableInstance>(null);
   const [reportOpen, setReportOpen] = useState(false);
   // the intro video wouldn't play (a deleted file, a format the phone can't
   // play): the big photo again
@@ -122,6 +128,12 @@ export default function TeacherDetail() {
     const on = !isFav;
     setIsFav(on);
     setFavorite(id, on);
+  }
+
+  function openPhoto() {
+    const node = avatarRef.current;
+    if (!node) return;
+    node.measureInWindow((x, y, width, height) => setZoomFrom({ x, y, width, height }));
   }
 
   // the phone's own share sheet with the teacher's page on the website
@@ -230,6 +242,7 @@ export default function TeacherDetail() {
     { key: 'reviews', value: String(reviewCount), label: t("yorum", reviewCount) },
     { key: 'lessons', value: teacher.completedLessons || '0', label: t("ders", lessonCount) },
   ];
+  const country = teacherCountry(teacher.country, lang);
   const languages = teacher.languages.split(/\s*[\/,]\s*/).map((l) => l.trim()).filter(Boolean);
   const hasVideo = !!teacher.video && /^https:\/\//i.test(teacher.video) && !videoFailed;
   const shownReviews = allReviews ? teacher.reviews : teacher.reviews.slice(0, 3);
@@ -270,15 +283,36 @@ export default function TeacherDetail() {
           </View>
         )}
 
-        {/* the photo sits over the video's bottom edge */}
+        {/* the photo sits over the video's bottom edge, the country's flag
+            on its corner; a tap opens it large */}
         <View style={styles.head}>
-          <View style={styles.avatarFrame}>
+          <Pressable
+            ref={avatarRef}
+            onPress={openPhoto}
+            disabled={!teacher.photo}
+            style={styles.avatarFrame}
+            accessibilityRole="imagebutton"
+            accessibilityLabel={t("Fotoğrafı büyüt")}
+          >
             <TeacherPhoto teacher={teacher} style={styles.avatar} initialsSize={28} />
-          </View>
+            {!!country?.flag && (
+              <View style={styles.flagBadge}>
+                <Text style={styles.flagText}>{country.flag}</Text>
+              </View>
+            )}
+          </Pressable>
           <View style={styles.headText}>
             <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
               {shortDisplayName(teacher.name)}
             </Text>
+            {!!country && (
+              <View style={styles.countryRow}>
+                <Ionicons name="location-outline" size={15} color="#3a3a40" />
+                <Text style={styles.countryText} numberOfLines={1}>
+                  {country.name}
+                </Text>
+              </View>
+            )}
             <Text style={styles.role} numberOfLines={2}>
               {t(teacher.role)}
             </Text>
@@ -421,6 +455,14 @@ export default function TeacherDetail() {
         )}
       </ScrollView>
 
+      <TeacherPhotoZoom
+        teacher={teacher}
+        name={shortDisplayName(teacher.name)}
+        country={country}
+        origin={zoomFrom}
+        onClose={() => setZoomFrom(null)}
+      />
+
       {showReport && profile && (
         <TeacherReportSheet
           visible={reportOpen}
@@ -460,7 +502,7 @@ function formatReviewDate(iso: string) {
 }
 
 // teacher profile design B: white, the photo over the video's edge, the
-// name and figures in Inter Tight, a black booking button
+// name and figures in Inter Tight, the booking button in ARMUS red
 const MEDIA_HEIGHT = 222;
 const INK = '#141416';
 const PETROL = '#1f5f5b';
@@ -495,6 +537,25 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   avatar: { width: 92, height: 92, borderRadius: 12 },
+  flagBadge: {
+    position: 'absolute',
+    right: -8,
+    bottom: -8,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+  flagText: { fontSize: 19, lineHeight: 24 },
+  countryRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
+  countryText: { flexShrink: 1, fontFamily: fonts.bodySemibold, fontSize: 14.5, color: '#3a3a40' },
   headText: { flex: 1, minWidth: 0, paddingTop: 12 },
   name: { fontFamily: fonts.tight, fontSize: 34, lineHeight: 38, letterSpacing: -1.1, color: INK, includeFontPadding: false },
   role: { fontFamily: fonts.body, fontSize: 14.5, lineHeight: 20, color: colors.muted, marginTop: 5 },
@@ -574,6 +635,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cta: { flex: 1, height: 50, borderRadius: 12, backgroundColor: INK, alignItems: 'center', justifyContent: 'center' },
+  cta: { flex: 1, height: 50, borderRadius: 12, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
   ctaText: { fontFamily: fonts.tightSemibold, fontSize: 17, letterSpacing: -0.2, color: '#ffffff' },
 });

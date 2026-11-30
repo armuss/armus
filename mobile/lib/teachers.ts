@@ -71,6 +71,8 @@ function buildTeacherFromParts(profile: any, rawReviews: any[], stats: { complet
     specialties: [profile.subject_taught || tr("Genel İngilizce")],
     reviews,
     isRegistered: true,
+    // migration_133.sql - absent until that migration has been run
+    country: profile.country || null,
     weeklyAvailability: Array.isArray(profile.weekly_availability) ? profile.weekly_availability : null,
     availabilityDates:
       profile.availability_dates && typeof profile.availability_dates === 'object' ? profile.availability_dates : null,

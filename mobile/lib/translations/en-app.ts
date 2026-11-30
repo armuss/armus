@@ -502,6 +502,8 @@ export const EN_APP: Record<string, string | [string, string]> = {
   'Konuştuğu diller': 'Speaks',
   'Müsait saatler': 'Available times',
   'Tüm yorumları göster ({0})': 'Show all reviews ({0})',
+  'Fotoğrafı büyüt': 'Enlarge photo',
+  'Kapatmak için herhangi bir yere dokun': 'Tap anywhere to close',
   'Öğretmen bulunamadı.': 'Teacher not found.',
   'Öğretmen yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.': "The teacher couldn't be loaded. Check your internet connection and try again.",
   '← Vazgeç': '← Cancel',
