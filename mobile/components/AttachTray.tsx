@@ -154,7 +154,8 @@ function TrayChip({ file, busy, failed, locked, onRemove }: { file: PendingFile;
 }
 
 const styles = StyleSheet.create({
-  dial: { position: 'absolute', left: 14, bottom: '100%', marginBottom: 10, gap: 10, alignItems: 'flex-start', zIndex: 5 },
+  // at the bottom of a layer that reaches down to the message box
+  dial: { position: 'absolute', left: 14, bottom: 10, gap: 10, alignItems: 'flex-start', zIndex: 5 },
   dialBtn: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,18 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { useT } from '../lib/i18n';
 import { colors, fonts } from '../lib/theme';
 
 /**
- * The top of a chat (design 3, size B, in petrol): a band with a curved lower
- * edge. With a student's teacher it shows the teacher's photo in two soft
- * rings, the name, their country and whether they're online, and three
- * white buttons - Profil, Ders al, Derslerim. The photo and name open the
- * profile. It folds into a thin bar with a small photo while the keyboard
- * is open or older messages are being read (`compact`). Anyone else (a
- * teacher's student, ARMUS support) gets the thin bar only.
+ * The top of a chat (design 3, size B, in petrol): a band with a curved
+ * lower edge. With a student's teacher it shows the teacher's photo in two
+ * soft rings, the name, their country and whether they're online, and
+ * three white buttons - Profil, Ders al, Derslerim. The photo and name
+ * open the profile. It folds into a thin bar with a small photo while the
+ * keyboard is open or older messages are being read (`compact`). Anyone
+ * else (a teacher's student, ARMUS support) gets the thin bar only.
+ *
+ * The folding is only movement and fading (transform / opacity) on the
+ * native driver: the band and its curve slide up as one piece, the big
+ * section fades up, the thin bar fades in. Nothing is resized while it
+ * runs, so it stays smooth on any phone while the list scrolls - it used
+ * to animate the height on the JavaScript thread, which stuttered on
+ * slower phones exactly when the list was busy.
  */
 
 const BIG = 122;
@@ -21,6 +28,14 @@ const SMALL = 56;
 const SAG = 18;
 // the band's colour (the chosen option 5)
 const BAND = colors.petrol;
+// the curve: the bottom of an ellipse 1.8 screens wide - a circle this
+// tall, stretched sideways (a circle wider than the screen was a 2000px view)
+const CURVE_HEIGHT = 220;
+const CURVE_WIDE = 1.8;
+const NATIVE = Platform.OS !== 'web';
+// texts in a header of a fixed height: a very large system font size grows
+// them only so far (they'd spill out of it otherwise)
+const FONT_CAP = 1.25;
 
 /**
  * The header lies over the message list (so folding it never resizes the
@@ -62,34 +77,50 @@ export default function ChatHeader({
   const t = useT();
   const { width } = useWindowDimensions();
   const folded = compact || !teacher;
+  // 0: open, 1: folded
   const shrink = useRef(new Animated.Value(folded ? 1 : 0)).current;
 
   useEffect(() => {
+    const to = folded ? 1 : 0;
     if (reduceMotion) {
-      shrink.setValue(folded ? 1 : 0);
+      shrink.setValue(to);
       return;
     }
-    // the height can't run on the native driver, so neither does the rest of it
-    Animated.timing(shrink, { toValue: folded ? 1 : 0, duration: 320, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: false }).start();
+    Animated.timing(shrink, { toValue: to, duration: 300, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: NATIVE }).start(({ finished }) => {
+      // the JavaScript side of the value, for parts drawn later
+      if (finished) shrink.setValue(to);
+    });
   }, [folded, shrink]);
-
-  // the curve: the bottom of a circle much wider than the screen
-  const radius = (width * width) / 4 / (2 * SAG) + SAG / 2;
-  const height = shrink.interpolate({ inputRange: [0, 1], outputRange: [BIG, SMALL] });
-  const arcTop = shrink.interpolate({ inputRange: [0, 1], outputRange: [BIG + SAG - 2 * radius, SMALL + SAG - 2 * radius] });
 
   const avatar = (size: number) =>
     photo ? (
       <Image source={{ uri: photo }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.champagne }} />
     ) : (
       <View style={[styles.fallback, { width: size, height: size, borderRadius: size / 2 }]}>
-        <Text style={[styles.initial, { fontSize: size * 0.4 }]}>{(name[0] || '?').toUpperCase()}</Text>
+        <Text style={[styles.initial, { fontSize: size * 0.4 }]} maxFontSizeMultiplier={1}>
+          {(name[0] || '?').toUpperCase()}
+        </Text>
       </View>
     );
 
   return (
-    <Animated.View style={[styles.wrap, { height }]}>
-      <Animated.View pointerEvents="none" style={[styles.arc, { width: radius * 2, height: radius * 2, borderRadius: radius, left: width / 2 - radius, top: arcTop }]} />
+    <View style={[styles.wrap, { height: BIG + SAG }]} pointerEvents="box-none">
+      {/* the band and its curve, sliding up together */}
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.band, { transform: [{ translateY: shrink.interpolate({ inputRange: [0, 1], outputRange: [0, SMALL - BIG] }) }] }]}
+      >
+        <View
+          style={[
+            styles.curve,
+            {
+              top: BIG + SAG - CURVE_HEIGHT,
+              left: width / 2 - CURVE_HEIGHT / 2,
+              transform: [{ scaleX: (width * CURVE_WIDE) / CURVE_HEIGHT }],
+            },
+          ]}
+        />
+      </Animated.View>
 
       <Pressable onPress={onBack} style={styles.back} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("Geri")}>
         <Ionicons name="arrow-back" size={22} color="#ffffff" />
@@ -103,7 +134,7 @@ export default function ChatHeader({
             StyleSheet.absoluteFill,
             {
               opacity: shrink.interpolate({ inputRange: [0, 0.45], outputRange: [1, 0], extrapolate: 'clamp' }),
-              transform: [{ translateY: shrink.interpolate({ inputRange: [0, 1], outputRange: [0, -10] }) }],
+              transform: [{ translateY: shrink.interpolate({ inputRange: [0, 1], outputRange: [0, -18] }) }],
             },
           ]}
         >
@@ -117,13 +148,13 @@ export default function ChatHeader({
               <View style={styles.ringInner}>{avatar(46)}</View>
             </View>
             <View style={styles.whoText}>
-              <Text style={styles.name} numberOfLines={1}>
+              <Text style={styles.name} numberOfLines={1} maxFontSizeMultiplier={FONT_CAP}>
                 {name}
               </Text>
               <View style={styles.chips}>
                 {!!teacher.country && (
                   <View style={styles.chip}>
-                    <Text style={styles.chipText} numberOfLines={1}>
+                    <Text style={styles.chipText} numberOfLines={1} maxFontSizeMultiplier={FONT_CAP}>
                       {teacher.country.flag ? `${teacher.country.flag} ` : ''}
                       {teacher.country.name}
                     </Text>
@@ -132,7 +163,9 @@ export default function ChatHeader({
                 {teacher.online && (
                   <View style={styles.chip}>
                     <View style={styles.dot} />
-                    <Text style={styles.chipText}>{t("Çevrimiçi")}</Text>
+                    <Text style={styles.chipText} numberOfLines={1} maxFontSizeMultiplier={FONT_CAP}>
+                      {t("Çevrimiçi")}
+                    </Text>
                   </View>
                 )}
               </View>
@@ -149,7 +182,7 @@ export default function ChatHeader({
       {/* the thin bar */}
       <Animated.View
         pointerEvents={folded ? 'box-none' : 'none'}
-        style={[styles.mini, { opacity: teacher ? shrink.interpolate({ inputRange: [0.55, 1], outputRange: [0, 1], extrapolate: 'clamp' }) : 1 }]}
+        style={[styles.mini, teacher ? { opacity: shrink.interpolate({ inputRange: [0.55, 1], outputRange: [0, 1], extrapolate: 'clamp' }) } : null]}
       >
         <Pressable
           onPress={teacher?.onProfile}
@@ -160,30 +193,39 @@ export default function ChatHeader({
         >
           {avatar(36)}
           <View style={{ flexShrink: 1 }}>
-            <Text style={styles.miniName} numberOfLines={1}>
+            <Text style={styles.miniName} numberOfLines={1} maxFontSizeMultiplier={FONT_CAP}>
               {name}
             </Text>
-            {!!teacher?.online && <Text style={styles.miniSub}>{t("Çevrimiçi")}</Text>}
+            {!!teacher?.online && (
+              <Text style={styles.miniSub} numberOfLines={1} maxFontSizeMultiplier={FONT_CAP}>
+                {t("Çevrimiçi")}
+              </Text>
+            )}
           </View>
           {!!teacher && <Ionicons name="chevron-forward" size={17} color="rgba(255,255,255,0.7)" />}
         </Pressable>
       </Animated.View>
-    </Animated.View>
+    </View>
   );
 }
 
 function Pill({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.pill, pressed && styles.pillPressed]} accessibilityRole="button">
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.pill, pressed && styles.pillPressed]} accessibilityRole="button" accessibilityLabel={label}>
       <Ionicons name={icon} size={16} color={BAND} />
-      <Text style={styles.pillText}>{label}</Text>
+      {/* a narrow phone (320px) or a big font: the word shrinks to fit, never wraps */}
+      <Text style={styles.pillText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={FONT_CAP}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4, backgroundColor: BAND },
-  arc: { position: 'absolute', backgroundColor: BAND },
+  // see-through: only the band, the buttons and the bars take touches
+  wrap: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4 },
+  band: { position: 'absolute', top: 0, left: 0, right: 0, height: BIG, backgroundColor: BAND },
+  curve: { position: 'absolute', width: CURVE_HEIGHT, height: CURVE_HEIGHT, borderRadius: CURVE_HEIGHT / 2, backgroundColor: BAND },
   back: {
     position: 'absolute',
     left: 12,
@@ -203,12 +245,12 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.tight, fontSize: 20, letterSpacing: -0.4, color: '#ffffff' },
   chips: { flexDirection: 'row', gap: 6, marginTop: 5 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.15)', flexShrink: 1 },
-  chipText: { fontFamily: fonts.bodySemibold, fontSize: 12, color: '#ffffff' },
+  chipText: { fontFamily: fonts.bodySemibold, fontSize: 12, color: '#ffffff', flexShrink: 1 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#7bd389' },
   pills: { position: 'absolute', left: 16, right: 16, top: 72, flexDirection: 'row', gap: 8 },
-  pill: { flex: 1, height: 36, borderRadius: 18, backgroundColor: '#ffffff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  pill: { flex: 1, minWidth: 0, height: 36, borderRadius: 18, backgroundColor: '#ffffff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 8 },
   pillPressed: { transform: [{ scale: 0.96 }], backgroundColor: colors.champagne },
-  pillText: { fontFamily: fonts.tightSemibold, fontSize: 13.5, color: BAND },
+  pillText: { fontFamily: fonts.tightSemibold, fontSize: 13.5, color: BAND, flexShrink: 1 },
   mini: { position: 'absolute', left: 60, right: 16, top: 8, height: 40, justifyContent: 'center' },
   miniWho: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'flex-start', maxWidth: '100%' },
   miniName: { fontFamily: fonts.tight, fontSize: 17, letterSpacing: -0.3, color: '#ffffff' },

@@ -225,7 +225,7 @@ export default function Students() {
       <Modal visible={!!blockTarget} transparent animationType="slide" onRequestClose={() => setBlockTarget(null)}>
         <Pressable style={styles.shade} onPress={() => setBlockTarget(null)} />
         {/* iPhone: the "Diğer" note box and the buttons sat under the keyboard */}
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior="padding">
         <View style={styles.sheet}>
           <View style={styles.grab} />
           <Text style={styles.sheetTitle}>{t("Öğrenciyi Engelle")}</Text>

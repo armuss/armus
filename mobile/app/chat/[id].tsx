@@ -131,6 +131,8 @@ export default function Chat() {
     Animated.spring(clipTurn, { toValue: dialOpen ? 1 : 0, friction: 7, tension: 160, useNativeDriver: false }).start();
   }, [dialOpen, clipTurn]);
   const headerSpace = chatHeaderSpace(!!otherTeacherId) + 12;
+  // the message box's height: the attach buttons rise from just above it
+  const [composerHeight, setComposerHeight] = useState(84);
   useLightStatusBar();
 
   useEffect(() => {
@@ -625,8 +627,14 @@ export default function Chat() {
 
         {warning && <Text style={styles.warning}>{warning}</Text>}
 
-        {/* the attach buttons are open: a light veil over the conversation, tap to close */}
-        {dialOpen && <Pressable style={styles.veil} onPress={() => setDialOpen(false)} accessibilityRole="button" accessibilityLabel={t("Kapat")} />}
+        {/* the attach buttons, over the conversation down to the message box:
+            inside a layer this big, not hanging out of the box (Android takes
+            no touches outside a view's own frame - they showed there but
+            couldn't be tapped) */}
+        <View style={[styles.dialLayer, { bottom: composerHeight }]} pointerEvents={dialOpen ? 'box-none' : 'none'}>
+          {dialOpen && <Pressable style={styles.veil} onPress={() => setDialOpen(false)} accessibilityRole="button" accessibilityLabel={t("Kapat")} />}
+          <AttachDial open={dialOpen} onPick={pickFrom} />
+        </View>
 
         {editingId && (
           <View style={styles.editBar}>
@@ -637,8 +645,7 @@ export default function Chat() {
           </View>
         )}
 
-        <View style={styles.composer}>
-        <AttachDial open={dialOpen} onPick={pickFrom} />
+        <View style={styles.composer} onLayout={(e) => setComposerHeight(e.nativeEvent.layout.height)}>
         <AttachTray files={pending} busyKey={busyKey} failedKeys={failedKeys} onRemove={(key) => {
           setPending((prev) => prev.filter((f) => f.key !== key));
           setFailedKeys((prev) => prev.filter((k) => k !== key));
@@ -849,6 +856,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.panel,
     borderTopWidth: 1,
     borderTopColor: colors.borderSoft,
+  },
+  dialLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 5,
   },
   veil: {
     position: 'absolute',
