@@ -3463,7 +3463,15 @@ select
   end as student_name,
   r.stars,
   r.comment,
-  r.created_at
+  r.created_at,
+  -- migration_135.sql: the reviewing student's country (their own
+  -- profiles.country, set in the app's Profili düzenle / settings.html),
+  -- for the flag beside their name on the app's teacher profile
+  (
+    select case when p.role = 'student' then nullif(trim(p.country), '') end
+    from public.profiles p
+    where p.id = r.student_id
+  ) as student_country
 from public.reviews r;
 
 grant select on public.masked_reviews to anon, authenticated;

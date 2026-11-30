@@ -20,7 +20,14 @@ function formatReviewerName(fullName: string) {
 // a masked_reviews row as the profile shows it - with its date, which
 // teacher.html prints under the reviewer's name
 function toReview(r: any): Teacher['reviews'][number] {
-  return { name: formatReviewerName(r.student_name), stars: r.stars, text: r.comment || '', date: r.created_at || undefined };
+  return {
+    name: formatReviewerName(r.student_name),
+    stars: r.stars,
+    text: r.comment || '',
+    date: r.created_at || undefined,
+    // migration_135.sql - absent until that migration has been run
+    country: r.student_country || null,
+  };
 }
 
 // stats: a teacher_marketplace_stats row (migration_48.sql) - real counts

@@ -619,6 +619,13 @@
         padding: 24px;
       }
     }
+      /* a short line under a field */
+    .field-note {
+      margin: 6px 0 0;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--armus-faint, #8e8e93);
+    }
   </style>
 </head>
 
@@ -722,6 +729,13 @@
               <label for="nameInput" data-i18n="settings.nameLabel">Ad Soyad</label>
               <input type="text" id="nameInput" autocomplete="name">
             </div>
+            <!-- a student's country, shown with its flag on their reviews
+                 (migration_135.sql); a teacher's is part of the application -->
+            <div class="field" id="countryField" hidden>
+              <label for="countryInput" data-i18n="settings.countryLabel">Ülke</label>
+              <input type="text" id="countryInput" autocomplete="country-name" placeholder="örn. Türkiye" data-i18n-placeholder="settings.countryPlaceholder">
+              <p class="field-note" data-i18n="settings.countryNote">Yazdığın yorumlarda ülken bayrağıyla görünür.</p>
+            </div>
             <button type="submit" class="save-btn" data-i18n="settings.saveChanges">Değişiklikleri Kaydet</button>
           </form>
         </section>
@@ -773,7 +787,7 @@
 
   </main>
 
-  <script src="i18n.js?v=51"></script>
+  <script src="i18n.js?v=52"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js?v=4"></script>
   <script src="site-settings.js?v=5"></script>
@@ -946,6 +960,15 @@
       // ---- account: name ----
       document.getElementById("nameInput").value = armusCapitalizeName(session.name);
 
+      const isStudentAccount = session.role !== "teacher";
+      if (isStudentAccount) {
+        document.getElementById("countryField").hidden = false;
+        armusSupabase.from("profiles").select("country").eq("id", session.id).maybeSingle().then(({ data }) => {
+          const input = document.getElementById("countryInput");
+          if (data && data.country && !input.value) input.value = data.country;
+        }, () => {});
+      }
+
       // a nickname/single word used to pass this unnoticed before - same
       // rule register enforces at signup, kept consistent here.
       const namePattern = /^\p{L}+(?:['-]\p{L}+)*(?:\s+\p{L}+(?:['-]\p{L}+)*)+$/u;
@@ -966,7 +989,9 @@
 
         const btn = e.target.querySelector(".save-btn");
         btn.disabled = true;
-        const updated = await armusUpdateOwnProfile({ name });
+        const updates = { name };
+        if (isStudentAccount) updates.country = document.getElementById("countryInput").value.trim() || null;
+        const updated = await armusUpdateOwnProfile(updates);
         btn.disabled = false;
 
         if (!updated) {
