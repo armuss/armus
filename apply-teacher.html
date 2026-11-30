@@ -539,6 +539,14 @@
       margin-bottom: 4px;
     }
 
+    /* a short line under a field, e.g. where the country is shown */
+    .field-note {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--armus-faint);
+      line-height: 1.5;
+    }
+
     .photo-preview-info .note {
       font-size: 11.5px;
       color: var(--armus-faint);
@@ -716,6 +724,7 @@
       <div class="field">
         <label for="country" data-i18n="applyTeacher.country">Doğum ülkesi</label>
         <input type="text" id="country" placeholder="örn. Türkiye" data-i18n-placeholder="applyTeacher.countryPlaceholder">
+        <div class="field-note" data-i18n="applyTeacher.countryNote">Onaylandıktan sonra profilinde bayrağıyla birlikte gösterilir.</div>
       </div>
 
       <div class="field">
@@ -949,7 +958,7 @@
     </div>
   </main>
 
-  <script src="i18n.js?v=49"></script>
+  <script src="i18n.js?v=50"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
 
   <script src="supabase-config.js?v=4"></script>

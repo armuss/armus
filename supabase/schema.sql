@@ -3416,7 +3416,11 @@ select
   p.status,
   -- migration_85.sql, appended at the end: CREATE OR REPLACE VIEW only
   -- adds columns after the existing ones
-  p.last_active_at
+  p.last_active_at,
+  -- migration_133.sql: where a teacher is from (the application form's
+  -- "Doğum ülkesi"), for the flag on the app's teacher profile - a
+  -- student's row gets null
+  case when p.role = 'teacher' then p.country end as country
 from public.profiles p
 where
   p.status = 'approved'

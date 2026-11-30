@@ -1611,6 +1611,7 @@ const ARMUS_I18N_EN = {
   "applyTeacher.email": "Email",
   "applyTeacher.country": "Country of birth",
   "applyTeacher.countryPlaceholder": "e.g. Turkey",
+  "applyTeacher.countryNote": "Once you're approved, it's shown on your profile with its flag.",
   "applyTeacher.subject": "Subject you teach",
   "applyTeacher.languagesSpoken": "Languages you speak",
   "applyTeacher.addLanguage": "+ Add another language",
