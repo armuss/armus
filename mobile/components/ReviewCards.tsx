@@ -46,7 +46,7 @@ export function StarCoin() {
   );
 }
 
-function ReviewHead({ review }: { review: Review }) {
+export function ReviewHead({ review }: { review: Review }) {
   const t = useT();
   const { lang } = useLang();
   const country = teacherCountry(review.country, lang);
@@ -72,7 +72,7 @@ function ReviewHead({ review }: { review: Review }) {
   );
 }
 
-function Stars({ count }: { count: number }) {
+export function Stars({ count }: { count: number }) {
   const n = Math.max(0, Math.min(5, Math.round(count)));
   return (
     <Text style={styles.stars} accessibilityLabel={`${n}/5`}>
