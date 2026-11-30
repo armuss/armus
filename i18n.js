@@ -703,6 +703,8 @@ const ARMUS_I18N_EN = {
   "messages.video": "🎥 Video",
   "messages.voiceMessage": "🎤 Voice message",
   "messages.file": "📄 Document",
+  "messages.you": "You",
+  "messages.replyGone": "This message is gone",
   "messages.pdfOpen": "PDF document · open",
   "messages.playVoice": "Play voice message",
   "messages.contextPlaceholder": "Pick a conversation to see it here.",

@@ -23,7 +23,15 @@ export type Message = {
   // the sender deleted it: no text or attachment left, the chat shows
   // "Bu mesaj silindi" (only admins can still read what it said)
   deletedAt: string | null;
+  // migration_139.sql: the message this one answers ("Yanıtla")
+  replyToId: string | null;
 };
+
+// migration_139.sql: the emoji a message can get, one per person
+// (message_reactions' check - the same strings, variation selectors and all)
+export const REACTIONS = ['👍', '❤️', '😂', '😮', '🙏', '👏', '🔥'] as const;
+
+export type Reaction = { messageId: string; userId: string; emoji: string };
 
 // how long after sending a student or teacher can still edit
 // (messages_enforce_edit_rules, migration_132.sql)
@@ -60,6 +68,7 @@ function mapMessageRow(row: any): Message {
     createdAt: row.created_at,
     editedAt: row.edited_at || null,
     deletedAt: row.deleted_at || null,
+    replyToId: row.reply_to_id || null,
   };
 }
 
@@ -224,7 +233,9 @@ export async function sendMessage(
   body: string,
   // a file already uploaded into this conversation's folder of
   // chat-attachments (lib/chatMedia.ts) - a voice message has no text
-  attachment?: { url: string; type: AttachmentType }
+  attachment?: { url: string; type: AttachmentType },
+  // the message this one answers (migration_139.sql) - only sent when set
+  replyToId?: string | null
 ): Promise<Message | null | 'blocked'> {
   const { data, error } = await supabase
     .from('messages')
@@ -233,6 +244,7 @@ export async function sendMessage(
       sender_id: senderId,
       body,
       ...(attachment ? { attachment_url: attachment.url, attachment_type: attachment.type } : {}),
+      ...(replyToId ? { reply_to_id: replyToId } : {}),
     })
     .select()
     .single();
@@ -351,4 +363,39 @@ export function messageViolatesContactPolicy(text: string): boolean {
   if (/whatsapp|telegram|instagram|\binsta\b|snapchat|\bimo\b|viber|signal|numaram|numaray|numaras|telefonum|e-?posta|eposta|gmail|hotmail|outlook/i.test(text)) return true;
 
   return false;
+}
+
+// ---------- reactions (migration_139.sql) ----------
+
+/** every reaction in a conversation; [] when they can't be read */
+export async function getReactions(conversationId: string): Promise<Reaction[]> {
+  const { data, error } = await supabase.from('message_reactions').select('message_id, user_id, emoji').eq('conversation_id', conversationId);
+  if (error || !data) return [];
+  return data.map((r: any) => ({ messageId: r.message_id, userId: r.user_id, emoji: r.emoji }));
+}
+
+/** your reaction to a message (replacing the one you had) */
+export async function setReaction(messageId: string, userId: string, emoji: string): Promise<boolean> {
+  const { error } = await supabase
+    .from('message_reactions')
+    .upsert({ message_id: messageId, user_id: userId, emoji }, { onConflict: 'message_id,user_id' });
+  return !error;
+}
+
+export async function removeReaction(messageId: string, userId: string): Promise<boolean> {
+  const { error } = await supabase.from('message_reactions').delete().eq('message_id', messageId).eq('user_id', userId);
+  return !error;
+}
+
+/** calls onChange when a reaction in this conversation comes, changes or goes */
+export function subscribeToReactions(conversationId: string, onChange: () => void): RealtimeChannel {
+  const filter = `conversation_id=eq.${conversationId}`;
+  return supabase
+    .channel(uniqueTopic(`reactions-${conversationId}`))
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'message_reactions', filter }, () => onChange())
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'message_reactions', filter }, () => onChange())
+    // a removed row carries only its key, so deletions can't be filtered
+    // by conversation: re-read on any
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'message_reactions' }, () => onChange())
+    .subscribe();
 }
