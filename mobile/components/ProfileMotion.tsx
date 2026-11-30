@@ -67,6 +67,49 @@ export function CurtainTitle({
   );
 }
 
+/**
+ * Springs up into place once shown, tilted by `tilt` degrees - the
+ * first-lesson tags on the teacher profile (design 2).
+ */
+export function PopIn({
+  shown,
+  delay = 0,
+  tilt = 0,
+  style,
+  children,
+}: {
+  shown: boolean;
+  delay?: number;
+  tilt?: number;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const value = useRef(new Animated.Value(0)).current;
+  const played = useRef(false);
+  useEffect(() => {
+    if (!shown || played.current) return;
+    played.current = true;
+    if (reduceMotion) {
+      value.setValue(1);
+      return;
+    }
+    Animated.spring(value, { toValue: 1, delay, friction: 5, tension: 90, useNativeDriver: NATIVE }).start();
+  }, [shown, value, delay]);
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: value.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
+          transform: [{ translateY: value.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }, { rotate: `${tilt}deg` }],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
 /** Content that rises from below (or slides in from the left) once shown. */
 export function RiseIn({
   shown,
