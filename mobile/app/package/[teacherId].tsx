@@ -48,7 +48,13 @@ export default function PackageOffer() {
   const t = useT();
   // bookedDate / bookedTime: the trial just booked (the booking screen
   // comes here right after it)
-  const { teacherId, bookedDate, bookedTime } = useLocalSearchParams<{ teacherId: string; bookedDate?: string; bookedTime?: string }>();
+  // bookedMinutes: 25 when that trial was the short one (migration_137.sql)
+  const { teacherId, bookedDate, bookedTime, bookedMinutes } = useLocalSearchParams<{
+    teacherId: string;
+    bookedDate?: string;
+    bookedTime?: string;
+    bookedMinutes?: string;
+  }>();
   const { profile } = useAuth();
   const [teacher, setTeacher] = useState<Teacher | null>(null);
   const [loading, setLoading] = useState(true);
@@ -303,7 +309,7 @@ export default function PackageOffer() {
 
   const options = buildOptions(teacher.price);
   const booked =
-    bookedDate && bookedTime ? formatLessonWhenForViewer({ date: bookedDate, time: bookedTime, teacherTimezone: teacher.timezone }) : null;
+    bookedDate && bookedTime ? formatLessonWhenForViewer({ date: bookedDate, time: bookedTime, teacherTimezone: teacher.timezone, durationMinutes: bookedMinutes === '25' ? 25 : 50 }) : null;
 
   return (
     <SafeAreaView style={styles.safeRed} edges={['top']}>

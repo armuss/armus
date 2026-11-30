@@ -9,6 +9,8 @@ export type CreatePaymentParams =
       date: string;
       time: string;
       price: number;
+      /** migration_137.sql: 25 for a short trial (create-payment prices it), otherwise 50 */
+      duration?: number;
       phone: string;
       identityNumber: string;
       withdrawalConsent: boolean;

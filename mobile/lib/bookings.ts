@@ -13,6 +13,8 @@ export type Booking = {
   dateLabel: string;
   time: string;
   teacherTimezone: string;
+  /** migration_137.sql: 25 for a short trial, otherwise 50 */
+  durationMinutes: number;
   price: number;
   status: string;
   cancelledBy: string | null;
@@ -59,6 +61,13 @@ export function formatDateLabel(dateKey: string) {
 }
 
 const LESSON_MINUTES = 50;
+/** migration_137.sql: a trial can be 25 minutes, at half the price */
+export const SHORT_TRIAL_MINUTES = 25;
+
+/** A trial's price at that length: half the lesson price for 25 minutes, in whole lira (create-payment works it out the same way). */
+export function trialPrice(lessonPrice: number, durationMinutes: number) {
+  return durationMinutes === SHORT_TRIAL_MINUTES ? Math.round(Number(lessonPrice) / 2) : Number(lessonPrice);
+}
 
 // "10:00" -> "10:00 – 10:50"
 export function formatTimeRange(startTime: string, durationMinutes = LESSON_MINUTES) {
@@ -198,6 +207,7 @@ function mapBookingRow(row: any): Booking {
     dateLabel: formatDateLabel(row.lesson_date),
     time: row.lesson_time,
     teacherTimezone: row.teacher_timezone || 'Europe/Istanbul',
+    durationMinutes: Number(row.duration_minutes) === SHORT_TRIAL_MINUTES ? SHORT_TRIAL_MINUTES : LESSON_MINUTES,
     price: row.price,
     status: row.status || 'confirmed',
     cancelledBy: row.cancelled_by ?? null,
@@ -319,11 +329,17 @@ const JOIN_LATE_GRACE_MINUTES = 15;
 // both take a raw snake_case DB row (teachers.ts builds one of these
 // inline from lesson_date/lesson_time/teacher_timezone) without forcing
 // it through the full mapped Booking shape first.
-type BookingTiming = { date: string; time: string; teacherTimezone: string };
+// durationMinutes: a short trial's 25 (migration_137.sql); left out, 50
+type BookingTiming = { date: string; time: string; teacherTimezone: string; durationMinutes?: number };
+
+/** how long this booking runs - 25 for a short trial, otherwise 50 */
+export function lessonMinutes(booking: { durationMinutes?: number } | null | undefined) {
+  return booking?.durationMinutes === SHORT_TRIAL_MINUTES ? SHORT_TRIAL_MINUTES : LESSON_MINUTES;
+}
 
 export function lessonWindow(booking: BookingTiming) {
   const start = zonedTimeToUtc(booking.date, booking.time, booking.teacherTimezone);
-  const end = new Date(start.getTime() + LESSON_MINUTES * 60000);
+  const end = new Date(start.getTime() + lessonMinutes(booking) * 60000);
   const joinsFrom = new Date(start.getTime() - JOIN_EARLY_MINUTES * 60000);
   const joinsUntil = new Date(end.getTime() + JOIN_LATE_GRACE_MINUTES * 60000);
   return { start, end, joinsFrom, joinsUntil };

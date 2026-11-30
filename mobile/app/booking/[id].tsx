@@ -28,6 +28,7 @@ import {
   localDateKey,
   slotsForDate,
   todayIn,
+  trialPrice,
   zonedTimeToUtc,
   type BusyTime,
   type Slot,
@@ -77,13 +78,21 @@ type Phase = 'picking' | 'checkout' | 'success' | 'error';
 
 export default function Booking() {
   const t = useT();
-  const { id, type: typeParam, date: dateParam } = useLocalSearchParams<{ id: string; type?: string; date?: string }>();
+  const { id, type: typeParam, date: dateParam, duration: durationParam } = useLocalSearchParams<{
+    id: string;
+    type?: string;
+    date?: string;
+    duration?: string;
+  }>();
   const { profile } = useAuth();
   const insets = useSafeAreaInsets();
   const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
   // one trial per teacher (migration_110.sql): a student who's had theirs
   // with this teacher is switched to a regular lesson, with a notice
   const [type, setType] = useState<'trial' | 'lesson'>(typeParam === 'lesson' ? 'lesson' : 'trial');
+  // migration_137.sql: a trial picked as 25 minutes on the teacher's
+  // profile, at half the price; a regular lesson is always 50
+  const minutes = type === 'trial' && durationParam === '25' ? 25 : 50;
   const [trialTakenNotice, setTrialTakenNotice] = useState(false);
   // a teacher who blocked this student (migration_101.sql): the booking
   // insert is refused, but only after a card has been charged - so the
@@ -154,9 +163,11 @@ export default function Booking() {
   // what a lesson credit covers here (migration_110.sql): all of it, or
   // part of it with the difference by card - create-payment decides the
   // same way
+  // what this lesson costs: a 25-minute trial half the teacher's price
+  const price = teacher ? (type === 'trial' ? trialPrice(Number(teacher.price), minutes) : Number(teacher.price)) : 0;
   const coverage: CreditCoverage | null = useMemo(
-    () => (teacher ? pickCreditForBooking(credits, teacher.id, type, Number(teacher.price)) : null),
-    [credits, teacher, type]
+    () => (teacher ? pickCreditForBooking(credits, teacher.id, type, price) : null),
+    [credits, teacher, type, price]
   );
   const coversAll = !!coverage && coverage.topUp === 0;
   const needsCard = !coversAll;
@@ -243,7 +254,7 @@ export default function Booking() {
   // mirrors booking.html's identical fix (armusFormatDateLabelForViewer/
   // armusFormatSlotTimeRangeForViewer, bookings.js) for the same reason.
   function whenForViewer(dateKey: string, time: string) {
-    return teacher ? formatLessonWhenForViewer({ date: dateKey, time, teacherTimezone: teacher.timezone }) : null;
+    return teacher ? formatLessonWhenForViewer({ date: dateKey, time, teacherTimezone: teacher.timezone, durationMinutes: minutes }) : null;
   }
 
   const selectedWhen = selectedDateInfo && selectedTime ? whenForViewer(selectedDateInfo.key, selectedTime) : null;
@@ -270,6 +281,7 @@ export default function Booking() {
       if (selectedDate && selectedTime) {
         params.bookedDate = selectedDate;
         params.bookedTime = selectedTime;
+        if (minutes === 25) params.bookedMinutes = '25';
       }
       router.replace({ pathname: '/package/[teacherId]', params });
       return;
@@ -296,7 +308,7 @@ export default function Booking() {
     // hidden while the card is now needed. Re-check right before paying.
     const fresh = await getAvailableCredits(studentId);
     if (fresh) {
-      const freshCoverage = pickCreditForBooking(fresh, teacher.id, type, Number(teacher.price));
+      const freshCoverage = pickCreditForBooking(fresh, teacher.id, type, price);
       const mode = (c: CreditCoverage | null) => (!c ? 'none' : c.topUp > 0 ? `topup-${c.topUp}` : 'full');
       if (mode(freshCoverage) !== mode(coverage)) {
         setCredits(fresh);
@@ -332,7 +344,9 @@ export default function Booking() {
       type,
       date: selectedDate,
       time: selectedTime,
-      price: teacher.price,
+      price,
+      // migration_137.sql: create-payment prices a 25-minute trial itself
+      duration: minutes,
       phone: normalizeTurkishPhone(phone) || phone,
       identityNumber: identityNumber.replace(/\D/g, ''),
       withdrawalConsent: needsCard && withdrawalConsent,
@@ -532,7 +546,7 @@ export default function Booking() {
             <Text style={styles.headTitle} numberOfLines={1}>
               {t("{0} ile ders", shortDisplayName(teacher.name))}</Text>
             <Text style={styles.headSub}>
-              {t("{0} · 50 dk · ₺{1}", lessonTypeLabel(type), teacher.price)}</Text>
+              {t("{0} · {1} dk · ₺{2}", lessonTypeLabel(type), minutes, price)}</Text>
           </View>
           <View style={{ width: 40 }} />
         </View>
@@ -645,7 +659,7 @@ export default function Booking() {
             </View>
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>{t("Ücret")}</Text>
-              <Text style={styles.summaryValue}>{formatMoney(teacher.price)}</Text>
+              <Text style={styles.summaryValue}>{formatMoney(price)}</Text>
             </View>
             {coverage && (
               <View style={styles.summaryRow}>
@@ -664,14 +678,14 @@ export default function Booking() {
 
             {coverage && !coversAll && (
               <Text style={styles.creditNote}>
-                {t("Ders hakkın {0} değerinde, bu ders {1}. Ders hakkın {2} kısmını karşılıyor, kalan {3} kartla ödenir.", formatMoney(coverage.credit.value ?? 0), formatMoney(teacher.price), formatMoney(coverage.credit.value ?? 0), formatMoney(coverage.topUp))}</Text>
+                {t("Ders hakkın {0} değerinde, bu ders {1}. Ders hakkın {2} kısmını karşılıyor, kalan {3} kartla ödenir.", formatMoney(coverage.credit.value ?? 0), formatMoney(price), formatMoney(coverage.credit.value ?? 0), formatMoney(coverage.topUp))}</Text>
             )}
             {coversAll ? (
               <>
                 <Text style={styles.creditNote}>{t("Kart bilgisi gerekmiyor, ders hakkınla rezervasyon tamamlanacak.")}</Text>
                 {!!coverage && coverage.leftover > 0 && (
                   <Text style={styles.creditNote}>
-                    {t("Bu ders hakkı {0} değerinde, bu ders {1}. Ders hakkın dersi tamamen karşılıyor; aradaki {2} iade edilmez.", formatMoney(coverage.credit.value ?? 0), formatMoney(teacher.price), formatMoney(coverage.leftover))}</Text>
+                    {t("Bu ders hakkı {0} değerinde, bu ders {1}. Ders hakkın dersi tamamen karşılıyor; aradaki {2} iade edilmez.", formatMoney(coverage.credit.value ?? 0), formatMoney(price), formatMoney(coverage.leftover))}</Text>
                 )}
               </>
             ) : (

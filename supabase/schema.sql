@@ -149,6 +149,14 @@ alter table bookings add column if not exists dst_notice_sent boolean not null d
 -- needs it.
 alter table bookings add column if not exists teacher_timezone text not null default 'Europe/Istanbul';
 
+-- migration_137.sql: how long the lesson is - 50, or 25 for a trial the
+-- student chose short (half the price, create-payment)
+alter table bookings add column if not exists duration_minutes smallint not null default 50;
+alter table bookings drop constraint if exists bookings_duration_minutes_check;
+alter table bookings
+  add constraint bookings_duration_minutes_check
+  check (duration_minutes in (25, 50) and (duration_minutes = 50 or type = 'trial'));
+
 -- stops two different bookings ever existing for the same teacher at
 -- the same date+time - partial so a cancelled row at an old slot never
 -- blocks a later (re-)booking of that same slot (see migration_35.sql)
@@ -171,7 +179,6 @@ returns trigger
 language plpgsql
 as $$
 declare
-  lesson_minutes constant int := 50;
   new_start timestamptz;
   new_end timestamptz;
 begin
@@ -180,8 +187,9 @@ begin
     return new;
   end if;
 
+  -- migration_137.sql: each lesson at its own length (a 25-minute trial)
   new_start := (new.lesson_date + new.lesson_time::time) at time zone new.teacher_timezone;
-  new_end := new_start + (lesson_minutes || ' minutes')::interval;
+  new_end := new_start + make_interval(mins => coalesce(new.duration_minutes, 50));
 
   if exists (
     select 1 from bookings b
@@ -190,7 +198,8 @@ begin
       and b.status <> 'cancelled'
       and b.lesson_date between new.lesson_date - 1 and new.lesson_date + 1
       and (b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone < new_end
-      and ((b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone) + (lesson_minutes || ' minutes')::interval > new_start
+      and ((b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone)
+          + make_interval(mins => coalesce(b.duration_minutes, 50)) > new_start
   ) then
     raise exception using errcode = 'AR001', message = 'overlapping_booking: bu ogretmenin bu saat araliginda baska bir dersi var';
   end if;
@@ -439,6 +448,14 @@ create table lesson_credits (
 );
 
 alter table pending_payments add column credit_id uuid references lesson_credits(id) on delete set null;
+
+-- migration_137.sql: the lesson's length, handed on to the booking
+-- (payment-callback) - 25 only for a short trial
+alter table pending_payments add column if not exists duration_minutes smallint not null default 50;
+alter table pending_payments drop constraint if exists pending_payments_duration_minutes_check;
+alter table pending_payments
+  add constraint pending_payments_duration_minutes_check
+  check (duration_minutes in (25, 50));
 
 alter table lesson_credits enable row level security;
 
@@ -2346,7 +2363,7 @@ create policy "attendance_reports_insert_own_student"
         and ((b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone)
             <= now() - (case when attendance_reports.type = 'no_show' then interval '10 minutes' else interval '0' end)
         and ((b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone)
-            + interval '50 minutes' + interval '24 hours' >= now()
+            + make_interval(mins => b.duration_minutes) + interval '24 hours' >= now()
     )
   );
 
@@ -3229,7 +3246,7 @@ select cron.schedule(
   from bookings b
   where b.review_email_sent = false
     and b.status = 'confirmed'
-    and ((b.lesson_date + b.lesson_time::time + interval '50 minutes') at time zone b.teacher_timezone)
+    and ((b.lesson_date + b.lesson_time::time + make_interval(mins => b.duration_minutes)) at time zone b.teacher_timezone)
         between now() - interval '40 minutes' and now() - interval '10 minutes'
   $$
 );
