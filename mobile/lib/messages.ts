@@ -3,7 +3,8 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { tr } from './i18n';
 
-export type AttachmentType = 'image' | 'video' | 'audio';
+// 'file': a PDF (migration_138.sql)
+export type AttachmentType = 'image' | 'video' | 'audio' | 'file';
 
 export type Message = {
   id: string;
@@ -44,7 +45,10 @@ export function canDeleteMessage(message: Message, myId: string | undefined): bo
 
 function mapMessageRow(row: any): Message {
   const url = typeof row.attachment_url === 'string' && /^https:\/\//i.test(row.attachment_url) ? row.attachment_url : null;
-  const type = row.attachment_type === 'image' || row.attachment_type === 'video' || row.attachment_type === 'audio' ? row.attachment_type : null;
+  const type =
+    row.attachment_type === 'image' || row.attachment_type === 'video' || row.attachment_type === 'audio' || row.attachment_type === 'file'
+      ? row.attachment_type
+      : null;
   return {
     id: row.id,
     conversationId: row.conversation_id,
@@ -77,6 +81,7 @@ export function attachmentPreviewLabel(type: string | null | undefined) {
   if (type === 'image') return tr("📷 Fotoğraf");
   if (type === 'video') return tr("🎥 Video");
   if (type === 'audio') return tr("🎤 Sesli mesaj");
+  if (type === 'file') return tr("📄 Belge");
   return tr("Mesaj");
 }
 

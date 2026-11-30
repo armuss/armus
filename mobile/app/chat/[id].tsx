@@ -1,4 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -10,7 +12,6 @@ import {
   Image,
   Keyboard,
   KeyboardAvoidingView,
-  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -20,15 +21,16 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AttachDial, AttachTray, type AttachSource } from '../../components/AttachTray';
 import { useLightStatusBar } from '../../components/Band';
+import { FileAttachment, PhotoAttachment, VideoAttachment } from '../../components/ChatAttachment';
 import VoiceCard from '../../components/VoiceCard';
 import VoiceRecorder from '../../components/VoiceRecorder';
 import { amIBlockedBy, getBlockedStudents } from '../../lib/blocks';
 import { useAuth } from '../../lib/auth';
-import { uploadVoiceMessage } from '../../lib/chatMedia';
+import { overLimit, uploadChatFile, uploadVoiceMessage, type PendingFile } from '../../lib/chatMedia';
 import { confirmAsync } from '../../lib/dialogs';
 import {
-  attachmentPreviewLabel,
   canDeleteMessage,
   canEditMessage,
   deleteMessage,
@@ -98,10 +100,20 @@ export default function Chat() {
   const [otherTeacherId, setOtherTeacherId] = useState<string | null>(null);
   // the round button is a microphone with nothing typed, "send" with text
   const hasText = !!text.trim();
+  // files picked to send (design 3): they wait in a tray above the box
+  const [dialOpen, setDialOpen] = useState(false);
+  const [pending, setPending] = useState<PendingFile[]>([]);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [failedKeys, setFailedKeys] = useState<string[]>([]);
+  const hasContent = hasText || pending.length > 0;
   const sendMode = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.spring(sendMode, { toValue: hasText || editingId ? 1 : 0, friction: 6, tension: 160, useNativeDriver: Platform.OS !== 'web' }).start();
-  }, [hasText, editingId, sendMode]);
+    Animated.spring(sendMode, { toValue: hasContent || editingId ? 1 : 0, friction: 6, tension: 160, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [hasContent, editingId, sendMode]);
+  const clipTurn = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(clipTurn, { toValue: dialOpen ? 1 : 0, friction: 7, tension: 160, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [dialOpen, clipTurn]);
   useLightStatusBar();
 
   useEffect(() => {
@@ -340,16 +352,100 @@ export default function Chat() {
     return true;
   }
 
+  // Kamera / Galeri / Belge: what was picked goes into the tray
+  async function pickFrom(source: AttachSource) {
+    setDialOpen(false);
+    const room = 5 - pending.length;
+    if (room <= 0) {
+      setWarning(t("En fazla 5 dosyayı birlikte gönderebilirsin."));
+      return;
+    }
+    const picked: PendingFile[] = [];
+    const stamp = Date.now();
+    try {
+      if (source === 'document') {
+        const res = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true, multiple: false });
+        if (res.canceled) return;
+        res.assets.forEach((a, i) =>
+          picked.push({ key: `${stamp}-${i}`, kind: 'file', uri: a.uri, name: a.name || 'Belge.pdf', mimeType: a.mimeType || 'application/pdf', size: a.size ?? undefined })
+        );
+      } else {
+        if (source === 'camera') {
+          const permission = await ImagePicker.requestCameraPermissionsAsync();
+          if (!permission.granted) {
+            setWarning(t("Fotoğraf çekmek için kamera izni gerekiyor. Ayarlar'dan izin verebilirsin."));
+            return;
+          }
+        }
+        const options: ImagePicker.ImagePickerOptions = {
+          mediaTypes: ['images', 'videos'],
+          quality: 1,
+          videoMaxDuration: 180,
+          // an iPhone's HEIC / HEVC as JPEG / H.264, which every browser shows
+          preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+        };
+        const res =
+          source === 'camera'
+            ? await ImagePicker.launchCameraAsync(options)
+            : await ImagePicker.launchImageLibraryAsync({ ...options, allowsMultipleSelection: true, selectionLimit: room });
+        if (res.canceled) return;
+        res.assets.forEach((a, i) =>
+          picked.push({
+            key: `${stamp}-${i}`,
+            kind: a.type === 'video' ? 'video' : 'image',
+            uri: a.uri,
+            name: a.fileName || (a.type === 'video' ? 'video.mp4' : 'foto.jpg'),
+            mimeType: a.mimeType || (a.type === 'video' ? 'video/mp4' : 'image/jpeg'),
+            size: a.fileSize,
+            duration: a.duration ? a.duration / 1000 : undefined,
+            width: a.width,
+            height: a.height,
+          })
+        );
+      }
+    } catch {
+      setWarning(t("Dosya açılamadı. Tekrar dene."));
+      return;
+    }
+    // a video over 25MB, a photo over 8MB, a PDF over 10MB: said now, not after waiting for the upload
+    const tooBig = picked.find((f) => overLimit(f));
+    if (tooBig) setWarning(t("Dosya çok büyük (en fazla {0} MB).", overLimit(tooBig) ?? 0));
+    else setWarning(null);
+    const fits = picked.filter((f) => !overLimit(f)).slice(0, room);
+    if (fits.length) setPending((prev) => [...prev, ...fits]);
+  }
+
+  // the tray's files one by one, each as its own message; what's left stays
+  async function sendFiles(): Promise<boolean> {
+    if (!profile) return false;
+    for (const f of pending) {
+      setBusyKey(f.key);
+      const up = await uploadChatFile(id, profile.id, f);
+      const result = up && up !== 'too_big' ? await sendMessage(id, profile.id, '', up) : null;
+      if (!result || result === 'blocked') {
+        setBusyKey(null);
+        setFailedKeys((prev) => (prev.includes(f.key) ? prev : [...prev, f.key]));
+        setWarning(up === 'too_big' ? t("Dosya çok büyük (en fazla {0} MB).", overLimit(f) ?? 0) : t("Dosya gönderilemedi. Tekrar dene."));
+        return false;
+      }
+      setMessages((prev) => (prev.some((m) => m.id === result.id) ? prev : [...prev, result]));
+      setPending((prev) => prev.filter((p) => p.key !== f.key));
+      setFailedKeys((prev) => prev.filter((k) => k !== f.key));
+    }
+    setBusyKey(null);
+    return true;
+  }
+
   async function handleSend() {
     const body = text.trim();
-    if (!body || !profile || sending || blockedByTeacher) return;
+    if ((!body && !pending.length) || !profile || sending || blockedByTeacher) return;
 
     if (editingId) {
-      await saveEdit(editingId, body);
+      if (body) await saveEdit(editingId, body);
       return;
     }
 
-    if (!canShareContact && messageViolatesContactPolicy(body)) {
+    if (body && !canShareContact && messageViolatesContactPolicy(body)) {
       setWarning(
         t("Bu mesaj gönderilemedi: telefon numarası, e-posta veya WhatsApp/Instagram gibi platform dışı iletişim bilgisi paylaşımı, resmi bir ders rezervasyonu olana kadar yasak. Lütfen yazışmaya ARMUS üzerinden devam et.")
       );
@@ -357,8 +453,17 @@ export default function Chat() {
     }
 
     setWarning(null);
-    setText('');
     setSending(true);
+    // the files first, then the text that went with them
+    if (pending.length && !(await sendFiles())) {
+      setSending(false);
+      return;
+    }
+    if (!body) {
+      setSending(false);
+      return;
+    }
+    setText('');
     const result = await sendMessage(id, profile.id, body);
     setSending(false);
 
@@ -453,23 +558,14 @@ export default function Chat() {
                     accessibilityHint={hasActions ? t("Düzenlemek veya silmek için basılı tut") : undefined}
                     style={({ pressed }) => [styles.bubble, isMine ? styles.bubbleMine : styles.bubbleTheirs, pressed && hasActions && { opacity: 0.8 }, editingId === item.id && styles.bubbleEditing]}
                   >
-                    {/* a photo shows here, a voice message plays here (design 3),
-                        a video opens in the browser */}
-                    {item.attachmentUrl && item.attachmentType === 'image' && (
-                      <Pressable onPress={() => Linking.openURL(item.attachmentUrl!).catch(() => {})} accessibilityLabel={attachmentPreviewLabel('image')}>
-                        <Image source={{ uri: item.attachmentUrl }} style={styles.attachmentImage} resizeMode="cover" />
-                      </Pressable>
-                    )}
+                    {/* a photo or video opens full screen, a voice message
+                        plays here (design 3), a PDF opens in the browser */}
+                    {item.attachmentUrl && item.attachmentType === 'image' && <PhotoAttachment url={item.attachmentUrl} />}
                     {item.attachmentUrl && item.attachmentType === 'audio' && (
                       <VoiceCard id={item.id} url={item.attachmentUrl} mine={isMine} />
                     )}
-                    {item.attachmentUrl && item.attachmentType === 'video' && (
-                      <Pressable onPress={() => Linking.openURL(item.attachmentUrl!).catch(() => {})} hitSlop={6}>
-                        <Text style={[styles.bubbleText, styles.attachmentLink, isMine && styles.bubbleTextMine]}>
-                          {attachmentPreviewLabel(item.attachmentType)}
-                        </Text>
-                      </Pressable>
-                    )}
+                    {item.attachmentUrl && item.attachmentType === 'video' && <VideoAttachment url={item.attachmentUrl} />}
+                    {item.attachmentUrl && item.attachmentType === 'file' && <FileAttachment url={item.attachmentUrl} mine={isMine} />}
                     {!!item.body && (
                       <Text style={[styles.bubbleText, isMine && styles.bubbleTextMine, !!item.attachmentUrl && { marginTop: 6 }]}>{item.body}</Text>
                     )}
@@ -490,6 +586,9 @@ export default function Chat() {
 
         {warning && <Text style={styles.warning}>{warning}</Text>}
 
+        {/* the attach buttons are open: a light veil over the conversation, tap to close */}
+        {dialOpen && <Pressable style={styles.veil} onPress={() => setDialOpen(false)} accessibilityRole="button" accessibilityLabel={t("Kapat")} />}
+
         {editingId && (
           <View style={styles.editBar}>
             <Text style={styles.editBarText}>{t("Mesajı düzenliyorsun")}</Text>
@@ -499,8 +598,31 @@ export default function Chat() {
           </View>
         )}
 
+        <View style={styles.composer}>
+        <AttachDial open={dialOpen} onPick={pickFrom} />
+        <AttachTray files={pending} busyKey={busyKey} failedKeys={failedKeys} onRemove={(key) => {
+          setPending((prev) => prev.filter((f) => f.key !== key));
+          setFailedKeys((prev) => prev.filter((k) => k !== key));
+        }} />
         <View style={[styles.inputRow, { paddingBottom: keyboardOpen ? 10 : Math.max(14, insets.bottom + 6) }]}>
           <View style={styles.field}>
+            {!editingId && (
+              <Pressable
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setDialOpen((v) => !v);
+                }}
+                disabled={blockedByTeacher || sending}
+                style={styles.clip}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={t("Dosya ekle")}
+              >
+                <Animated.View style={{ transform: [{ rotate: clipTurn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] }) }] }}>
+                  <Ionicons name="attach" size={24} color={dialOpen ? colors.red : colors.champagneText} style={{ transform: [{ rotate: '45deg' }] }} />
+                </Animated.View>
+              </Pressable>
+            )}
             <TextInput
               value={text}
               onChangeText={setText}
@@ -513,11 +635,11 @@ export default function Chat() {
           </View>
           {/* nothing typed: the microphone (a voice message); text: send */}
           <Pressable
-            onPress={hasText || editingId ? handleSend : () => setRecorderOpen(true)}
+            onPress={hasContent || editingId ? handleSend : () => setRecorderOpen(true)}
             disabled={sending || blockedByTeacher || (!!editingId && !hasText)}
             style={({ pressed }) => [styles.roundBtn, (sending || blockedByTeacher) && styles.sendBtnDisabled, pressed && styles.roundBtnPressed]}
             accessibilityRole="button"
-            accessibilityLabel={editingId ? t("Kaydet") : hasText ? t("Gönder") : t("Sesli mesaj kaydet")}
+            accessibilityLabel={editingId ? t("Kaydet") : hasContent ? t("Gönder") : t("Sesli mesaj kaydet")}
           >
             {sending ? (
               <ActivityIndicator color={colors.onRed} />
@@ -548,6 +670,7 @@ export default function Chat() {
               </>
             )}
           </Pressable>
+        </View>
         </View>
       </KeyboardAvoidingView>
 
@@ -681,16 +804,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.goldText,
   },
-  attachmentImage: {
-    width: 200,
-    height: 200,
-    borderRadius: radius.md,
-    backgroundColor: colors.panel2,
-  },
-  attachmentLink: {
-    fontFamily: fonts.bodyBold,
-    textDecorationLine: 'underline',
-  },
   time: {
     fontFamily: fonts.body,
     fontSize: 10.5,
@@ -752,19 +865,42 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 14,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSoft,
     backgroundColor: colors.panel,
   },
-  // design 3: a soft field, and the round red button next to it
+  // the tray and the box, with the attach buttons rising above them
+  composer: {
+    zIndex: 3,
+    backgroundColor: colors.panel,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+  },
+  veil: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(255,255,255,0.6)',
+    zIndex: 2,
+  },
+  // design 3: a soft field with the paperclip, and the round red button next to it
   field: {
     flex: 1,
     minHeight: 48,
     borderRadius: 24,
     backgroundColor: '#f4f4f6',
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+  },
+  clip: {
+    width: 42,
+    height: 48,
+    alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: 2,
   },
   input: {
+    flex: 1,
     minHeight: 48,
     maxHeight: 120,
     paddingHorizontal: 16,

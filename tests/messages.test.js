@@ -48,3 +48,23 @@ test("armusMessageViolatesContactPolicy - catches Turkish phone-sharing inflecti
 test("armusMessageViolatesContactPolicy - an ordinary lesson-related message is never flagged", () => {
   assert.equal(ctx.armusMessageViolatesContactPolicy("Yarın saat 5'te görüşelim, hazırlık yapar mısın?"), false);
 });
+
+// PDFs in chats (migration_138.sql): the name rides in the file's path
+test("armusAttachmentTypeForFile - a PDF is a 'file', other documents are refused", () => {
+  assert.equal(ctx.armusAttachmentTypeForFile({ type: "application/pdf" }), "file");
+  assert.equal(ctx.armusAttachmentTypeForFile({ type: "application/msword" }), null);
+  assert.equal(ctx.armusAttachmentTypeForFile({ type: "image/svg+xml" }), null);
+});
+
+test("armusSafeFileName - Turkish letters become plain ones, anything else a dash", () => {
+  assert.equal(ctx.armusSafeFileName("Ödev Ünite 5 (çalışma).pdf"), "Odev-Unite-5-calisma");
+  assert.equal(ctx.armusSafeFileName("../../etc/passwd.pdf"), "etc-passwd");
+  assert.equal(ctx.armusSafeFileName(".pdf"), "Belge");
+  assert.equal(ctx.armusSafeFileName("a".repeat(90) + ".pdf").length, 60);
+});
+
+test("armusChatFileName - reads the name back from the URL, with a fallback", () => {
+  const base = "https://rwdxubadjbwdsmrmgmkr.supabase.co/storage/v1/object/public/chat-attachments/c1/";
+  assert.equal(ctx.armusChatFileName(base + "u1-1700000000000--Odev-Unite-5.pdf"), "Odev-Unite-5.pdf");
+  assert.equal(ctx.armusChatFileName(base + "u1-1700000000000.pdf"), "Belge.pdf");
+});

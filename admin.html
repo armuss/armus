@@ -3073,7 +3073,7 @@
 
   </div>
 
-  <script src="i18n.js?v=53"></script>
+  <script src="i18n.js?v=54"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js?v=4"></script>
   <script src="auth.js?v=16"></script>
@@ -3083,7 +3083,7 @@
   <script src="disputes.js?v=4"></script>
   <script src="attendance.js?v=9"></script>
   <script src="support-tickets.js?v=1"></script>
-  <script src="messages.js?v=6"></script>
+  <script src="messages.js?v=7"></script>
   <script src="site-settings.js?v=5"></script>
   <script>
 
@@ -3812,6 +3812,7 @@
       if (type === "image") return armusT("messages.photo", "📷 Fotoğraf");
       if (type === "video") return armusT("messages.video", "🎥 Video");
       if (type === "audio") return armusT("messages.voiceMessage", "🎤 Sesli mesaj");
+      if (type === "file") return armusT("messages.file", "📄 Belge");
       return "";
     }
 
