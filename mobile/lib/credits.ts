@@ -91,6 +91,23 @@ export async function hasTakenTrialWith(studentId: string, teacherId: string): P
   return data.some((b: any) => (b.status || 'confirmed') !== 'cancelled' || b.late_cancel === true);
 }
 
+// Every teacher this student has had a trial with (hasTakenTrialWith's rule,
+// for the whole Keşfet list at once): their card offers a normal lesson
+// instead of another trial.
+export async function getTrialTeacherIds(studentId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('bookings')
+    .select('teacher_id, status, late_cancel')
+    .eq('student_id', studentId)
+    .eq('type', 'trial');
+  if (error || !data) return [];
+  const ids = new Set<string>();
+  for (const b of data as any[]) {
+    if ((b.status || 'confirmed') !== 'cancelled' || b.late_cancel === true) ids.add(b.teacher_id);
+  }
+  return [...ids];
+}
+
 // ---- package lessons whose teacher can't teach this student anymore ------
 // (banned, blocking them, account closed - migration_110.sql)
 

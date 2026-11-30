@@ -1,19 +1,42 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { Keyboard, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import {
+  Animated,
+  Easing,
+  Keyboard,
+  Modal,
+  PanResponder,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { tr, useT } from '../lib/i18n';
+import { countryKey, teacherCountry } from '../lib/countries';
+import { tr, useLang, useT, type Lang } from '../lib/i18n';
+import { speaksEnglishNatively } from '../lib/languages';
 import type { Teacher } from '../lib/teachers-data';
 import { colors, fonts, radius } from '../lib/theme';
+import { motionReduced, viewerZoneLabel } from './SlotPicker';
 
 /**
- * Keşfet's search and filters (design A): a search bar that is always
- * there, and one chip per filter - tapping a chip opens its own sheet.
+ * Keşfet's search and filters: a search bar that is always there, and a
+ * row of chips. Every chip opens the same full filter page (like Preply's
+ * "Filter tutors"), already scrolled to its own section - Fiyat opens with
+ * the price on top - and "Filtreler" opens it at the start. The page works
+ * on a copy: "N öğretmeni göster" applies it, the cross drops it.
+ *
  * The filters and the way they match are the website's (teachers.html):
  * price range, lesson times (time blocks + days, read from the teacher's
- * own availability grid), level, lesson type, the languages the teacher
- * speaks, and the sort order.
+ * own availability grid), lesson topic, level, the languages the teacher
+ * speaks and the sort order - plus the country of birth and "Ana dili
+ * İngilizce", both from what the teacher wrote on the application form.
  */
 
 export type Sort = 'default' | 'priceLow' | 'priceHigh' | 'rating';
@@ -27,6 +50,8 @@ export type Filters = {
   levels: string[];
   tags: string[];
   langs: string[];
+  countries: string[]; // countryKey
+  native: boolean; // English as their mother tongue
   sort: Sort;
   favoritesOnly: boolean;
 };
@@ -43,6 +68,8 @@ export const EMPTY_FILTERS: Filters = {
   levels: [],
   tags: [],
   langs: [],
+  countries: [],
+  native: false,
   sort: 'default',
   favoritesOnly: false,
 };
@@ -89,9 +116,9 @@ const LEVELS: [string, string][] = [
 ];
 const TAGS = ['Konuşma', 'IELTS', 'TOEFL', 'YDS', 'YÖKDİL', 'YDT', 'İş İngilizcesi'];
 // a language and the ways a teacher's profile may write it, already folded
-// (see fold) - the website's LANGUAGE_NAMES (teachers.html)
+// (see fold) - the website's LANGUAGE_NAMES (teachers.html). English isn't
+// offered: every teacher here teaches it.
 const LANGS: [string, string[]][] = [
-  ['İngilizce', ['english', 'ingilizce']],
   ['Türkçe', ['turkish', 'turkce']],
   ['Almanca', ['german', 'almanca', 'deutsch']],
   ['Fransızca', ['french', 'fransizca', 'francais']],
@@ -105,7 +132,7 @@ const SORTS: [Sort, string][] = [
 ];
 
 const blockKey = (start: string, end: string) => `${start}-${end}`;
-const blockLabel = (key: string) => key.split('-').map((x) => String(Number(x.slice(0, 2)))).join('-');
+const blockLabel = (key: string) => key.split('-').map((x) => String(Number(x.slice(0, 2)))).join('–');
 
 // How far ahead of UTC a zone is right now, in minutes - kept for a few
 // minutes per zone, since the filter asks for every teacher on every tap
@@ -208,18 +235,25 @@ export function matchesFilters(t: Teacher, f: Filters, favoriteIds: string[]) {
   const price = Number(t.price);
   // the card shows the topic in the app's language ("Speaking" for
   // "Konuşma"), so the search finds it by that word too (built only for a
-  // search: the sheets run this for every teacher on every option)
+  // search: the filter page runs this for every teacher on every option)
   if (q && !fold([t.name, t.role, tr(t.role), ...t.tags, ...t.tags.map((x) => tr(x)), ...t.specialties].join(' ')).includes(q))
     return false;
   if (f.tags.length) {
     const tags = fold(t.tags.join(' '));
     if (!f.tags.some((tag) => tags.includes(fold(tag)))) return false;
   }
-  if (f.levels.length && !f.levels.includes(t.level)) return false;
+  // a teacher with no level of their own (every registered teacher - the
+  // form doesn't ask) teaches every level: picking one used to hide them all
+  if (f.levels.length && t.level && !f.levels.includes(t.level)) return false;
   if (f.langs.length) {
     const langs = fold(t.languages);
     if (!f.langs.some((l) => (LANGS.find(([k]) => k === l)?.[1] || [fold(l)]).some((w) => langs.includes(w)))) return false;
   }
+  if (f.countries.length) {
+    const key = countryKey(t.country);
+    if (!key || !f.countries.includes(key)) return false;
+  }
+  if (f.native && !speaksEnglishNatively(t.languages)) return false;
   if (price < f.priceMin || (f.priceMax < PRICE_TOP && price > f.priceMax)) return false;
   if (f.favoritesOnly && !favoriteIds.includes(t.id)) return false;
   return matchesAvailability(t, f);
@@ -233,24 +267,69 @@ export function applyFilters(list: Teacher[], f: Filters, favoriteIds: string[])
   return out;
 }
 
-export function hasActiveFilters(f: Filters) {
-  return (
-    !!f.query.trim() ||
-    f.priceMin > 0 ||
-    f.priceMax < PRICE_TOP ||
-    f.blocks.length > 0 ||
-    f.days.length > 0 ||
-    f.levels.length > 0 ||
-    f.tags.length > 0 ||
-    f.langs.length > 0 ||
-    f.favoritesOnly
-  );
+type Section = 'price' | 'time' | 'tags' | 'country' | 'native' | 'langs' | 'level' | 'sort';
+const SECTIONS: [Section, string][] = [
+  ['price', 'Fiyat'],
+  ['time', 'Ders saati'],
+  ['tags', 'Konu'],
+  ['country', 'Ülke'],
+  ['native', 'Ana dil'],
+  ['langs', 'Diller'],
+  ['level', 'Seviye'],
+  ['sort', 'Sırala'],
+];
+
+function sectionOn(f: Filters, s: Section) {
+  switch (s) {
+    case 'price':
+      return f.priceMin > 0 || f.priceMax < PRICE_TOP;
+    case 'time':
+      return f.blocks.length + f.days.length > 0;
+    case 'tags':
+      return f.tags.length > 0;
+    case 'country':
+      return f.countries.length > 0;
+    case 'native':
+      return f.native;
+    case 'langs':
+      return f.langs.length > 0;
+    case 'level':
+      return f.levels.length > 0;
+    case 'sort':
+      return f.sort !== 'default';
+  }
 }
 
-type SheetKind = 'price' | 'time' | 'level' | 'tags' | 'langs' | 'sort';
+// the filters themselves - not the search, the heart or the sort order
+const activeSections = (f: Filters) => SECTIONS.filter(([s]) => s !== 'sort' && sectionOn(f, s)).length;
+
+export function hasActiveFilters(f: Filters) {
+  return !!f.query.trim() || f.favoritesOnly || activeSections(f) > 0;
+}
+
+// what the page's "Temizle" resets: every filter, not the search or the sort
+function clearAll(f: Filters): Filters {
+  return { ...EMPTY_FILTERS, query: f.query, sort: f.sort, favoritesOnly: f.favoritesOnly };
+}
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 const money = (n: number, top = false) => `₺${n}${top && n >= PRICE_TOP ? '+' : ''}`;
+
+/** The countries the loaded teachers come from, most teachers first. */
+function countryOptions(teachers: Teacher[], lang: Lang) {
+  const byKey = new Map<string, { key: string; name: string; flag: string | null; count: number }>();
+  for (const t of teachers) {
+    const key = countryKey(t.country);
+    if (!key) continue;
+    const hit = byKey.get(key);
+    if (hit) hit.count++;
+    else {
+      const c = teacherCountry(t.country, lang)!;
+      byKey.set(key, { key, name: c.name, flag: c.flag, count: 1 });
+    }
+  }
+  return [...byKey.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, lang));
+}
 
 /** The search bar and the row of filter chips, on the red band. */
 export function FilterBar({
@@ -265,19 +344,43 @@ export function FilterBar({
   favoriteIds: string[];
 }) {
   const t = useT();
-  const [open, setOpen] = useState<SheetKind | null>(null);
+  const { lang } = useLang();
+  const [open, setOpen] = useState<Section | 'all' | null>(null);
 
-  const priceOn = filters.priceMin > 0 || filters.priceMax < PRICE_TOP;
-  const timeCount = filters.blocks.length + filters.days.length;
-  const one = (list: string[]) => (list.length === 1 ? t(list[0]) : `${list.length}`);
-  const chips: { kind: SheetKind; label: string; on: boolean; icon?: ComponentProps<typeof Ionicons>['name'] }[] = [
-    { kind: 'price', label: priceOn ? `${t('Fiyat')}: ${money(filters.priceMin)}–${money(filters.priceMax, true)}` : t('Fiyat'), on: priceOn },
-    { kind: 'time', label: timeCount ? `${t('Saat')} · ${timeCount}` : t('Saat'), on: timeCount > 0 },
-    { kind: 'level', label: filters.levels.length ? `${t('Seviye')}: ${one(filters.levels)}` : t('Seviye'), on: filters.levels.length > 0 },
-    { kind: 'tags', label: filters.tags.length ? `${t('Konu')}: ${one(filters.tags)}` : t('Konu'), on: filters.tags.length > 0 },
-    { kind: 'langs', label: filters.langs.length ? `${t('Diller')}: ${one(filters.langs)}` : t('Diller'), on: filters.langs.length > 0 },
-    { kind: 'sort', label: t(SORTS.find(([k]) => k === filters.sort)![1]), on: filters.sort !== 'default', icon: 'swap-vertical' },
-  ];
+  const one = (list: string[]) => t(list[0]) + (list.length > 1 ? ` +${list.length - 1}` : '');
+  function label(s: Section, name: string): string {
+    if (!sectionOn(filters, s)) return t(name);
+    switch (s) {
+      case 'price':
+        return `${money(filters.priceMin)}–${money(filters.priceMax, true)}`;
+      case 'time':
+        return `${t('Ders saati')} · ${filters.blocks.length + filters.days.length}`;
+      case 'country': {
+        const first = teachers.find((x) => countryKey(x.country) === filters.countries[0]);
+        const c = first ? teacherCountry(first.country, lang) : null;
+        const head = c?.flag || c?.name || t('Ülke');
+        return filters.countries.length > 1 ? `${head} +${filters.countries.length - 1}` : c?.flag ? `${c.flag} ${c.name}` : head;
+      }
+      case 'native':
+        return t('Ana dili İngilizce');
+      case 'sort':
+        return t(SORTS.find(([k]) => k === filters.sort)![1]);
+      case 'tags':
+        return one(filters.tags);
+      case 'langs':
+        return one(filters.langs);
+      case 'level':
+        return one(filters.levels);
+    }
+  }
+  const active = activeSections(filters);
+
+  function show(s: Section | 'all') {
+    // the search field's keyboard stayed up over the page and hid its
+    // "göster" button
+    Keyboard.dismiss();
+    setOpen(s);
+  }
 
   return (
     <>
@@ -300,29 +403,41 @@ export function FilterBar({
         )}
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow} keyboardShouldPersistTaps="handled">
-        {chips.map((c) => (
-          <Pressable
-            key={c.kind}
-            onPress={() => {
-              // the search field's keyboard stayed up over the sheet and
-              // hid its "göster" button
-              Keyboard.dismiss();
-              setOpen(c.kind);
-            }}
-            style={({ pressed }) => [styles.chip, c.on && styles.chipOn, pressed && { opacity: 0.85 }]}
-            accessibilityRole="button"
-          >
-            {c.icon && <Ionicons name={c.icon} size={14} color={c.on ? colors.red : colors.onRed} />}
-            <Text style={[styles.chipText, c.on && styles.chipTextOn]} numberOfLines={1}>
-              {c.label}
-            </Text>
-            <Ionicons name="chevron-down" size={13} color={c.on ? colors.red : colors.onRed} />
-          </Pressable>
-        ))}
+        <Pressable
+          onPress={() => show('all')}
+          style={({ pressed }) => [styles.chip, active > 0 && styles.chipOn, pressed && { opacity: 0.85 }]}
+          accessibilityRole="button"
+          accessibilityLabel={active ? `${t('Filtreler')}, ${active}` : t('Filtreler')}
+        >
+          <Ionicons name="options-outline" size={15} color={active ? colors.red : colors.onRed} />
+          <Text style={[styles.chipText, active > 0 && styles.chipTextOn]}>{t('Filtreler')}</Text>
+          {active > 0 && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{active}</Text>
+            </View>
+          )}
+        </Pressable>
+        {SECTIONS.map(([s, name]) => {
+          const on = sectionOn(filters, s);
+          return (
+            <Pressable
+              key={s}
+              onPress={() => show(s)}
+              style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && { opacity: 0.85 }]}
+              accessibilityRole="button"
+            >
+              {s === 'sort' && <Ionicons name="swap-vertical" size={14} color={on ? colors.red : colors.onRed} />}
+              <Text style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>
+                {label(s, name)}
+              </Text>
+              <Ionicons name="chevron-down" size={13} color={on ? colors.red : colors.onRed} />
+            </Pressable>
+          );
+        })}
       </ScrollView>
       {open && (
-        <FilterSheet
-          kind={open}
+        <FilterPage
+          start={open}
           filters={filters}
           teachers={teachers}
           favoriteIds={favoriteIds}
@@ -337,34 +452,22 @@ export function FilterBar({
   );
 }
 
-const TITLES: Record<SheetKind, string> = {
-  price: 'Ders ücreti',
-  time: 'Ders saatleri',
-  level: 'Seviye',
-  tags: 'Konu',
-  langs: 'Öğretmenin konuştuğu diller',
-  sort: 'Sıralama',
-};
+const NATIVE = Platform.OS !== 'web';
 
-// what "Temizle" resets in each sheet
-function clearSection(f: Filters, kind: SheetKind): Filters {
-  if (kind === 'price') return { ...f, priceMin: 0, priceMax: PRICE_TOP };
-  if (kind === 'time') return { ...f, blocks: [], days: [] };
-  if (kind === 'level') return { ...f, levels: [] };
-  if (kind === 'tags') return { ...f, tags: [] };
-  if (kind === 'langs') return { ...f, langs: [] };
-  return { ...f, sort: 'default' };
-}
-
-function FilterSheet({
-  kind,
+/**
+ * Every filter on one page. It slides up already scrolled to `start`, whose
+ * heading glows for a moment; the row of section names under the title
+ * follows the scroll and jumps to a section when tapped.
+ */
+function FilterPage({
+  start,
   filters,
   teachers,
   favoriteIds,
   onClose,
   onApply,
 }: {
-  kind: SheetKind;
+  start: Section | 'all';
   filters: Filters;
   teachers: Teacher[];
   favoriteIds: string[];
@@ -372,176 +475,416 @@ function FilterSheet({
   onApply: (f: Filters) => void;
 }) {
   const t = useT();
+  const { lang } = useLang();
   const insets = useSafeAreaInsets();
-  // the sheet works on a copy; "göster" applies it, closing drops it
+  const { height: H } = useWindowDimensions();
   const [draft, setDraft] = useState<Filters>(filters);
   const count = useMemo(() => applyFilters(teachers, draft, favoriteIds).length, [teachers, draft, favoriteIds]);
-  // for the counts next to each option: every other filter applied
-  const countWith = (f: Filters) => applyFilters(teachers, f, favoriteIds).length;
+  const inPrice = useMemo(
+    () => teachers.filter((x) => Number(x.price) >= draft.priceMin && (draft.priceMax >= PRICE_TOP || Number(x.price) <= draft.priceMax)).length,
+    [teachers, draft.priceMin, draft.priceMax]
+  );
+  const countries = useMemo(() => countryOptions(teachers, lang), [teachers, lang]);
+  const anyOn = activeSections(draft) > 0;
 
-  let body: ReactNode = null;
-  if (kind === 'price') {
-    const presets: [string, number, number][] = [
-      ['₺500 altı', 0, 500],
-      ['₺500 – ₺800', 500, 800],
-      ['₺800 üstü', 800, PRICE_TOP],
-    ];
-    body = (
-      <>
-        <Text style={styles.bigValue}>
-          {money(draft.priceMin)} – {money(draft.priceMax, true)}
-        </Text>
-        <Text style={styles.hint}>{t('50 dakikalık ders başına')}</Text>
-        <RangeSlider
-          min={0}
-          max={PRICE_TOP}
-          step={PRICE_STEP}
-          low={draft.priceMin}
-          high={draft.priceMax}
-          onChange={(low, high) => setDraft((d) => ({ ...d, priceMin: low, priceMax: high }))}
-        />
-        <View style={styles.scale}>
-          <Text style={styles.scaleText}>₺0</Text>
-          <Text style={styles.scaleText}>₺{PRICE_TOP}+</Text>
+  // the page waits off screen until it's scrolled to `start`, then slides up
+  const slide = useRef(new Animated.Value(H)).current;
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const indexRef = useRef<ScrollViewInstance>(null);
+  const sectionY = useRef<Partial<Record<Section, number>>>({});
+  const chipX = useRef<Partial<Record<Section, number>>>({});
+  const glow = useRef(Object.fromEntries(SECTIONS.map(([s]) => [s, new Animated.Value(0)])) as Record<Section, Animated.Value>).current;
+  const contentH = useRef(0);
+  const opened = useRef(false);
+  const leaving = useRef(false);
+  const [viewH, setViewH] = useState(0);
+  const [lastH, setLastH] = useState(0);
+  const [current, setCurrent] = useState<Section>(start === 'all' ? 'price' : start);
+  // room under the last section, so any section can come up to the top
+  const spacer = viewH && lastH ? Math.max(0, viewH - lastH) : 0;
+
+  function flash(s: Section) {
+    if (motionReduced()) return;
+    glow[s].setValue(1);
+    Animated.timing(glow[s], { toValue: 0, duration: 1100, delay: 350, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }).start();
+  }
+
+  function slideIn() {
+    if (motionReduced()) {
+      slide.setValue(0);
+      return;
+    }
+    Animated.timing(slide, { toValue: 0, duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
+  }
+
+  function tryOpen() {
+    if (opened.current || !viewH || Object.keys(sectionY.current).length < SECTIONS.length) return;
+    const y = start === 'all' ? 0 : sectionY.current[start] ?? 0;
+    // the spacer has to be in before a late section can reach the top
+    if (start !== 'all' && contentH.current < y + viewH - 1) return;
+    opened.current = true;
+    scrollRef.current?.scrollTo({ y, animated: false });
+    followIndex(start === 'all' ? 'price' : start, false);
+    // a frame for the scroll to land before the page shows
+    requestAnimationFrame(() => {
+      slideIn();
+      if (start !== 'all') flash(start);
+    });
+  }
+
+  // the viewport or the spacer arriving last
+  useEffect(() => {
+    tryOpen();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewH, lastH]);
+
+  // never stuck off screen if a measurement doesn't come
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (opened.current) return;
+      opened.current = true;
+      if (start !== 'all' && sectionY.current[start] != null) scrollRef.current?.scrollTo({ y: sectionY.current[start]!, animated: false });
+      slideIn();
+    }, 600);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function leave(then: () => void) {
+    if (leaving.current) return;
+    leaving.current = true;
+    if (motionReduced()) {
+      then();
+      return;
+    }
+    Animated.timing(slide, { toValue: H, duration: 260, easing: Easing.in(Easing.cubic), useNativeDriver: NATIVE }).start(() => then());
+  }
+
+  function followIndex(s: Section, animated = true) {
+    setCurrent(s);
+    const x = chipX.current[s];
+    if (x != null) indexRef.current?.scrollTo({ x: Math.max(0, x - 16), animated });
+  }
+
+  function onScroll(y: number) {
+    let cur: Section = 'price';
+    for (const [s] of SECTIONS) {
+      const top = sectionY.current[s];
+      if (top != null && top <= y + 40) cur = s;
+    }
+    if (cur !== current) followIndex(cur);
+  }
+
+  function jump(s: Section) {
+    const y = sectionY.current[s];
+    if (y == null) return;
+    scrollRef.current?.scrollTo({ y, animated: !motionReduced() });
+    followIndex(s);
+    flash(s);
+  }
+
+  const set = (patch: Partial<Filters>) => setDraft((d) => ({ ...d, ...patch }));
+
+  function section(s: Section, title: string, hint: string | null, body: ReactNode) {
+    return (
+      <View
+        key={s}
+        style={[styles.sec, s === 'sort' && styles.secLast]}
+        onLayout={(e) => {
+          sectionY.current[s] = e.nativeEvent.layout.y;
+          if (s === 'sort') setLastH(e.nativeEvent.layout.height);
+          tryOpen();
+        }}
+      >
+        <View style={styles.secHead}>
+          <Animated.View pointerEvents="none" style={[styles.glow, { opacity: glow[s] }]} />
+          <Text style={styles.secTitle} accessibilityRole="header">
+            {title}
+          </Text>
+          {!!hint && <Text style={styles.secHint}>{hint}</Text>}
         </View>
-        <View style={styles.wrap}>
-          {presets.map(([label, lo, hi]) => {
-            const on = draft.priceMin === lo && draft.priceMax === hi;
-            return (
-              <Pressable key={label} onPress={() => setDraft((d) => ({ ...d, priceMin: lo, priceMax: hi }))} style={[styles.pill, on && styles.pillOn]}>
-                <Text style={[styles.pillText, on && styles.pillTextOn]}>{t(label)}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </>
-    );
-  } else if (kind === 'time') {
-    body = (
-      <>
-        {TIME_GROUPS.map((g) => (
-          <View key={g.label}>
-            <Text style={styles.mini}>{t(g.label).toLocaleUpperCase()}</Text>
-            <View style={styles.grid}>
-              {g.blocks.map(([start, end, icon]) => {
-                const key = blockKey(start, end);
-                const on = draft.blocks.includes(key);
-                return (
-                  <Pressable
-                    key={key}
-                    onPress={() => setDraft((d) => ({ ...d, blocks: toggle(d.blocks, key) }))}
-                    style={[styles.slot, on && styles.slotOn]}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on }}
-                  >
-                    <Ionicons name={icon} size={18} color={on ? colors.onRed : colors.ink} />
-                    <Text style={[styles.slotText, on && { color: colors.onRed }]}>{blockLabel(key)}</Text>
-                  </Pressable>
-                );
-              })}
-              {g.blocks.length < 3 && <View style={{ flex: 1 }} />}
-            </View>
-          </View>
-        ))}
-        <Text style={styles.mini}>{t('GÜNLER')}</Text>
-        <View style={styles.days}>
-          {DAYS.map(([d, label]) => {
-            const on = draft.days.includes(d);
-            return (
-              <Pressable
-                key={d}
-                onPress={() => setDraft((x) => ({ ...x, days: toggle(x.days, d) }))}
-                style={[styles.day, on && styles.slotOn]}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on }}
-              >
-                <Text style={[styles.dayText, on && { color: colors.onRed }]}>{t(label)}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <Text style={styles.note}>
-          {t('Öğretmenin kendi haftalık programına göre.')} {t('Saatler senin saat dilimine göre.')}
-        </Text>
-      </>
-    );
-  } else if (kind === 'level' || kind === 'tags' || kind === 'langs') {
-    const field = kind === 'level' ? 'levels' : kind;
-    const options: [string, string?][] = kind === 'level' ? LEVELS : kind === 'tags' ? TAGS.map((x) => [x]) : LANGS.map(([x]) => [x]);
-    const base = { ...draft, [field]: [] } as Filters;
-    body = (
-      <View>
-        {options.map(([value, sub]) => {
-          const on = (draft[field] as string[]).includes(value);
-          return (
-            <Pressable
-              key={value}
-              onPress={() => setDraft((d) => ({ ...d, [field]: toggle(d[field] as string[], value) }))}
-              style={styles.checkRow}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
-            >
-              <View style={[styles.box, on && styles.boxOn]}>{on && <Ionicons name="checkmark" size={14} color={colors.onRed} />}</View>
-              <Text style={styles.checkText}>
-                {t(value)}
-                {sub ? <Text style={styles.checkSub}> ({sub})</Text> : null}
-              </Text>
-              <Text style={styles.checkCount}>{countWith({ ...base, [field]: [value] } as Filters)}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    );
-  } else {
-    body = (
-      <View>
-        {SORTS.map(([value, label]) => {
-          const on = draft.sort === value;
-          return (
-            <Pressable
-              key={value}
-              onPress={() => setDraft((d) => ({ ...d, sort: value }))}
-              style={styles.checkRow}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
-            >
-              <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? colors.red : colors.faint} />
-              <Text style={styles.checkText}>{t(label)}</Text>
-            </Pressable>
-          );
-        })}
+        {body}
       </View>
     );
   }
 
+  const zone = viewerZoneLabel();
+
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.shade} onPress={onClose} accessibilityLabel={t('Kapat')} />
-      <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 14) + 10 }]}>
-        <View style={styles.grab} />
-        <View style={styles.sheetHead}>
-          <Text style={styles.sheetTitle}>{t(TITLES[kind])}</Text>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityLabel={t('Kapat')}>
-            <Ionicons name="close" size={22} color={colors.muted} />
-          </Pressable>
+    <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => leave(onClose)}>
+      <Animated.View style={[styles.page, { paddingTop: insets.top, transform: [{ translateY: slide }] }]}>
+        <View style={styles.top}>
+          <View style={styles.bar}>
+            <Pressable onPress={() => leave(onClose)} style={styles.x} hitSlop={6} accessibilityRole="button" accessibilityLabel={t('Kapat')}>
+              <Ionicons name="close" size={21} color={colors.ink} />
+            </Pressable>
+            <Text style={styles.title} accessibilityRole="header">
+              {t('Filtreler')}
+            </Text>
+            <Pressable onPress={() => setDraft(clearAll)} disabled={!anyOn} hitSlop={8} style={styles.clearBtn} accessibilityRole="button">
+              <Text style={[styles.clear, !anyOn && styles.clearOff]}>{t('Temizle')}</Text>
+            </Pressable>
+          </View>
+          <ScrollView ref={indexRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.index}>
+            {SECTIONS.map(([s, name]) => {
+              const on = s === current;
+              return (
+                <Pressable
+                  key={s}
+                  onLayout={(e) => (chipX.current[s] = e.nativeEvent.layout.x)}
+                  onPress={() => jump(s)}
+                  style={[styles.indexChip, on && styles.indexChipOn]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                >
+                  {sectionOn(draft, s) && <View style={[styles.dot, on && styles.dotOn]} />}
+                  <Text style={[styles.indexText, on && styles.indexTextOn]}>{t(name)}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         </View>
-        <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingBottom: 14 }} showsVerticalScrollIndicator={false}>
-          {body}
+
+        <ScrollView
+          ref={scrollRef}
+          style={styles.body}
+          contentContainerStyle={styles.bodyIn}
+          showsVerticalScrollIndicator={false}
+          scrollEventThrottle={32}
+          onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+          onLayout={(e) => setViewH(e.nativeEvent.layout.height)}
+          onContentSizeChange={(_w, h) => {
+            contentH.current = h;
+            tryOpen();
+          }}
+        >
+          {section(
+            'price',
+            t('Fiyat'),
+            t('50 dakikalık bir ders için'),
+            <>
+              <Text style={styles.priceBig}>
+                {money(draft.priceMin)} – {money(draft.priceMax, true)}
+              </Text>
+              <RangeSlider
+                min={0}
+                max={PRICE_TOP}
+                step={PRICE_STEP}
+                low={draft.priceMin}
+                high={draft.priceMax}
+                onChange={(low, high) => set({ priceMin: low, priceMax: high })}
+              />
+              <View style={styles.ticks}>
+                {[0, 250, 500, 750, PRICE_TOP].map((v) => (
+                  <Text key={v} style={styles.tick}>
+                    {money(v, true)}
+                  </Text>
+                ))}
+              </View>
+              <Text style={styles.live}>{t('Bu aralıkta {0} öğretmen', inPrice)}</Text>
+            </>
+          )}
+
+          {section(
+            'time',
+            t('Ders saati'),
+            t('Saatler senin saat dilimine göre · {0}', zone),
+            <>
+              {TIME_GROUPS.map((g) => (
+                <View key={g.label} style={styles.group}>
+                  <Text style={styles.mini}>{t(g.label).toLocaleUpperCase(lang === 'en' ? 'en-US' : 'tr-TR')}</Text>
+                  <View style={styles.tiles}>
+                    {g.blocks.map(([from, to, icon]) => {
+                      const key = blockKey(from, to);
+                      const on = draft.blocks.includes(key);
+                      return (
+                        <Pressable
+                          key={key}
+                          onPress={() => setDraft((d) => ({ ...d, blocks: toggle(d.blocks, key) }))}
+                          style={[styles.tile, on && styles.tileOn]}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: on }}
+                        >
+                          <Ionicons name={icon} size={18} color={on ? colors.red : colors.faint} />
+                          <Text style={[styles.tileText, on && styles.tileTextOn]}>{blockLabel(key)}</Text>
+                        </Pressable>
+                      );
+                    })}
+                    {g.blocks.length < 3 && <View style={styles.tileGap} />}
+                  </View>
+                </View>
+              ))}
+              <View style={styles.group}>
+                <Text style={styles.mini}>{t('GÜNLER')}</Text>
+                <View style={styles.days}>
+                  {DAYS.map(([d, name]) => {
+                    const on = draft.days.includes(d);
+                    return (
+                      <Pressable
+                        key={d}
+                        onPress={() => setDraft((x) => ({ ...x, days: toggle(x.days, d) }))}
+                        style={[styles.day, on && styles.dayOn]}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: on }}
+                      >
+                        <Text style={[styles.dayText, on && styles.dayTextOn]}>{t(name)}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+              <Text style={styles.note}>{t('Öğretmenin kendi haftalık programına göre.')}</Text>
+            </>
+          )}
+
+          {section(
+            'tags',
+            t('Konu'),
+            t('Ne için çalışacaksın?'),
+            <View style={styles.pills}>
+              {TAGS.map((x) => (
+                <Pill key={x} label={t(x)} on={draft.tags.includes(x)} onPress={() => setDraft((d) => ({ ...d, tags: toggle(d.tags, x) }))} />
+              ))}
+            </View>
+          )}
+
+          {section(
+            'country',
+            t('Doğum ülkesi'),
+            t('Öğretmenin profilinde yazdığı ülke'),
+            countries.length ? (
+              <>
+                <View>
+                  {countries.map((c, i) => {
+                    const on = draft.countries.includes(c.key);
+                    return (
+                      <Pressable
+                        key={c.key}
+                        onPress={() => setDraft((d) => ({ ...d, countries: toggle(d.countries, c.key) }))}
+                        style={[styles.row, i > 0 && styles.rowLine]}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: on }}
+                      >
+                        <Text style={styles.flag}>{c.flag || ''}</Text>
+                        <Text style={styles.rowText} numberOfLines={1}>
+                          {c.name}
+                        </Text>
+                        <Text style={styles.rowCount}>{c.count}</Text>
+                        <View style={[styles.box, on && styles.boxOn]}>{on && <Ionicons name="checkmark" size={15} color={colors.onRed} />}</View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {draft.countries.length > 0 && <Text style={styles.hint}>{t('Ülkesini yazmamış öğretmenler bu seçimle listede görünmez.')}</Text>}
+              </>
+            ) : (
+              <Text style={styles.hint}>{t('Henüz ülkesini yazan bir öğretmen yok.')}</Text>
+            )
+          )}
+
+          {section(
+            'native',
+            t('Ana dil'),
+            null,
+            <Pressable
+              onPress={() => set({ native: !draft.native })}
+              style={styles.switchRow}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: draft.native }}
+            >
+              <View style={styles.switchText}>
+                <Text style={styles.switchTitle}>{t('Ana dili İngilizce olanlar')}</Text>
+                <Text style={styles.switchSub}>{t('Profilinde İngilizce için «Ana dil» yazan öğretmenler')}</Text>
+              </View>
+              <View style={[styles.sw, draft.native && styles.swOn]}>
+                <View style={[styles.knob, draft.native && styles.knobOn]} />
+              </View>
+            </Pressable>
+          )}
+
+          {section(
+            'langs',
+            t('Bu dili de konuşuyor'),
+            t('İngilizce dışında öğretmenin bildiği dil'),
+            <>
+              <View style={styles.pills}>
+                {LANGS.map(([x]) => (
+                  <Pill key={x} label={t(x)} on={draft.langs.includes(x)} onPress={() => setDraft((d) => ({ ...d, langs: toggle(d.langs, x) }))} />
+                ))}
+              </View>
+              <Text style={styles.hint}>{t('Yeni başlıyorsan Türkçe bilen bir öğretmen ilk derslerde işini kolaylaştırır.')}</Text>
+            </>
+          )}
+
+          {section(
+            'level',
+            t('Senin seviyen'),
+            t('Bu seviyede ders veren öğretmenler'),
+            <View style={styles.tiles}>
+              {LEVELS.map(([x, sub]) => {
+                const on = draft.levels.includes(x);
+                return (
+                  <Pressable
+                    key={x}
+                    onPress={() => setDraft((d) => ({ ...d, levels: toggle(d.levels, x) }))}
+                    style={[styles.tile, on && styles.tileOn]}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on }}
+                  >
+                    <Text style={[styles.tileText, on && styles.tileTextOn]}>{t(x)}</Text>
+                    <Text style={[styles.tileSub, on && styles.tileSubOn]}>{sub}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+
+          {section(
+            'sort',
+            t('Sırala'),
+            null,
+            <View>
+              {SORTS.map(([value, name], i) => {
+                const on = draft.sort === value;
+                return (
+                  <Pressable
+                    key={value}
+                    onPress={() => set({ sort: value })}
+                    style={[styles.row, i > 0 && styles.rowLine]}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                  >
+                    <Text style={styles.rowText}>{t(name)}</Text>
+                    <View style={[styles.radio, on && styles.radioOn]} />
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+
+          <View style={{ height: spacer }} />
         </ScrollView>
-        <View style={styles.footer}>
-          <Pressable onPress={() => setDraft((d) => clearSection(d, kind))} hitSlop={8}>
-            <Text style={styles.clear}>{t('Temizle')}</Text>
-          </Pressable>
+
+        <View style={[styles.foot, { paddingBottom: Math.max(insets.bottom, 12) + 10 }]}>
           <Pressable
-            onPress={() => onApply(draft)}
-            style={({ pressed }) => [styles.show, pressed && { opacity: 0.9 }]}
+            onPress={() => leave(() => onApply(draft))}
+            disabled={!count}
+            style={({ pressed }) => [styles.show, !count && styles.showOff, pressed && { opacity: 0.9 }]}
             accessibilityRole="button"
           >
-            <Text style={styles.showText}>{kind === 'sort' ? t('Uygula') : t('{0} öğretmeni göster', count)}</Text>
+            <Text style={styles.showText}>{count ? t('{0} öğretmeni göster', count) : t('Eşleşen öğretmen yok')}</Text>
           </Pressable>
         </View>
-      </View>
+      </Animated.View>
     </Modal>
+  );
+}
+
+function Pill({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.pill, on && styles.pillOn]} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
+      <Text style={[styles.pillText, on && styles.pillTextOn]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -593,16 +936,25 @@ function RangeSlider({
           move(x);
         },
         onPanResponderMove: (_e, g) => move(state.current.startX + g.dx),
+        // the page scrolling up and down mustn't take the finger mid-drag
         onPanResponderTerminationRequest: () => false,
       }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [min, max, step]
   );
 
   function move(x: number) {
     const s = state.current;
     const v = fromX(x);
-    if (s.which === 'low') onChange(Math.min(v, s.high), s.high);
-    else onChange(s.low, Math.max(v, s.low));
+    if (s.which === 'low') onChange(Math.min(v, s.high - step), s.high);
+    else onChange(s.low, Math.max(v, s.low + step));
+  }
+
+  // the screen reader moves the range in steps: up raises the top, down
+  // lowers the bottom
+  function adjust(dir: 1 | -1) {
+    if (dir > 0) onChange(low, Math.min(max, high + step));
+    else onChange(Math.max(min, low - step), high);
   }
 
   return (
@@ -610,17 +962,23 @@ function RangeSlider({
       style={styles.slider}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       {...responder.panHandlers}
+      accessible
       accessibilityRole="adjustable"
       accessibilityLabel={t('Ders ücreti')}
       accessibilityValue={{ text: `${money(low)} – ${money(high, true)}` }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => adjust(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
     >
       <View style={styles.track} pointerEvents="none" />
       <View style={[styles.trackOn, { left: toX(low), width: Math.max(0, toX(high) - toX(low)) }]} pointerEvents="none" />
-      <View style={[styles.thumb, { left: toX(low) - 13 }]} pointerEvents="none" />
-      <View style={[styles.thumb, { left: toX(high) - 13 }]} pointerEvents="none" />
+      <View style={[styles.thumb, { left: toX(low) - 14 }]} pointerEvents="none" />
+      <View style={[styles.thumb, { left: toX(high) - 14 }]} pointerEvents="none" />
     </View>
   );
 }
+
+const INK = '#141416';
+const LINE = '#f0f0f2';
 
 const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, borderRadius: 16, backgroundColor: colors.panel, paddingHorizontal: 14 },
@@ -640,42 +998,114 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   chipText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.onRed, maxWidth: 190 },
   chipTextOn: { color: colors.red },
+  badge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontFamily: fonts.bodyExtraBold, fontSize: 11, color: colors.onRed },
 
-  shade: { flex: 1, backgroundColor: 'rgba(10,10,10,0.45)' },
-  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 10, maxHeight: '88%' },
-  grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 14 },
-  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  sheetTitle: { flex: 1, fontFamily: fonts.display, fontSize: 21, color: colors.ink, letterSpacing: -0.4 },
-  bigValue: { fontFamily: fonts.display, fontSize: 30, color: colors.red, letterSpacing: -0.6 },
-  hint: { fontFamily: fonts.body, fontSize: 12.5, color: colors.muted, marginTop: 2, marginBottom: 6 },
-  slider: { height: 44, justifyContent: 'center', marginTop: 6, marginHorizontal: 13 },
-  track: { height: 6, borderRadius: 3, backgroundColor: colors.border },
-  trackOn: { position: 'absolute', height: 6, borderRadius: 3, backgroundColor: colors.red },
-  thumb: { position: 'absolute', width: 26, height: 26, borderRadius: 13, backgroundColor: '#fff', borderWidth: 3, borderColor: colors.red },
-  scale: { flexDirection: 'row', justifyContent: 'space-between' },
-  scaleText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.faint },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
-  pill: { borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.panel, paddingHorizontal: 14, paddingVertical: 8 },
-  pillOn: { backgroundColor: colors.red, borderColor: colors.red },
-  pillText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
-  pillTextOn: { color: colors.onRed },
-  mini: { fontFamily: fonts.bodyExtraBold, fontSize: 10.5, letterSpacing: 1, color: colors.muted, marginTop: 12, marginBottom: 8 },
-  grid: { flexDirection: 'row', gap: 8 },
-  slot: { flex: 1, height: 62, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.panel, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  slotOn: { backgroundColor: colors.red, borderColor: colors.red },
-  slotText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
+  page: { flex: 1, backgroundColor: colors.panel },
+  top: { borderBottomWidth: 1, borderBottomColor: LINE },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 10 },
+  x: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.champagne, alignItems: 'center', justifyContent: 'center' },
+  title: { flex: 1, textAlign: 'center', fontFamily: fonts.tight, fontSize: 18, color: INK },
+  clearBtn: { minWidth: 76, alignItems: 'flex-end' },
+  clear: { fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.red },
+  clearOff: { color: '#c7c7cc' },
+  index: { gap: 6, paddingHorizontal: 16, paddingBottom: 12 },
+  indexChip: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.wash },
+  indexChipOn: { backgroundColor: INK },
+  indexText: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.champagneText },
+  indexTextOn: { color: '#ffffff' },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.red },
+  dotOn: { backgroundColor: '#ffffff' },
+  body: { flex: 1 },
+  bodyIn: { paddingHorizontal: 18 },
+  sec: { paddingTop: 22, paddingBottom: 24, gap: 14, borderBottomWidth: 1, borderBottomColor: LINE },
+  secLast: { borderBottomWidth: 0 },
+  secHead: { gap: 3, marginHorizontal: -10, marginTop: -6, paddingHorizontal: 10, paddingVertical: 6 },
+  glow: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 12, backgroundColor: colors.redSoft },
+  secTitle: { fontFamily: fonts.tight, fontSize: 19, color: INK, letterSpacing: -0.2 },
+  secHint: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.muted },
+  priceBig: { fontFamily: fonts.tight, fontSize: 26, color: colors.navy, letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
+  slider: { height: 44, justifyContent: 'center', marginHorizontal: 14 },
+  track: { height: 4, borderRadius: 2, backgroundColor: '#e4e4e8' },
+  trackOn: { position: 'absolute', height: 4, borderRadius: 2, backgroundColor: colors.red },
+  thumb: {
+    position: 'absolute',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#ffffff',
+    borderWidth: 2,
+    borderColor: colors.red,
+    shadowColor: '#000',
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  ticks: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -6, paddingHorizontal: 2 },
+  tick: { fontFamily: fonts.bodySemibold, fontSize: 11.5, color: colors.faint, fontVariant: ['tabular-nums'] },
+  live: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.petrol },
+  group: { gap: 8 },
+  mini: { fontFamily: fonts.bodyBold, fontSize: 11.5, letterSpacing: 0.5, color: colors.faint },
+  tiles: { flexDirection: 'row', gap: 8 },
+  tile: {
+    flex: 1,
+    height: 64,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.panel,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  tileGap: { flex: 1 },
+  tileOn: { borderColor: colors.red, backgroundColor: colors.redSoft },
+  tileText: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: INK, fontVariant: ['tabular-nums'] },
+  tileTextOn: { color: colors.red },
+  tileSub: { fontFamily: fonts.bodySemibold, fontSize: 12, color: colors.faint },
+  tileSubOn: { color: colors.redLight },
   days: { flexDirection: 'row', gap: 6 },
-  day: { flex: 1, height: 40, borderRadius: 12, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.panel, alignItems: 'center', justifyContent: 'center' },
-  dayText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink },
-  note: { fontFamily: fonts.body, fontSize: 12, color: colors.faint, marginTop: 10 },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.faint, alignItems: 'center', justifyContent: 'center' },
+  day: { flex: 1, height: 40, borderRadius: 12, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  dayOn: { backgroundColor: colors.red, borderColor: colors.red },
+  dayText: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: INK },
+  dayTextOn: { color: colors.onRed },
+  note: { fontFamily: fonts.body, fontSize: 12, color: colors.faint },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pill: { height: 38, paddingHorizontal: 14, borderRadius: 19, borderWidth: 1.5, borderColor: colors.border, justifyContent: 'center' },
+  pillOn: { backgroundColor: colors.red, borderColor: colors.red },
+  pillText: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: INK },
+  pillTextOn: { color: colors.onRed },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingVertical: 8 },
+  rowLine: { borderTopWidth: 1, borderTopColor: '#f4f4f6' },
+  flag: { width: 26, fontSize: 21, textAlign: 'center' },
+  rowText: { flex: 1, fontFamily: fonts.bodySemibold, fontSize: 15, color: INK },
+  rowCount: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: colors.faint, fontVariant: ['tabular-nums'] },
+  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: '#c7c7cc', alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.red, borderColor: colors.red },
-  checkText: { flex: 1, fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.ink },
-  checkSub: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
-  checkCount: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.faint },
-  footer: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border },
-  clear: { fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.ink, textDecorationLine: 'underline' },
-  show: { flex: 1, height: 52, borderRadius: radius.md, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
-  showText: { fontFamily: fonts.bodyExtraBold, fontSize: 15, color: colors.onRed },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: '#c7c7cc' },
+  radioOn: { borderWidth: 7, borderColor: colors.red },
+  hint: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18, color: colors.muted, backgroundColor: colors.wash, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, overflow: 'hidden' },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  switchText: { flex: 1, gap: 2 },
+  switchTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: INK },
+  switchSub: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 17, color: colors.muted },
+  sw: { width: 52, height: 32, borderRadius: 16, backgroundColor: '#e4e4e8', padding: 3 },
+  swOn: { backgroundColor: colors.petrol },
+  knob: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#ffffff',
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
+  knobOn: { transform: [{ translateX: 20 }] },
+  foot: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: LINE, backgroundColor: colors.panel },
+  show: { height: 54, borderRadius: 16, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
+  showOff: { backgroundColor: colors.champagneDeep },
+  showText: { fontFamily: fonts.bodyExtraBold, fontSize: 16, color: colors.onRed },
 });
