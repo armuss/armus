@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Redirect } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AnnouncementFrame from '../../components/AnnouncementBanner';
@@ -31,11 +31,12 @@ const ICONS: Record<string, IconName> = {
  */
 function Dock({ state, descriptors, emitter, navigateToTab, home }: BottomTabBarProps & { home: IconName }) {
   const insets = useSafeAreaInsets();
+  const narrow = useWindowDimensions().width < 360;
   const visible = state.routes.filter(
     (r) => StyleSheet.flatten(descriptors[r.key].options.tabBarItemStyle)?.display !== 'none'
   );
   return (
-    <View style={[styles.dockWrap, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+    <View style={[styles.dockWrap, narrow && styles.dockWrapNarrow, { paddingBottom: Math.max(insets.bottom, 12) }]}>
       <View style={[styles.dock, styles.dockWhite]}>
         {visible.map((route) => {
           const focused = state.routes[state.index]?.key === route.key;
@@ -59,7 +60,8 @@ function Dock({ state, descriptors, emitter, navigateToTab, home }: BottomTabBar
                 size={21}
                 color={focused ? '#ffffff' : colors.faint}
               />
-              <Text style={[styles.label, focused && styles.labelOn]} numberOfLines={1}>
+              {/* five tabs on a 320-360pt phone: the name shrinks a little to fit, not "Öğrenc…" */}
+              <Text style={[styles.label, focused && styles.labelOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={1.15}>
                 {label}
               </Text>
             </Pressable>
@@ -223,6 +225,7 @@ const styles = StyleSheet.create({
   waitText: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center' },
   waitLink: { fontFamily: fonts.bodySemibold, fontSize: 13.5, color: colors.muted, textDecorationLine: 'underline' },
   dockWrap: { backgroundColor: colors.bg, paddingTop: 8, paddingHorizontal: 14 },
+  dockWrapNarrow: { paddingHorizontal: 8 },
   dock: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -48,7 +48,8 @@ export function SettingsRow({
       <View style={[styles.rowIcon, danger && styles.rowIconDanger]}>
         <Ionicons name={icon} size={16} color={danger ? colors.error : colors.red} />
       </View>
-      <Text style={[styles.rowLabel, danger && { color: colors.error }]}>{label}</Text>
+      {/* with a value beside it the label keeps its words ("E-posta" broke into "E-" / "posta" on a 320pt phone); the value is the one cut short */}
+      <Text style={[styles.rowLabel, !!value && styles.rowLabelKeep, danger && { color: colors.error }]}>{label}</Text>
       {right ?? (
         <>
           {!!value && (
@@ -76,5 +77,6 @@ const styles = StyleSheet.create({
   rowIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.redSoft },
   rowIconDanger: { backgroundColor: '#fbeceb' },
   rowLabel: { fontFamily: fonts.bodySemibold, fontSize: 14.5, color: colors.ink, flexShrink: 1 },
-  rowValue: { marginLeft: 'auto', flexShrink: 1, fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted, maxWidth: '50%' },
+  rowLabelKeep: { flexShrink: 0, maxWidth: '60%' },
+  rowValue: { marginLeft: 'auto', flex: 1, textAlign: 'right', fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted },
 });
