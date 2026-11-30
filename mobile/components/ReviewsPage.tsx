@@ -15,7 +15,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { FeedbackKey, FeedbackSummary } from '../lib/firstLessonFeedback';
 import { useT } from '../lib/i18n';
@@ -189,6 +189,10 @@ export default function ReviewsPage({
 }) {
   const t = useT();
   const reduce = useReduceMotion();
+  // the insets from the app's own provider: a <SafeAreaView> inside this
+  // full-screen Modal measured nothing the first time the page opened, and
+  // the back arrow sat under the clock
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const contentWidth = width - 32;
 
@@ -243,8 +247,16 @@ export default function ReviewsPage({
     .sort((a, b) => b.pct - a.pct);
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <SafeAreaView style={styles.screen} edges={['top']}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="fullScreen"
+      // Android draws it under the status / navigation bars too, so the same insets apply
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
         <View style={styles.topBar}>
           <Pressable onPress={onClose} style={styles.iconBtn} hitSlop={4} accessibilityRole="button" accessibilityLabel={t("Geri")}>
             <Ionicons name="arrow-back" size={24} color={INK} />
@@ -371,7 +383,7 @@ export default function ReviewsPage({
           ))}
         </ScrollView>
 
-        <SafeAreaView edges={['bottom']} style={styles.bar}>
+        <View style={[styles.bar, { paddingBottom: styles.bar.paddingBottom + insets.bottom }]}>
           <LinearGradient colors={['rgba(255,255,255,0)', '#ffffff']} style={styles.barFade} pointerEvents="none" />
           {!!onMessage && (
             <Pressable onPress={onMessage} disabled={messaging} style={styles.msgBtn} accessibilityRole="button" accessibilityLabel={t("Mesaj gönder")}>
@@ -381,8 +393,8 @@ export default function ReviewsPage({
           <Pressable onPress={onBook} style={({ pressed }) => [styles.cta, { opacity: pressed ? 0.88 : 1 }]} accessibilityRole="button">
             <Text style={styles.ctaText}>{bookLabel}</Text>
           </Pressable>
-        </SafeAreaView>
-      </SafeAreaView>
+        </View>
+      </View>
     </Modal>
   );
 }
