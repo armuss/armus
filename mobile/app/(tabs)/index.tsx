@@ -1,11 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import Band, { ScrollBand } from '../../components/Band';
 import { EMPTY_FILTERS, FilterBar, applyFilters, hasActiveFilters, type Filters } from '../../components/ExploreFilters';
+import { useTeacherActions } from '../../components/TeacherActions';
 import TeacherCard from '../../components/TeacherCard';
 import TeacherHome from '../../components/TeacherHome';
 import { useAuth } from '../../lib/auth';
@@ -33,7 +34,9 @@ function StudentBrowse() {
   // teachers are in the list, so it says so instead of passing for all
   const [incomplete, setIncomplete] = useState(false);
   const favoritesOnly = filters.favoritesOnly;
-  const { width } = useWindowDimensions();
+  // the card's trial / lesson and message buttons (as on the profile)
+  const actions = useTeacherActions();
+  const { refreshTrials } = actions;
   // the online dots come from a timestamp (isTeacherOnline): redrawn every
   // minute like teachers.html, not frozen at whenever the list loaded
   const [minute, setMinute] = useState(0);
@@ -62,7 +65,9 @@ function StudentBrowse() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load])
+      // back from booking a trial: that teacher's card now offers a lesson
+      refreshTrials();
+    }, [load, refreshTrials])
   );
 
   // the heart changes at once, and storage gets the state the heart shows -
@@ -74,16 +79,15 @@ function StudentBrowse() {
   }
 
   const filtered = useMemo(() => applyFilters(teachers, filters, favoriteIds), [teachers, filters, favoriteIds]);
-  const listExtra = useMemo(() => ({ t, minute }), [t, minute]);
+  const listExtra = useMemo(
+    () => ({ t, minute, trials: actions.trialIds, messaging: actions.messagingId }),
+    [t, minute, actions.trialIds, actions.messagingId]
+  );
 
   const activeFilters = hasActiveFilters(filters);
   // "no favourites yet" only when there are none to show - not when the
   // heart filter is on together with a search or filter that hides them
   const hasFavorites = teachers.some((x) => favoriteIds.includes(x.id));
-  const tileW = Math.floor((width - 32 - 10) / 2);
-  // an odd result count under a filter ends on a tile that offers to widen it,
-  // so the last photo doesn't sit alone
-  const gridData: (Teacher | 'more')[] = filtered.length % 2 === 1 && activeFilters ? [...filtered, 'more'] : filtered;
 
   function clearFilters() {
     setFilters((f) => ({ ...EMPTY_FILTERS, sort: f.sort }));
@@ -105,10 +109,9 @@ function StudentBrowse() {
       <FlatList
         extraData={listExtra}
         style={styles.list}
-        data={gridData}
-        numColumns={2}
-        keyExtractor={(item) => (item === 'more' ? 'more' : item.id)}
-        columnWrapperStyle={styles.row}
+        data={filtered}
+        keyExtractor={(item) => item.id}
+        initialNumToRender={5}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -168,27 +171,23 @@ function StudentBrowse() {
             )}
           </View>
         }
-        renderItem={({ item }) =>
-          item === 'more' ? (
-            <Pressable onPress={clearFilters} style={[styles.more, { width: tileW }]}>
-              <Ionicons name="options-outline" size={20} color={colors.muted} />
-              <Text style={styles.moreText}>{t("Daha fazla öğretmen için filtreyi temizle")}</Text>
-            </Pressable>
-          ) : (
-            <TeacherCard
-              teacher={item}
-              width={tileW}
-              onPress={() => router.push(`/teacher/${item.id}`)}
-              isFavorite={favoriteIds.includes(item.id)}
-              onToggleFavorite={() => handleToggleFavorite(item.id)}
-            />
-          )
-        }
+        renderItem={({ item }) => (
+          <TeacherCard
+            teacher={item}
+            onPress={() => router.push(`/teacher/${item.id}`)}
+            isFavorite={favoriteIds.includes(item.id)}
+            onToggleFavorite={() => handleToggleFavorite(item.id)}
+            trialTaken={actions.trialIds.includes(item.id)}
+            onBook={() => actions.book(item)}
+            onMessage={actions.canMessage(item) ? () => actions.message(item) : undefined}
+            messaging={actions.messagingId === item.id}
+          />
+        )}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
             <Text style={styles.empty}>
               {favoritesOnly && !hasFavorites
-                ? t("Henüz favori öğretmenin yok. Bir fotoğraftaki kalbe dokunarak ekleyebilirsin.")
+                ? t("Henüz favori öğretmenin yok. Bir öğretmenin kartındaki kalbe dokunarak ekleyebilirsin.")
                 : t("Aramanla eşleşen öğretmen bulunamadı.")}
             </Text>
             {activeFilters && (
@@ -199,6 +198,7 @@ function StudentBrowse() {
           </View>
         }
       />
+      {actions.sheet}
     </SafeAreaView>
   );
 }
@@ -224,7 +224,6 @@ const styles = StyleSheet.create({
   list: { flex: 1, backgroundColor: colors.bg },
   centered: { alignItems: 'center', justifyContent: 'center' },
   listContent: { paddingHorizontal: 16, paddingBottom: 20 },
-  row: { gap: 10 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, marginBottom: 12 },
   title: { fontFamily: fonts.display, fontSize: 26, color: colors.onRed, letterSpacing: -0.8 },
   roundBtn: {
@@ -265,19 +264,6 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: colors.cream, borderColor: colors.cream },
   chipText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.onRed },
   chipTextActive: { color: colors.red },
-  more: {
-    height: 232,
-    borderRadius: radius.xl,
-    backgroundColor: colors.panel,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    padding: 16,
-    marginBottom: 10,
-  },
-  moreText: { fontFamily: fonts.bodySemibold, fontSize: 13, lineHeight: 18, color: colors.muted, textAlign: 'center' },
   emptyBox: { alignItems: 'center', marginTop: 40, gap: 14, paddingHorizontal: 20 },
   empty: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center' },
   emptyBtn: { backgroundColor: colors.dark, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 12 },

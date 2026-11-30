@@ -31,6 +31,7 @@ import { useAuth } from '../../lib/auth';
 import { amIBlockedBy } from '../../lib/blocks';
 import { DAY_NAMES, getTeacherBusyTimes, localDateKey, slotsForDate, todayIn, zonedTimeToUtc, type BusyTime } from '../../lib/bookings';
 import { teacherCountry } from '../../lib/countries';
+import { parseLanguages } from '../../lib/languages';
 import { getTeacherFirstLessonFeedback, type FeedbackSummary } from '../../lib/firstLessonFeedback';
 import { hasTakenTrialWith } from '../../lib/credits';
 import { notify } from '../../lib/dialogs';
@@ -737,20 +738,6 @@ const LEVEL_LABELS: Record<string, string> = {
   C1: 'İleri C1',
   C2: 'Ustalık C2',
 };
-
-// "Türkçe (Ana dil), İngilizce (C1)" → [{ Türkçe, Ana dil, native }, { İngilizce, C1 }];
-// the demo teachers' "English / Türkçe" has no levels
-function parseLanguages(raw: string) {
-  return raw
-    .split(/\s*[\/,]\s*/)
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .map((part) => {
-      const m = part.match(/^(.*?)\s*\((.*)\)\s*$/);
-      const level = m ? m[2].trim() : null;
-      return { name: (m ? m[1] : part).trim(), level, native: !!level && /^(ana dil|native)$/i.test(level) };
-    });
-}
 
 // the first-lesson tags lean a little, each its own way
 const TAG_TILTS = [-2, 1.5, -1, 2, -1.5, 1];

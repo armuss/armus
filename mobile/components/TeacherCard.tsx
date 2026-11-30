@@ -1,61 +1,174 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { teacherCountry } from '../lib/countries';
 import { shortDisplayName } from '../lib/displayName';
-import { colors, fonts, radius } from '../lib/theme';
+import { parseLanguages } from '../lib/languages';
+import { colors, fonts } from '../lib/theme';
 import { isTeacherOnline } from '../lib/teachers';
 import type { Teacher } from '../lib/teachers-data';
-import { useT } from '../lib/i18n';
+import { tr, useLang, useT } from '../lib/i18n';
 
 type Props = {
   teacher: Teacher;
-  width: number;
   onPress?: () => void;
   isFavorite?: boolean;
   onToggleFavorite?: () => void;
+  /** a trial with this teacher already taken: the button books a lesson */
+  trialTaken?: boolean;
+  onBook?: () => void;
+  /** absent for a teacher who can't be messaged (the demo teachers) */
+  onMessage?: () => void;
+  messaging?: boolean;
 };
 
-/** Photo tile for the two-column Keşfet grid: rating, heart, name, main topic and price. */
-export default function TeacherCard({ teacher, width, onPress, isFavorite, onToggleFavorite }: Props) {
+const INK = '#141416';
+const STAR = '#f5a524';
+// what a registered teacher's profile says when they wrote no bio (lib/teachers.ts)
+const NO_BIO = 'Bu öğretmen henüz bir tanıtım yazısı eklemedi.';
+
+/**
+ * A teacher in the Keşfet list (design 1, "ردیفی"): the photo beside the
+ * name, flag and title, the rating and the 50-minute price side by side,
+ * then students and lessons, the languages they speak, the start of their
+ * bio, and a trial (or lesson) and message button. Only what the teacher's
+ * profile really has - a new teacher shows "Yeni" and no zeros.
+ */
+export default function TeacherCard({ teacher, onPress, isFavorite, onToggleFavorite, trialTaken, onBook, onMessage, messaging }: Props) {
   const t = useT();
+  const { lang } = useLang();
+  const country = teacherCountry(teacher.country, lang);
+  const online = isTeacherOnline(teacher);
+  const lessons = Number(String(teacher.completedLessons ?? '').replace(/[^\d]/g, '')) || 0;
+  const students = Number(teacher.students) || 0;
+  const num = (n: number) => n.toLocaleString(lang === 'en' ? 'en-US' : 'tr-TR');
+  const langs = parseLanguages(teacher.languages)
+    .map((l) => `${t(l.name)}${l.level ? ` (${l.native ? t('Ana dil') : l.level})` : ''}`)
+    .join(', ');
+  const bio = (teacher.about?.[0] || '').trim();
+  const showBio = !!bio && bio !== NO_BIO && bio !== tr(NO_BIO);
+
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.tile, { width, opacity: pressed ? 0.92 : 1 }]}>
-      <TeacherPhoto teacher={teacher} style={StyleSheet.absoluteFill} initialsSize={40} />
-      <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.72)']} style={styles.shade} />
-      <View style={styles.rating}>
-        <Text style={styles.ratingText}>{teacher.rating ? `★ ${teacher.rating.toFixed(1)}` : t("Yeni")}</Text>
-      </View>
-      {onToggleFavorite && (
-        <Pressable
-          onPress={onToggleFavorite}
-          hitSlop={10}
-          style={styles.heart}
-          accessibilityLabel={isFavorite ? t("Favorilerden çıkar") : t("Favorilere ekle")}
-        >
-          <Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={17} color={isFavorite ? colors.red : colors.ink} />
-        </Pressable>
-      )}
-      <View style={styles.text}>
-        <View style={styles.nameRow}>
-          <Text style={styles.name} numberOfLines={1}>
-            {shortDisplayName(teacher.name)}
-          </Text>
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      accessibilityRole="button"
+      accessibilityLabel={`${shortDisplayName(teacher.name)}, ${t(teacher.role)}`}
+    >
+      <View style={styles.top}>
+        <View style={styles.photo}>
+          <TeacherPhoto teacher={teacher} style={StyleSheet.absoluteFill} initialsSize={26} />
           {/* teachers.html's online dot: green with a check, not colour alone */}
-          {isTeacherOnline(teacher) && (
-            <View style={styles.online} accessible accessibilityRole="image" accessibilityLabel={t("Öğretmen şu an çevrimiçi")}>
+          {online && (
+            <View style={styles.online} accessible accessibilityRole="image" accessibilityLabel={t('Öğretmen şu an çevrimiçi')}>
               <Ionicons name="checkmark" size={9} color="#fff" />
             </View>
           )}
         </View>
-        <View style={styles.meta}>
-          <Text style={styles.topic} numberOfLines={1}>
-            {t(teacher.tags[0] ?? teacher.role)}
+
+        <View style={styles.info}>
+          <View style={styles.nameRow}>
+            <Text style={styles.name} numberOfLines={1}>
+              {shortDisplayName(teacher.name)}
+            </Text>
+            {!!country?.flag && (
+              <Text style={styles.flag} accessibilityLabel={country.name}>
+                {country.flag}
+              </Text>
+            )}
+          </View>
+          <Text style={styles.title} numberOfLines={1}>
+            {t(teacher.role)}
           </Text>
-          <Text style={styles.price}>₺{teacher.price}</Text>
+          <View style={styles.stats}>
+            <View style={styles.stat}>
+              {teacher.rating ? (
+                <View style={styles.statTop}>
+                  <Ionicons name="star" size={14} color={STAR} />
+                  <Text style={styles.statValue}>{teacher.rating.toFixed(1)}</Text>
+                </View>
+              ) : (
+                <View style={styles.newPill}>
+                  <Text style={styles.newText}>{t('Yeni')}</Text>
+                </View>
+              )}
+              <Text style={styles.statLabel}>{teacher.reviewCount ? t('{0} yorum', teacher.reviewCount) : t('Henüz yorum yok')}</Text>
+            </View>
+            <View style={styles.stat}>
+              <Text style={[styles.statValue, styles.money]}>₺{num(Number(teacher.price))}</Text>
+              <Text style={styles.statLabel}>{t('50 dk ders')}</Text>
+            </View>
+          </View>
         </View>
+
+        {onToggleFavorite && (
+          <Pressable
+            onPress={onToggleFavorite}
+            hitSlop={8}
+            style={styles.heart}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !!isFavorite }}
+            accessibilityLabel={isFavorite ? t('Favorilerden çıkar') : t('Favorilere ekle')}
+          >
+            <Ionicons name={isFavorite ? 'heart' : 'heart-outline'} size={21} color={isFavorite ? colors.red : INK} />
+          </Pressable>
+        )}
       </View>
+
+      {(lessons > 0 || !!langs) && (
+        <View style={styles.lines}>
+          {lessons > 0 && (
+            <View style={styles.line}>
+              <Ionicons name="people-outline" size={16} color={colors.faint} />
+              <Text style={styles.lineText} numberOfLines={1}>
+                {t('{0} öğrenci', num(students))} · {t('{0} ders', num(lessons))}
+              </Text>
+            </View>
+          )}
+          {!!langs && (
+            <View style={styles.line}>
+              <Ionicons name="chatbubble-outline" size={15} color={colors.faint} />
+              <Text style={styles.lineText} numberOfLines={1}>
+                {langs}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
+
+      {showBio && (
+        <Text style={styles.bio} numberOfLines={2}>
+          {bio}
+        </Text>
+      )}
+
+      {(onBook || onMessage) && (
+        <View style={styles.cta}>
+          {onBook && (
+            <Pressable
+              onPress={onBook}
+              style={({ pressed }) => [styles.book, trialTaken && styles.bookLesson, pressed && styles.btnPressed]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.bookText} numberOfLines={1}>
+                {trialTaken ? t('Ders rezerve et') : t('Deneme dersi al')}
+              </Text>
+            </Pressable>
+          )}
+          {onMessage && (
+            <Pressable
+              onPress={onMessage}
+              disabled={messaging}
+              style={({ pressed }) => [styles.message, pressed && styles.btnPressed]}
+              accessibilityRole="button"
+              accessibilityState={{ busy: !!messaging }}
+            >
+              {messaging ? <ActivityIndicator size="small" color={INK} /> : <Text style={styles.messageText}>{t('Mesaj')}</Text>}
+            </Pressable>
+          )}
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -75,52 +188,66 @@ export function TeacherPhoto({ teacher, style, initialsSize = 18 }: { teacher: T
 }
 
 const styles = StyleSheet.create({
-  tile: {
-    height: 232,
-    borderRadius: radius.xl,
-    overflow: 'hidden',
-    backgroundColor: colors.panel2,
-    marginBottom: 10,
+  card: {
+    backgroundColor: colors.panel,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#ececee',
+    padding: 14,
+    gap: 11,
+    marginBottom: 12,
   },
-  shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '52%' },
+  cardPressed: { opacity: 0.94 },
+  top: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  photo: { width: 92, height: 100, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.panel2 },
   photoBg: { backgroundColor: colors.panel2 },
   fallback: { alignItems: 'center', justifyContent: 'center' },
   fallbackText: { fontFamily: fonts.display, color: colors.faint },
-  rating: {
-    position: 'absolute',
-    left: 9,
-    top: 9,
-    backgroundColor: 'rgba(255,255,255,0.93)',
-    borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  ratingText: { fontFamily: fonts.bodyExtraBold, fontSize: 11.5, color: colors.ink },
-  heart: {
-    position: 'absolute',
-    right: 8,
-    top: 8,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  text: { position: 'absolute', left: 11, right: 11, bottom: 10 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  name: { fontFamily: fonts.bodyExtraBold, fontSize: 15, color: '#fff', flexShrink: 1 },
   online: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    position: 'absolute',
+    right: 5,
+    bottom: 5,
+    width: 15,
+    height: 15,
+    borderRadius: 8,
     backgroundColor: '#3ecf7a',
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 1 },
-  topic: { fontFamily: fonts.bodySemibold, fontSize: 12, color: 'rgba(255,255,255,0.85)', flexShrink: 1 },
-  price: { fontFamily: fonts.bodyExtraBold, fontSize: 12.5, color: '#fff' },
+  info: { flex: 1, minWidth: 0, gap: 2 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  name: { flexShrink: 1, fontFamily: fonts.tight, fontSize: 17, color: INK, letterSpacing: -0.2 },
+  flag: { fontSize: 15 },
+  title: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.champagneText },
+  stats: { flexDirection: 'row', gap: 18, marginTop: 8 },
+  stat: { gap: 1 },
+  statTop: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  statValue: { fontFamily: fonts.tight, fontSize: 16, color: INK, fontVariant: ['tabular-nums'] },
+  money: { color: colors.navy },
+  statLabel: { fontFamily: fonts.bodySemibold, fontSize: 11.5, color: colors.faint },
+  newPill: { alignSelf: 'flex-start', height: 22, paddingHorizontal: 8, borderRadius: 11, backgroundColor: colors.champagne, justifyContent: 'center' },
+  newText: { fontFamily: fonts.bodyExtraBold, fontSize: 11.5, color: colors.champagneText },
+  heart: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginTop: -4, marginRight: -4 },
+  lines: { gap: 5 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  lineText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13, color: '#3a3a3e' },
+  bio: { fontFamily: fonts.body, fontSize: 13.5, lineHeight: 19.5, color: '#3a3a3e' },
+  cta: { flexDirection: 'row', gap: 8 },
+  book: { flex: 1, height: 44, borderRadius: 14, backgroundColor: colors.petrol, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  bookLesson: { backgroundColor: colors.red },
+  bookText: { fontFamily: fonts.bodyBold, fontSize: 14.5, color: '#ffffff' },
+  message: {
+    minWidth: 84,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#e2e0df',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  messageText: { fontFamily: fonts.bodyBold, fontSize: 14.5, color: INK },
+  btnPressed: { opacity: 0.85 },
 });
