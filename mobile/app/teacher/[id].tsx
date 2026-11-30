@@ -19,7 +19,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TeacherPhoto } from '../../components/TeacherCard';
-import { CurtainTitle, RiseIn } from '../../components/ProfileMotion';
+import { CurtainTitle, PopIn, RiseIn } from '../../components/ProfileMotion';
 import TeacherPhotoZoom, { type ZoomOrigin } from '../../components/TeacherPhotoZoom';
 import TeacherReportSheet from '../../components/TeacherReportSheet';
 import TeacherVideo from '../../components/TeacherVideo';
@@ -27,6 +27,7 @@ import { useAuth } from '../../lib/auth';
 import { amIBlockedBy } from '../../lib/blocks';
 import { DAY_NAMES, MONTH_NAMES, getTeacherBusyTimes, localDateKey, slotsForDate, todayIn, zonedTimeToUtc, type BusyTime } from '../../lib/bookings';
 import { teacherCountry } from '../../lib/countries';
+import { getTeacherFirstLessonFeedback, type FeedbackSummary } from '../../lib/firstLessonFeedback';
 import { hasTakenTrialWith } from '../../lib/credits';
 import { notify } from '../../lib/dialogs';
 import { shortDisplayName } from '../../lib/displayName';
@@ -54,6 +55,10 @@ export default function TeacherDetail() {
   const [trialTaken, setTrialTaken] = useState(false);
   // the first three reviews, the rest a tap away
   const [allReviews, setAllReviews] = useState(false);
+  // what students said after their first lesson (migration_134.sql) - only
+  // totals, and only once 3 students have answered; a tag tapped shows its count
+  const [feedback, setFeedback] = useState<FeedbackSummary | null>(null);
+  const [countShown, setCountShown] = useState<Set<string>>(new Set());
   // "Hakkımda" folded to a few lines until "Devamını oku"; how many lines
   // the whole text takes (measured once, out of sight)
   const [bioOpen, setBioOpen] = useState(false);
@@ -77,6 +82,20 @@ export default function TeacherDetail() {
 
   useEffect(() => {
     checkIsFavorite(id).then(setIsFav);
+  }, [id]);
+
+  useEffect(() => {
+    let active = true;
+    setFeedback(null);
+    setCountShown(new Set());
+    getTeacherFirstLessonFeedback(id)
+      .then((summary) => {
+        if (active) setFeedback(summary);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   // re-read whenever the page comes back into view: after booking the
@@ -296,6 +315,7 @@ export default function TeacherDetail() {
   ];
   const country = teacherCountry(teacher.country, lang);
   const langs = parseLanguages(teacher.languages);
+  const tags = feedbackTags(feedback);
   const bioText = teacher.about.join('\n\n');
   // on the web there's no line count: a long text folds
   const bioFolds = bioLines != null ? bioLines > BIO_LINES : bioText.length > 280;
@@ -478,6 +498,54 @@ export default function TeacherDetail() {
           </View>
         )}
 
+        {/* design 2: what students said after their first lesson, as tags -
+            the bigger, the more of them said it; all of them: filled red */}
+        {!!feedback && tags.length > 0 && (
+          <View style={styles.section} onLayout={sectionLayout('feedback')}>
+            <CurtainTitle
+              text={t("Öğrenciler en çok ne diyor?")}
+              style={styles.midTitle}
+              containerStyle={styles.titleGapSmall}
+              shown={revealed.has('feedback')}
+            />
+            <Text style={styles.feedbackSub}>{t("Ne kadar büyükse, o kadar çok öğrenci söyledi")}</Text>
+            <View style={styles.tagCloud}>
+              {tags.map((tag, i) => {
+                const shownCount = countShown.has(tag.key);
+                return (
+                  <PopIn key={tag.key} shown={revealed.has('feedback')} delay={350 + i * 110} tilt={TAG_TILTS[i % TAG_TILTS.length]}>
+                    <Pressable
+                      onPress={() =>
+                        setCountShown((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(tag.key)) next.delete(tag.key);
+                          else next.add(tag.key);
+                          return next;
+                        })
+                      }
+                      style={[styles.fbTag, tag.all && styles.fbTagAll]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t(tag.statement)}, ${tag.yes}/${tag.answered}`}
+                    >
+                      <Text style={[styles.fbTagText, { fontSize: tag.size }, tag.all && styles.fbTagTextAll]}>{t(tag.statement)}</Text>
+                      {shownCount && (
+                        <Text style={[styles.fbTagCount, tag.all && styles.fbTagTextAll]}>
+                          {tag.yes}/{tag.answered}
+                        </Text>
+                      )}
+                    </Pressable>
+                  </PopIn>
+                );
+              })}
+            </View>
+            <Text style={styles.feedbackHint}>{t("Bir etikete dokun, kaç öğrencinin söylediğini gör")}</Text>
+            <View style={styles.feedbackNote}>
+              <Ionicons name="document-text-outline" size={17} color={colors.muted} />
+              <Text style={styles.feedbackNoteText}>{t("{0} öğrencinin ilk ders sonrası cevaplarına göre", feedback.responses)}</Text>
+            </View>
+          </View>
+        )}
+
         <View style={styles.section} onLayout={sectionLayout('schedule')}>
           <RiseIn shown={revealed.has('schedule')} delay={200}>
             <Pressable onPress={scrollToTimes} style={styles.scheduleBtn} accessibilityRole="button">
@@ -632,6 +700,29 @@ function parseLanguages(raw: string) {
     });
 }
 
+// the first-lesson tags lean a little, each its own way
+const TAG_TILTS = [-2, 1.5, -1, 2, -1.5, 1];
+
+// The first-lesson answers as tags (design 2): only what most of those who
+// answered said yes to (a statement on the profile reads as something
+// students say), most said first, sized from 14 to 22 by how many said it,
+// and filled red when every one of them did.
+function feedbackTags(summary: FeedbackSummary | null) {
+  if (!summary) return [];
+  const rows = summary.stats
+    .filter((s) => s.answered > 0 && s.yes / s.answered >= 0.5)
+    .map((s) => ({ ...s, share: s.yes / s.answered }))
+    .sort((a, b) => b.share - a.share || b.yes - a.yes);
+  if (!rows.length) return [];
+  const top = rows[0].share;
+  const low = rows[rows.length - 1].share;
+  return rows.map((r) => ({
+    ...r,
+    all: r.yes === r.answered,
+    size: top === low ? 18 : Math.round(14 + ((r.share - low) / (top - low)) * 8),
+  }));
+}
+
 // teacher profile design B: white, the photo over the video's edge, the
 // name and figures in Inter Tight, the booking button in ARMUS red
 const MEDIA_HEIGHT = 222;
@@ -719,6 +810,27 @@ const styles = StyleSheet.create({
   bigTitle: { fontFamily: fonts.tight, fontSize: 34, lineHeight: 39, letterSpacing: -1.3, color: INK },
   midTitle: { fontFamily: fonts.tight, fontSize: 22, lineHeight: 27, letterSpacing: -0.6, color: INK },
   titleGap: { marginBottom: 14 },
+  titleGapSmall: { marginBottom: 6 },
+  feedbackSub: { fontFamily: fonts.body, fontSize: 14.5, color: colors.muted, marginBottom: 16 },
+  tagCloud: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  fbTag: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 8,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: '#e4e4e7',
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+  },
+  fbTagAll: { backgroundColor: colors.red, borderColor: colors.red },
+  fbTagText: { fontFamily: fonts.tightBold, letterSpacing: -0.2, color: INK },
+  fbTagTextAll: { color: '#ffffff' },
+  fbTagCount: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: colors.muted },
+  feedbackHint: { fontFamily: fonts.body, fontSize: 13, color: colors.faint, marginTop: 14 },
+  feedbackNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 14 },
+  feedbackNoteText: { flex: 1, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted },
   bio: { fontFamily: fonts.bodyMedium, fontSize: 16, lineHeight: 25, color: INK },
   measure: { position: 'absolute', left: 0, right: 0, top: 0, opacity: 0 },
   bioFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 40 },
