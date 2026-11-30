@@ -25,8 +25,11 @@ function toReview(r: any): Teacher['reviews'][number] {
     stars: r.stars,
     text: r.comment || '',
     date: r.created_at || undefined,
-    // migration_135.sql - absent until that migration has been run
+    // migration_135.sql / migration_136.sql - absent until they've been run
     country: r.student_country || null,
+    lessons: r.student_lessons ?? null,
+    lastLessonAt: r.student_last_lesson_at || null,
+    goal: r.student_goal || null,
   };
 }
 

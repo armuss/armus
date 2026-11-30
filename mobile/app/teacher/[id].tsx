@@ -22,6 +22,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { TeacherPhoto } from '../../components/TeacherCard';
 import { CurtainTitle, PopIn, RiseIn } from '../../components/ProfileMotion';
 import { ReviewCard, ReviewsSheet, StarCoin } from '../../components/ReviewCards';
+import ReviewsPage from '../../components/ReviewsPage';
 import TeacherPhotoZoom, { type ZoomOrigin } from '../../components/TeacherPhotoZoom';
 import TeacherReportSheet from '../../components/TeacherReportSheet';
 import TeacherVideo from '../../components/TeacherVideo';
@@ -57,6 +58,8 @@ export default function TeacherDetail() {
   const [trialTaken, setTrialTaken] = useState(false);
   // the reviews opened whole in a sheet: one from its card, or all of them
   const [reviewSheet, setReviewSheet] = useState<Teacher['reviews'] | null>(null);
+  // "Yorumlar": every review, opened from "Tüm ... yorumu göster"
+  const [reviewsOpen, setReviewsOpen] = useState(false);
   const { width: windowWidth } = useWindowDimensions();
   // what students said after their first lesson (migration_134.sql) - only
   // totals, and only once 3 students have answered; a tag tapped shows its count
@@ -613,7 +616,7 @@ export default function TeacherDetail() {
                 </ScrollView>
               </RiseIn>
               {teacher.reviews.length > 1 && (
-                <Pressable onPress={() => setReviewSheet(teacher.reviews)} style={styles.allReviewsBtn} accessibilityRole="button">
+                <Pressable onPress={() => setReviewsOpen(true)} style={styles.allReviewsBtn} accessibilityRole="button">
                   <Text style={styles.readMoreText}>{t("Tüm {0} yorumu göster", teacher.reviews.length)}</Text>
                 </Pressable>
               )}
@@ -636,6 +639,29 @@ export default function TeacherDetail() {
       </ScrollView>
 
       <ReviewsSheet reviews={reviewSheet} title={t("Öğrencilerim ne diyor")} onClose={() => setReviewSheet(null)} />
+
+      <ReviewsPage
+        visible={reviewsOpen}
+        teacher={teacher}
+        reviewCount={reviewCount}
+        feedback={feedback}
+        onClose={() => setReviewsOpen(false)}
+        bookLabel={trialTaken ? t("Ders rezerve et") : t("Deneme dersi rezerve et")}
+        // the page closes first, then the next screen opens
+        onBook={() => {
+          setReviewsOpen(false);
+          setTimeout(() => book(trialTaken ? 'lesson' : 'trial'), 260);
+        }}
+        onMessage={
+          showMessage
+            ? () => {
+                setReviewsOpen(false);
+                setTimeout(handleMessage, 260);
+              }
+            : undefined
+        }
+        messaging={messaging}
+      />
 
       <TeacherPhotoZoom
         teacher={teacher}
