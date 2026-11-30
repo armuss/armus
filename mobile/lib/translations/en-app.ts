@@ -961,4 +961,7 @@ export const EN_APP: Record<string, string | [string, string]> = {
   'Dosya açılamadı. Tekrar dene.': "The file couldn't be opened. Try again.",
   'Dosya çok büyük (en fazla {0} MB).': 'The file is too large (up to {0} MB).',
   'Dosya gönderilemedi. Tekrar dene.': "The file couldn't be sent. Try again.",
+  // chat: the red header (design 3, size B)
+  'Çevrimiçi': 'Online',
+  'Ders al': 'Book',
 };

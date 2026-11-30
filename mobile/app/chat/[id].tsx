@@ -23,12 +23,14 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AttachDial, AttachTray, type AttachSource } from '../../components/AttachTray';
 import { useLightStatusBar } from '../../components/Band';
+import ChatHeader from '../../components/ChatHeader';
 import { FileAttachment, PhotoAttachment, VideoAttachment } from '../../components/ChatAttachment';
 import VoiceCard from '../../components/VoiceCard';
 import VoiceRecorder from '../../components/VoiceRecorder';
 import { amIBlockedBy, getBlockedStudents } from '../../lib/blocks';
 import { useAuth } from '../../lib/auth';
 import { overLimit, uploadChatFile, uploadVoiceMessage, type PendingFile } from '../../lib/chatMedia';
+import { teacherCountry } from '../../lib/countries';
 import { confirmAsync } from '../../lib/dialogs';
 import {
   canDeleteMessage,
@@ -46,7 +48,8 @@ import {
 import { supabase } from '../../lib/supabase';
 import { capitalizeName } from '../../lib/displayName';
 import { colors, fonts, radius } from '../../lib/theme';
-import { getLocale, useT } from '../../lib/i18n';
+import { getLocale, useLang, useT } from '../../lib/i18n';
+import { isTeacherOnline } from '../../lib/teachers';
 
 // "14 Kas 15:30" under each message, like mesajlar.html's formatTime
 function formatMessageTime(iso: string) {
@@ -59,6 +62,7 @@ const OWN_STORAGE = 'https://rwdxubadjbwdsmrmgmkr.supabase.co/storage/v1/object/
 
 export default function Chat() {
   const t = useT();
+  const { lang } = useLang();
   const params = useLocalSearchParams<{
     id: string;
     otherName?: string;
@@ -98,6 +102,10 @@ export default function Chat() {
   const [recorderOpen, setRecorderOpen] = useState(false);
   // a student's teacher: the header opens their profile
   const [otherTeacherId, setOtherTeacherId] = useState<string | null>(null);
+  // what the big header shows about them (masked_profiles, migration_133.sql)
+  const [otherTeacherInfo, setOtherTeacherInfo] = useState<{ country: string | null; lastActiveAt: string | null }>({ country: null, lastActiveAt: null });
+  // reading older messages: the header folds into a thin bar
+  const [scrolledUp, setScrolledUp] = useState(false);
   // the round button is a microphone with nothing typed, "send" with text
   const hasText = !!text.trim();
   // files picked to send (design 3): they wait in a tray above the box
@@ -214,13 +222,14 @@ export default function Chat() {
         // already short, "Ayşe Y.") - not as the link says
         supabase
           .from('masked_profiles')
-          .select('name, photo_url, role, status')
+          .select('name, photo_url, role, status, country, last_active_at')
           .eq('id', otherId)
           .maybeSingle()
           .then(({ data: person }) => {
             if (!person) return;
             // only an approved teacher has a profile page to open
             setOtherTeacherId(profile.role === 'student' && person.role === 'teacher' && person.status === 'approved' ? otherId : null);
+            setOtherTeacherInfo({ country: person.country || null, lastActiveAt: person.last_active_at || null });
             setOther({
               name: person.name || undefined,
               photo: typeof person.photo_url === 'string' && /^https:\/\//i.test(person.photo_url) ? person.photo_url : undefined,
@@ -482,31 +491,24 @@ export default function Chat() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable onPress={goBack} style={styles.backBtn} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("Geri")}>
-          <Text style={styles.backText}>←</Text>
-        </Pressable>
-        {/* a student's teacher: the photo and name open the teacher's profile */}
-        <Pressable
-          onPress={otherTeacherId ? () => router.push(`/teacher/${otherTeacherId}`) : undefined}
-          disabled={!otherTeacherId}
-          style={({ pressed }) => [styles.headerWho, pressed && { opacity: 0.75 }]}
-          accessibilityRole={otherTeacherId ? 'button' : undefined}
-          accessibilityHint={otherTeacherId ? t("Profili aç") : undefined}
-        >
-          {otherPhoto ? (
-            <Image source={{ uri: otherPhoto }} style={styles.headerAvatar} />
-          ) : (
-            <View style={[styles.headerAvatar, styles.headerAvatarFallback]}>
-              <Text style={styles.headerAvatarInitial}>{(otherName?.[0] || '?').toUpperCase()}</Text>
-            </View>
-          )}
-          <Text style={styles.headerName} numberOfLines={1}>
-            {capitalizeName(otherName) || t("Kullanıcı")}
-          </Text>
-          {!!otherTeacherId && <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.75)" />}
-        </Pressable>
-      </View>
+      <ChatHeader
+        name={capitalizeName(otherName) || t("Kullanıcı")}
+        photo={otherPhoto}
+        compact={keyboardOpen || scrolledUp || dialOpen}
+        onBack={goBack}
+        teacher={
+          otherTeacherId
+            ? {
+                country: teacherCountry(otherTeacherInfo.country, lang),
+                online: isTeacherOnline({ lastActiveAt: otherTeacherInfo.lastActiveAt }),
+                onProfile: () => router.push(`/teacher/${otherTeacherId}`),
+                // no lesson together yet: the trial
+                onBook: () => router.push({ pathname: '/booking/[id]', params: { id: otherTeacherId, type: canShareContact ? 'lesson' : 'trial' } }),
+                onLessons: () => router.push('/(tabs)/lessons'),
+              }
+            : null
+        }
+      />
 
       {/* no keyboardVerticalOffset: this view's own layout already starts
           below the header (its parent sits at the top of the screen), and
@@ -534,6 +536,11 @@ export default function Chat() {
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
             onContentSizeChange={scrollToEnd}
+            scrollEventThrottle={64}
+            onScroll={(e) => {
+              const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+              setScrolledUp(contentSize.height - layoutMeasurement.height - contentOffset.y > 80);
+            }}
             renderItem={({ item }) => {
               const isMine = item.senderId === profile?.id;
               if (item.deletedAt) {
@@ -686,52 +693,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.red,
   },
   body: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backBtn: {
-    paddingRight: 4,
-  },
-  backText: {
-    fontSize: 20,
-    color: colors.onRed,
-  },
-  headerAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 2,
-    borderColor: colors.cream,
-    backgroundColor: colors.champagne,
-  },
-  headerAvatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerAvatarInitial: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 14,
-    color: colors.red,
-  },
-  headerWho: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  headerName: {
-    flexShrink: 1,
-    fontFamily: fonts.bodyExtraBold,
-    fontSize: 16,
-    color: colors.onRed,
-  },
   listContent: {
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    // the header's curve hangs over the top of the list
+    paddingTop: 32,
+    paddingBottom: 14,
     flexGrow: 1,
   },
   row: {
