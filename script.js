@@ -36,9 +36,16 @@ function armusInitScrollReveal(){
 
 // Ties each .reveal element's opacity/translateY directly to how far its
 // top has crossed a window near the bottom of the viewport, recomputed
-// every scroll tick - no CSS transition involved, so there's no fixed
-// duration/easing fighting the gesture: scroll down and it animates in
-// in lockstep with the finger, scroll back up and it animates back out.
+// every scroll tick - no fixed duration fighting the gesture: scroll down
+// and it rises in lockstep with the finger. It only ever goes forward:
+// once something has come in it stays (scrolling back up used to fade the
+// red "Yoksa sen hâlâ başlamadın mı?" band and the petrol teacher panel
+// out again, and in again on the way down), and once fully in it's handed
+// to the .in-view class and no longer followed.
+// While it's being scrubbed the element's own CSS transition is switched
+// off: with it on, every scroll frame's new value was eased over 0.7s
+// behind the finger, which read as a lag and a wobble when changing
+// direction.
 // Deliberately plain scroll+rAF instead of CSS scroll-driven animations
 // (animation-timeline: view()) since that's still unsupported on some
 // Android browsers still in real use (notably older Samsung Internet).
@@ -46,6 +53,7 @@ function armusInitScrollScrubReveal(targets){
   const list=Array.from(targets);
   const START=0.9;  // element's top at 90% down the viewport -> progress 0
   const END=0.4;    // element's top at 40% down the viewport -> progress 1
+  const reached=new WeakMap(); // the furthest each one has come
   let ticking=false;
 
   function apply(el){
@@ -55,8 +63,27 @@ function armusInitScrollScrubReveal(targets){
     const top=el.getBoundingClientRect().top;
     let progress=(startY-top)/(startY-endY);
     progress=Math.max(0,Math.min(1,progress));
+    const before=reached.get(el);
+    if(before!==undefined&&progress<=before)return;
+    if(progress>=1){
+      finish(el);
+      return;
+    }
+    reached.set(el,progress);
+    el.style.transition='none';
     el.style.opacity=String(progress);
-    el.style.transform='translateY('+((1-progress)*36)+'px)';
+    el.style.transform='translate3d(0,'+((1-progress)*36).toFixed(2)+'px,0)';
+  }
+
+  // fully in: the class keeps it there, nothing is computed for it again
+  function finish(el){
+    reached.set(el,1);
+    el.classList.add('in-view');
+    el.style.opacity='';
+    el.style.transform='';
+    el.style.transition='';
+    nearObserver.unobserve(el);
+    active=active.filter(x=>x!==el);
   }
 
   // Recomputing getBoundingClientRect for every .reveal target on every
@@ -97,11 +124,11 @@ function armusInitScrollScrubReveal(targets){
 
   function update(){
     ticking=false;
-    active.forEach(apply);
+    active.slice().forEach(apply);
   }
 
   function onScroll(){
-    if(ticking)return;
+    if(ticking||!active.length)return;
     ticking=true;
     requestAnimationFrame(update);
   }
