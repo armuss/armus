@@ -3471,8 +3471,30 @@ select
     select case when p.role = 'student' then nullif(trim(p.country), '') end
     from public.profiles p
     where p.id = r.student_id
-  ) as student_country
-from public.reviews r;
+  ) as student_country,
+  -- migration_136.sql: the reviewer's lessons with this teacher (started,
+  -- not cancelled), when the latest started, and their level-test goal -
+  -- for the app's "Yorumlar" page
+  lessons.n as student_lessons,
+  lessons.last_at as student_last_lesson_at,
+  (
+    select t.goal
+    from public.level_test_results t
+    where t.user_id = r.student_id and t.goal is not null
+    order by t.created_at desc
+    limit 1
+  ) as student_goal
+from public.reviews r
+left join lateral (
+  select
+    count(*)::integer as n,
+    max((b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone) as last_at
+  from public.bookings b
+  where b.student_id = r.student_id
+    and b.teacher_id = r.teacher_id
+    and b.status <> 'cancelled'
+    and (b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone <= now()
+) lessons on true;
 
 grant select on public.masked_reviews to anon, authenticated;
 
