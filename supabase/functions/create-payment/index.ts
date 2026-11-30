@@ -383,6 +383,12 @@ Deno.serve(async (req) => {
     let { teacherId, teacherName } = body;
     const { type, date, time, phone, identityNumber, quantity } = body;
     const withdrawalConsent = body.withdrawalConsent === true;
+    // migration_137.sql: a trial can be 25 minutes, at half the price -
+    // everything else (a regular lesson, a package) is 50
+    const durationMinutes = type === "trial" && Number(body.duration) === 25 ? 25 : 50;
+    // only a short trial writes the new column, so a normal booking works
+    // the same whether migration_137.sql has been run yet or not
+    const durationField = durationMinutes === 25 ? { duration_minutes: 25 } : {};
 
     if (type !== "trial" && type !== "lesson" && type !== "package") {
       return jsonResponse({ error: "Geçersiz ders tipi." }, 400);
@@ -579,7 +585,9 @@ Deno.serve(async (req) => {
       }
     }
 
-    const numericPrice = type === "package" ? pricePerLesson * numericQuantity : pricePerLesson;
+    // a 25-minute trial: half the teacher's lesson price, in whole lira
+    const lessonPrice = durationMinutes === 25 ? Math.round(pricePerLesson / 2) : pricePerLesson;
+    const numericPrice = type === "package" ? pricePerLesson * numericQuantity : lessonPrice;
     if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
       return jsonResponse({ error: "Geçersiz fiyat." }, 400);
     }
@@ -654,6 +662,7 @@ Deno.serve(async (req) => {
           // teacher (a price rise since doesn't cost the student), the
           // teacher's price otherwise
           price: coverage.bookingPrice,
+          ...durationField,
         })
         .select()
         .single();
@@ -710,7 +719,7 @@ Deno.serve(async (req) => {
         .eq("id", appliedCredit.id);
 
       const lessonInstant = zonedTimeToUtc(String(date), String(time), teacherTimezone);
-      const typeLabel = type === "trial" ? "deneme ders" : "ders";
+      const typeLabel = type === "trial" ? (durationMinutes === 25 ? "25 dakikalık deneme ders" : "deneme ders") : "ders";
       const joinUrl = `${SITE_URL}/my-lessons.html`;
 
       if (profile.email) {
@@ -804,6 +813,7 @@ Deno.serve(async (req) => {
         price: chargeAmount,
         booking_price: topUpCredit && coverage ? coverage.bookingPrice : null,
         credit_id: topUpCredit ? topUpCredit.id : null,
+        ...durationField,
         status: "pending",
         withdrawal_consent_at: new Date().toISOString(),
         client_ip: trustedClientIp(req),

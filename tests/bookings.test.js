@@ -345,3 +345,41 @@ test("armusTrialCountsAsEarned - a package counts as conversion, a slot-taken cr
   // older rows without a source: "no source booking" still means a package
   assert.equal(ctx.armusTrialCountsAsEarned(trial, all, [{ student_id: "s", teacher_id: "A", source_booking_id: null }]), true);
 });
+
+// migration_137.sql: a trial can be 25 minutes, at half the price
+test("armusLessonMinutes - 25 only for a short trial, 50 otherwise", () => {
+  assert.equal(ctx.armusLessonMinutes({ durationMinutes: 25 }), 25);
+  assert.equal(ctx.armusLessonMinutes({ durationMinutes: 50 }), 50);
+  assert.equal(ctx.armusLessonMinutes({}), 50);
+  assert.equal(ctx.armusLessonMinutes(null), 50);
+});
+
+test("armusTrialPrice - half the lesson price for 25 minutes, in whole lira", () => {
+  assert.equal(ctx.armusTrialPrice(800, 25), 400);
+  assert.equal(ctx.armusTrialPrice(455, 25), 228);
+  assert.equal(ctx.armusTrialPrice(800, 50), 800);
+  assert.equal(ctx.armusTrialPrice("650", 25), 325);
+});
+
+test("armusLessonWindow / armusFormatLessonWhen - a 25-minute trial ends 25 minutes in", () => {
+  const short = { date: "2026-06-15", time: "14:00", teacherTimezone: "Europe/Istanbul", durationMinutes: 25 };
+  const long = { ...short, durationMinutes: 50 };
+  const w = ctx.armusLessonWindow(short);
+  assert.equal(w.end.getTime() - w.start.getTime(), 25 * 60000);
+  assert.equal(ctx.armusLessonWindow(long).end.getTime() - ctx.armusLessonWindow(long).start.getTime(), 50 * 60000);
+  // started 30 minutes ago (the vm has its own clock, so a real "now"):
+  // a 25-minute trial is over, a 50-minute lesson isn't yet
+  const startedAt = new Date(Date.now() - 30 * 60000);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(startedAt).map(p => [p.type, p.value]));
+  const recent = { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}`, teacherTimezone: "Europe/Istanbul" };
+  assert.equal(ctx.armusIsBookingPast({ ...recent, durationMinutes: 25 }), true);
+  assert.equal(ctx.armusIsBookingPast({ ...recent, durationMinutes: 50 }), false);
+});
+
+test("armusMapBookingRow - reads duration_minutes, anything but 25 is 50", () => {
+  assert.equal(ctx.armusMapBookingRow({ duration_minutes: 25 }).durationMinutes, 25);
+  assert.equal(ctx.armusMapBookingRow({ duration_minutes: 50 }).durationMinutes, 50);
+  assert.equal(ctx.armusMapBookingRow({}).durationMinutes, 50);
+});

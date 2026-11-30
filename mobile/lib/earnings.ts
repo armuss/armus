@@ -1,4 +1,4 @@
-import { isBookingPast, isPaidLateCancel, lessonWindow, type Booking } from './bookings';
+import { isBookingPast, isPaidLateCancel, lessonMinutes, lessonWindow, type Booking } from './bookings';
 import { supabase } from './supabase';
 import { tr } from './i18n';
 
@@ -83,7 +83,8 @@ export function summarizeEarnings(
 ): EarningsSummary {
   const active = bookings.filter((b) => b.status !== 'cancelled');
   const completed = active.filter(isBookingPast);
-  const hours = Math.round(((completed.length * 50) / 60) * 10) / 10;
+  // each lesson at its own length (a 25-minute trial, migration_137.sql)
+  const hours = Math.round((completed.reduce((sum, b) => sum + lessonMinutes(b), 0) / 60) * 10) / 10;
   const tier = commissionForHours(hours);
   // a regular lesson the student cancelled late is paid once its time passes
   const earned = completed.concat(bookings.filter((b) => isPaidLateCancel(b) && isBookingPast(b)));

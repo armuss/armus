@@ -3,31 +3,44 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
+  type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import WebView from 'react-native-webview';
 
-import { ScrollBand } from '../../components/Band';
 import Button from '../../components/Button';
 import PayerConsent from '../../components/PayerConsent';
+import {
+  CalendarCard,
+  DurationTiles,
+  EASE_OUT,
+  HAIR,
+  INK,
+  NATIVE_DRIVER,
+  PartTabs,
+  TimeChips,
+  motionReduced,
+  viewerZoneLabel,
+} from '../../components/SlotPicker';
 import WithdrawalConsent from '../../components/WithdrawalConsent';
 import { isValidTurkishIdentityNumber, normalizeTurkishPhone } from '../../lib/payer';
 import { useAuth } from '../../lib/auth';
 import {
-  DAY_NAMES,
-  MONTH_NAMES,
   formatLessonWhenForViewer,
   getTeacherBusyTimes,
   lessonTypeLabel,
   localDateKey,
   slotsForDate,
   todayIn,
+  trialPrice,
   zonedTimeToUtc,
   type BusyTime,
   type Slot,
@@ -77,13 +90,23 @@ type Phase = 'picking' | 'checkout' | 'success' | 'error';
 
 export default function Booking() {
   const t = useT();
-  const { id, type: typeParam, date: dateParam } = useLocalSearchParams<{ id: string; type?: string; date?: string }>();
+  const { id, type: typeParam, date: dateParam, duration: durationParam } = useLocalSearchParams<{
+    id: string;
+    type?: string;
+    date?: string;
+    duration?: string;
+  }>();
   const { profile } = useAuth();
   const insets = useSafeAreaInsets();
-  const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
+  const { width: screenWidth } = useWindowDimensions();
   // one trial per teacher (migration_110.sql): a student who's had theirs
   // with this teacher is switched to a regular lesson, with a notice
   const [type, setType] = useState<'trial' | 'lesson'>(typeParam === 'lesson' ? 'lesson' : 'trial');
+  // migration_137.sql: a trial is 25 minutes (half the price) or 50 -
+  // picked on the teacher's profile, changeable on the tiles here; a
+  // regular lesson is always 50
+  const [trialMinutes, setTrialMinutes] = useState<25 | 50>(durationParam === '25' ? 25 : 50);
+  const minutes = type === 'trial' ? trialMinutes : 50;
   const [trialTakenNotice, setTrialTakenNotice] = useState(false);
   // a teacher who blocked this student (migration_101.sql): the booking
   // insert is refused, but only after a card has been charged - so the
@@ -112,8 +135,13 @@ export default function Booking() {
   const [phase, setPhase] = useState<Phase>('picking');
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const [creditApplied, setCreditApplied] = useState(false);
-  // the red band reaches just past the week strip, wherever a notice puts it
-  const [weekBottom, setWeekBottom] = useState(130);
+  // the part-of-day tab picked by hand (null: the one with the picked time, or the first)
+  const [partKey, setPartKey] = useState<string | null>(null);
+  // the bottom bar rises once a time is picked; the list scrolls clear of it
+  const [barHeight, setBarHeight] = useState(130);
+  const barIn = useRef(new Animated.Value(0)).current;
+  const pillPop = useRef(new Animated.Value(1)).current;
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
     let active = true;
@@ -154,9 +182,11 @@ export default function Booking() {
   // what a lesson credit covers here (migration_110.sql): all of it, or
   // part of it with the difference by card - create-payment decides the
   // same way
+  // what this lesson costs: a 25-minute trial half the teacher's price
+  const price = teacher ? (type === 'trial' ? trialPrice(Number(teacher.price), minutes) : Number(teacher.price)) : 0;
   const coverage: CreditCoverage | null = useMemo(
-    () => (teacher ? pickCreditForBooking(credits, teacher.id, type, Number(teacher.price)) : null),
-    [credits, teacher, type]
+    () => (teacher ? pickCreditForBooking(credits, teacher.id, type, price) : null),
+    [credits, teacher, type, price]
   );
   const coversAll = !!coverage && coverage.topUp === 0;
   const needsCard = !coversAll;
@@ -243,17 +273,46 @@ export default function Booking() {
   // mirrors booking.html's identical fix (armusFormatDateLabelForViewer/
   // armusFormatSlotTimeRangeForViewer, bookings.js) for the same reason.
   function whenForViewer(dateKey: string, time: string) {
-    return teacher ? formatLessonWhenForViewer({ date: dateKey, time, teacherTimezone: teacher.timezone }) : null;
+    return teacher ? formatLessonWhenForViewer({ date: dateKey, time, teacherTimezone: teacher.timezone, durationMinutes: minutes }) : null;
   }
 
   const selectedWhen = selectedDateInfo && selectedTime ? whenForViewer(selectedDateInfo.key, selectedTime) : null;
+  // the bar keeps its last words while it slides away
+  const lastWhen = useRef(selectedWhen);
+  if (selectedWhen) lastWhen.current = selectedWhen;
 
   function pickDate(key: string) {
     setSelectedDate(key);
     setSelectedTime(null);
-    setExpandedGroups([]);
+    setPartKey(null);
     setError('');
   }
+
+  const barShown = !!(selectedDate && selectedTime);
+  useEffect(() => {
+    if (motionReduced()) {
+      barIn.setValue(barShown ? 1 : 0);
+      return;
+    }
+    Animated.timing(barIn, { toValue: barShown ? 1 : 0, duration: 450, easing: EASE_OUT, useNativeDriver: NATIVE_DRIVER }).start();
+  }, [barShown, barIn]);
+
+  // the header's "25 dk · ₺400" gives a little bump when the length changes
+  const pillReady = useRef(false);
+  useEffect(() => {
+    if (!pillReady.current || motionReduced()) {
+      pillReady.current = true;
+      return;
+    }
+    pillPop.setValue(0.88);
+    Animated.spring(pillPop, { toValue: 1, friction: 4, tension: 170, useNativeDriver: NATIVE_DRIVER }).start();
+  }, [minutes, pillPop]);
+
+  // a message is shown at the bottom of the list (under the phone / ID
+  // fields): bring it into view, the button that caused it is in the bar
+  useEffect(() => {
+    if (error) scrollRef.current?.scrollToEnd({ animated: true });
+  }, [error]);
 
   // A trial that just completed is the moment to offer a real weekly
   // package with this same teacher instead of the plain success screen -
@@ -270,6 +329,7 @@ export default function Booking() {
       if (selectedDate && selectedTime) {
         params.bookedDate = selectedDate;
         params.bookedTime = selectedTime;
+        if (minutes === 25) params.bookedMinutes = '25';
       }
       router.replace({ pathname: '/package/[teacherId]', params });
       return;
@@ -296,7 +356,7 @@ export default function Booking() {
     // hidden while the card is now needed. Re-check right before paying.
     const fresh = await getAvailableCredits(studentId);
     if (fresh) {
-      const freshCoverage = pickCreditForBooking(fresh, teacher.id, type, Number(teacher.price));
+      const freshCoverage = pickCreditForBooking(fresh, teacher.id, type, price);
       const mode = (c: CreditCoverage | null) => (!c ? 'none' : c.topUp > 0 ? `topup-${c.topUp}` : 'full');
       if (mode(freshCoverage) !== mode(coverage)) {
         setCredits(fresh);
@@ -332,7 +392,9 @@ export default function Booking() {
       type,
       date: selectedDate,
       time: selectedTime,
-      price: teacher.price,
+      price,
+      // migration_137.sql: create-payment prices a 25-minute trial itself
+      duration: minutes,
       phone: normalizeTurkishPhone(phone) || phone,
       identityNumber: identityNumber.replace(/\D/g, ''),
       withdrawalConsent: needsCard && withdrawalConsent,
@@ -503,40 +565,53 @@ export default function Booking() {
     }
     return parts.filter((g) => g.items.length > 0);
   })();
-  const openCount = groups.reduce((n, g) => n + g.items.length, 0);
+  // the tab on show: the one picked by hand, else the one holding the picked time, else the first
+  const activePart = groups.find((g) => g.key === partKey) ?? groups.find((g) => g.items.some((it) => it.time === selectedTime)) ?? groups[0];
+  const anyOpenDay = Object.values(openDays).some(Boolean);
+  // three across, 8 apart, inside the 16-wide margins
+  const chipWidth = Math.floor((Math.min(screenWidth, 560) - 32 - 16) / 3);
   const ctaLabel = coversAll
     ? t("Rezervasyonu tamamla")
-    : submitting
-      ? t("Yönlendiriliyor…")
-      : coverage
-        ? t("Farkı öde ({0})", formatMoney(coverage.topUp))
-        : t("Ödemeye geç");
+    : coverage
+      ? t("Farkı öde ({0})", formatMoney(coverage.topUp))
+      : `${t("Ödemeye geç")} · ${formatMoney(price)}`;
+  const barWhen = lastWhen.current;
 
   return (
-    <SafeAreaView style={styles.safeRed} edges={['top']}>
+    <SafeAreaView style={styles.page} edges={['top']}>
+      <View style={styles.head}>
+        <Pressable
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          style={styles.headBtn}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel={t("Geri")}
+        >
+          <Ionicons name="arrow-back" size={24} color={INK} />
+        </Pressable>
+        <View style={styles.headText}>
+          <Text style={styles.headTitle} numberOfLines={1}>
+            {lessonTypeLabel(type)}
+          </Text>
+          <Animated.View style={[styles.pill, { transform: [{ scale: pillPop }] }]}>
+            <Text style={styles.pillText} numberOfLines={1}>
+              {t("{0} · {1} dk · ₺{2}", shortDisplayName(teacher.name), minutes, price)}
+            </Text>
+          </Animated.View>
+        </View>
+        <View style={styles.headBtn} />
+      </View>
+
       {/* automaticallyAdjustKeyboardInsets: on iPhone the keyboard otherwise
           covers the phone / T.C. kimlik fields at the bottom of the summary */}
       <ScrollView
+        ref={scrollRef}
         style={styles.list}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: barShown ? barHeight + 24 : 32 }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       >
-        <ScrollBand height={weekBottom - 24} fade={64} />
-        <View style={styles.head}>
-          <Pressable onPress={() => router.back()} style={styles.roundBtn} accessibilityLabel={t("Geri")}>
-            <Ionicons name="chevron-back" size={20} color={colors.onRed} />
-          </Pressable>
-          <View style={styles.headText}>
-            <Text style={styles.headTitle} numberOfLines={1}>
-              {t("{0} ile ders", shortDisplayName(teacher.name))}</Text>
-            <Text style={styles.headSub}>
-              {t("{0} · 50 dk · ₺{1}", lessonTypeLabel(type), teacher.price)}</Text>
-          </View>
-          <View style={{ width: 40 }} />
-        </View>
-
         {blockedByTeacher && (
           <Text style={styles.notice}>
             {t("Bu öğretmen seni engelledi. Artık ona mesaj gönderemez ya da onunla yeni bir ders rezervasyonu yapamazsın.")}
@@ -551,85 +626,44 @@ export default function Booking() {
             {t("Bu öğretmenle daha önce deneme dersi aldın, bu yüzden bu rezervasyon normal ders olarak yapılacak. Deneme dersi her öğretmenle bir kez alınabilir.")}</Text>
         )}
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.week}
-          contentContainerStyle={styles.weekInner}
-          onLayout={(e) => setWeekBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
-        >
-          {dateOptions.map(({ date, key }) => {
-            const on = selectedDate === key;
-            const open = openDays[key];
-            return (
-              <Pressable
-                key={key}
-                onPress={() => pickDate(key)}
-                style={[styles.day, on && styles.dayOn]}
-                accessibilityLabel={`${date.getDate()} ${MONTH_NAMES[date.getMonth()]}, ${DAY_NAMES[date.getDay()]}`}
-              >
-                <Text style={[styles.dayName, on && styles.dayNameOn]}>{DAY_NAMES[date.getDay()]}</Text>
-                <Text style={[styles.dayNum, !open && styles.dayNumClosed, on && styles.dayNumOn]}>{date.getDate()}</Text>
-                {open && <View style={styles.dayDot} />}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        {type === 'trial' && (
+          <DurationTiles
+            minutes={trialMinutes}
+            lessonPrice={Number(teacher.price)}
+            onChange={(m) => {
+              setTrialMinutes(m);
+              setError('');
+            }}
+          />
+        )}
 
-        {selectedDateInfo && (
-          <>
-            {groups.length === 0 ? (
-              <View style={styles.emptyDay}>
-                <Text style={styles.emptyHint}>{t("Bu gün boş saat yok. Altında nokta olan bir gün seç.")}</Text>
-              </View>
-            ) : (
-              groups.map((g) => {
-                const expanded = expandedGroups.includes(g.key);
-                const shown = expanded ? g.items : g.items.slice(0, 4);
-                return (
-                  <View key={g.key}>
-                    <View style={styles.per}>
-                      <Text style={styles.perText}>{g.label}</Text>
-                      <Text style={styles.perText}>{t("{0} boş saat", g.items.length)}</Text>
-                    </View>
-                    {shown.map((it) => {
-                      const on = selectedTime === it.time;
-                      return (
-                        <Pressable
-                          key={it.time}
-                          onPress={() => {
-                            setSelectedTime(it.time);
-                            setError('');
-                          }}
-                          style={[styles.opt, on && styles.optOn]}
-                        >
-                          {on && (
-                            <View style={styles.check}>
-                              <Ionicons name="checkmark" size={14} color={colors.gold2} />
-                            </View>
-                          )}
-                          <Text style={styles.optTime}>{it.start}</Text>
-                          {!!it.end && <Text style={styles.optEnd}>{t("{0} bitiş", it.end)}</Text>}
-                        </Pressable>
-                      );
-                    })}
-                    {g.items.length > 4 && (
-                      <Pressable
-                        onPress={() =>
-                          setExpandedGroups((prev) => (expanded ? prev.filter((k) => k !== g.key) : [...prev, g.key]))
-                        }
-                        style={styles.moreBtn}
-                      >
-                        <Text style={styles.moreText}>{expanded ? t("Daha az göster") : t("{0} saat daha", g.items.length - 4)}</Text>
-                        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={15} color={colors.muted} />
-                      </Pressable>
-                    )}
-                  </View>
-                );
-              })
-            )}
-            {openCount > 0 && <Text style={styles.tzHint}>{t("Saatler senin saat dilimine göre.")}</Text>}
-          </>
+        <CalendarCard days={dateOptions} openDays={openDays} selected={selectedDate} onPick={pickDate} />
+
+        <View style={styles.tz}>
+          <Ionicons name="globe-outline" size={16} color={colors.muted} />
+          <Text style={styles.tzText}>{t("Saatler senin saat dilimine göre · {0}", viewerZoneLabel())}</Text>
+        </View>
+
+        {selectedDateInfo ? (
+          activePart ? (
+            <>
+              <PartTabs key={selectedDateInfo.key} parts={groups} active={activePart.key} onPick={setPartKey} />
+              <TimeChips
+                key={`${selectedDateInfo.key}-${activePart.key}`}
+                items={activePart.items}
+                selected={selectedTime}
+                width={chipWidth}
+                onPick={(time) => {
+                  setSelectedTime(time);
+                  setError('');
+                }}
+              />
+            </>
+          ) : (
+            <Text style={styles.emptyHint}>{t("Bu gün boş saat yok. Başka bir gün seç.")}</Text>
+          )
+        ) : (
+          !anyOpenDay && <Text style={styles.emptyHint}>{t("Önümüzdeki günlerde boş saat yok.")}</Text>
         )}
 
         {selectedDate && selectedTime && (
@@ -645,7 +679,7 @@ export default function Booking() {
             </View>
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>{t("Ücret")}</Text>
-              <Text style={styles.summaryValue}>{formatMoney(teacher.price)}</Text>
+              <Text style={styles.summaryValue}>{formatMoney(price)}</Text>
             </View>
             {coverage && (
               <View style={styles.summaryRow}>
@@ -664,14 +698,14 @@ export default function Booking() {
 
             {coverage && !coversAll && (
               <Text style={styles.creditNote}>
-                {t("Ders hakkın {0} değerinde, bu ders {1}. Ders hakkın {2} kısmını karşılıyor, kalan {3} kartla ödenir.", formatMoney(coverage.credit.value ?? 0), formatMoney(teacher.price), formatMoney(coverage.credit.value ?? 0), formatMoney(coverage.topUp))}</Text>
+                {t("Ders hakkın {0} değerinde, bu ders {1}. Ders hakkın {2} kısmını karşılıyor, kalan {3} kartla ödenir.", formatMoney(coverage.credit.value ?? 0), formatMoney(price), formatMoney(coverage.credit.value ?? 0), formatMoney(coverage.topUp))}</Text>
             )}
             {coversAll ? (
               <>
                 <Text style={styles.creditNote}>{t("Kart bilgisi gerekmiyor, ders hakkınla rezervasyon tamamlanacak.")}</Text>
                 {!!coverage && coverage.leftover > 0 && (
                   <Text style={styles.creditNote}>
-                    {t("Bu ders hakkı {0} değerinde, bu ders {1}. Ders hakkın dersi tamamen karşılıyor; aradaki {2} iade edilmez.", formatMoney(coverage.credit.value ?? 0), formatMoney(teacher.price), formatMoney(coverage.leftover))}</Text>
+                    {t("Bu ders hakkı {0} değerinde, bu ders {1}. Ders hakkın dersi tamamen karşılıyor; aradaki {2} iade edilmez.", formatMoney(coverage.credit.value ?? 0), formatMoney(price), formatMoney(coverage.leftover))}</Text>
                 )}
               </>
             ) : (
@@ -710,57 +744,67 @@ export default function Booking() {
         {!!error && !(selectedDate && selectedTime) && <Text style={styles.error}>{error}</Text>}
       </ScrollView>
 
-      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+      <Animated.View
+        onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
+        pointerEvents={barShown ? 'auto' : 'none'}
+        style={[
+          styles.bar,
+          { paddingBottom: Math.max(insets.bottom, 16) },
+          { transform: [{ translateY: barIn.interpolate({ inputRange: [0, 1], outputRange: [barHeight + 30, 0] }) }] },
+        ]}
+      >
+        {!!barWhen && (
+          <Text style={styles.barWhen} numberOfLines={1}>
+            <Text style={styles.barWhenStrong}>{barWhen.dateLabel}</Text> · {barWhen.timeRange} · {t("{0} dk", minutes)}
+          </Text>
+        )}
         {cannotBook ? (
           <View style={[styles.go, styles.goIdle]}>
             <Text style={styles.goIdleText}>{t("Rezervasyon yapılamaz")}</Text>
           </View>
-        ) : selectedDate && selectedTime ? (
+        ) : (
           <Pressable
             onPress={handleConfirm}
-            disabled={submitting}
+            disabled={submitting || !barShown}
             style={({ pressed }) => [styles.go, { opacity: submitting ? 0.7 : pressed ? 0.88 : 1 }]}
+            accessibilityRole="button"
           >
             {submitting ? (
-              <ActivityIndicator color={colors.gold2} />
+              <ActivityIndicator color="#ffffff" />
             ) : (
               <Text style={styles.goText} numberOfLines={1} adjustsFontSizeToFit>
-                {selectedWhen?.dateLabel} · {selectedWhen?.time} · <Text style={styles.goGold}>{ctaLabel}</Text>
+                {ctaLabel}
               </Text>
             )}
           </Pressable>
-        ) : (
-          <View style={[styles.go, styles.goIdle]}>
-            <Text style={styles.goIdleText}>{openCount > 0 ? t("Bir saat seç") : t("Bir gün seç")}</Text>
-          </View>
         )}
-      </View>
+      </Animated.View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  // the picker: the status bar area is plain red, the scroll view paints the ground and carries the band
-  safeRed: { flex: 1, backgroundColor: colors.red },
-  list: { flex: 1, backgroundColor: colors.bg },
+  // the picker: white from the top, under a header with a hairline
+  page: { flex: 1, backgroundColor: '#ffffff' },
+  list: { flex: 1 },
   centered: { alignItems: 'center', justifyContent: 'center' },
   notFound: { fontFamily: fonts.body, color: colors.muted, textAlign: 'center', marginTop: 60 },
-  content: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 24 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  roundBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+  content: { paddingHorizontal: 16, paddingTop: 16 },
+  head: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 8,
+    paddingTop: 2,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: HAIR,
   },
-  headText: { flex: 1, alignItems: 'center', paddingHorizontal: 8 },
-  headTitle: { fontFamily: fonts.bodyExtraBold, fontSize: 16, color: colors.onRed },
-  headSub: { fontFamily: fonts.bodyMedium, fontSize: 12, color: 'rgba(255,255,255,0.8)', marginTop: 1 },
+  headBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  headText: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
+  headTitle: { fontFamily: fonts.tight, fontSize: 19, letterSpacing: -0.4, color: INK },
+  pill: { marginTop: 5, paddingVertical: 3, paddingHorizontal: 10, borderRadius: 999, backgroundColor: colors.champagne, maxWidth: '100%' },
+  pillText: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.champagneText },
   backBtn: { paddingVertical: 4 },
   backText: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.ink },
   notice: {
@@ -773,41 +817,11 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     lineHeight: 19,
   },
-  week: { marginHorizontal: -16, marginBottom: 6 },
-  weekInner: { paddingHorizontal: 16, gap: 6 },
-  // white day tiles on the band, the picked day in cream with red figures
-  day: { width: 46, alignItems: 'center', paddingTop: 8, paddingBottom: 12, borderRadius: 16, backgroundColor: colors.panel },
-  dayOn: { backgroundColor: colors.cream },
-  dayName: { fontFamily: fonts.bodySemibold, fontSize: 11.5, color: colors.faint },
-  dayNameOn: { color: colors.red },
-  dayNum: { fontFamily: fonts.displayBold, fontSize: 16, color: colors.ink, marginTop: 2 },
-  dayNumClosed: { color: '#c7c7cc' },
-  dayNumOn: { color: colors.red },
-  dayDot: { position: 'absolute', bottom: 4, width: 5, height: 5, borderRadius: 3, backgroundColor: colors.goldDot },
-  per: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, marginBottom: 8 },
-  perText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.faint, letterSpacing: 0.5, textTransform: 'uppercase' },
-  opt: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.panel,
-    marginBottom: 8,
-  },
-  optOn: { borderColor: colors.red, borderWidth: 2, padding: 13, backgroundColor: colors.panel },
-  check: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.dark, alignItems: 'center', justifyContent: 'center' },
-  optTime: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink },
-  optEnd: { marginLeft: 'auto', fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.faint },
-  moreBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 8 },
-  moreText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.muted },
-  emptyDay: { borderWidth: 1.5, borderColor: colors.champagneDeep, borderStyle: 'dashed', borderRadius: 16, padding: 16, marginTop: 14 },
-  emptyHint: { fontFamily: fonts.bodySemibold, fontSize: 13.5, color: colors.faint, textAlign: 'center' },
-  tzHint: { fontFamily: fonts.body, fontSize: 12, color: colors.faint, marginTop: 6 },
-  confirmBox: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.panel, borderRadius: 20, padding: 16, marginTop: 16 },
-  boxTitle: { fontFamily: fonts.bodyExtraBold, fontSize: 16, color: colors.ink, marginBottom: 6 },
+  tz: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
+  tzText: { flex: 1, fontFamily: fonts.body, fontSize: 13.5, color: colors.muted },
+  emptyHint: { fontFamily: fonts.body, fontSize: 14.5, color: colors.muted, paddingVertical: 26, lineHeight: 21 },
+  confirmBox: { borderWidth: 1, borderColor: HAIR, backgroundColor: colors.panel, borderRadius: 16, padding: 16, marginTop: 20 },
+  boxTitle: { fontFamily: fonts.tight, fontSize: 17, letterSpacing: -0.3, color: INK, marginBottom: 6 },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7 },
   summaryLabel: { fontFamily: fonts.body, fontSize: 13.5, color: colors.muted },
   summaryValue: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: colors.ink },
@@ -816,18 +830,31 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.ink, marginBottom: 6 },
   input: {
     height: 48,
-    borderRadius: 14,
-    backgroundColor: colors.panel2,
+    borderRadius: 12,
+    backgroundColor: colors.champagne,
     paddingHorizontal: 14,
     fontFamily: fonts.body,
     fontSize: 14.5,
     color: colors.ink,
   },
   error: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.error, marginTop: 12, lineHeight: 18 },
-  bar: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: colors.bg },
-  go: { height: 56, borderRadius: 18, backgroundColor: colors.dark, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  goText: { fontFamily: fonts.bodyExtraBold, fontSize: 15, color: 'rgba(255,255,255,0.8)' },
-  goGold: { color: colors.onRed },
+  // slides up from below once a time is picked
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    gap: 10,
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: HAIR,
+  },
+  barWhen: { fontFamily: fonts.body, fontSize: 14, color: colors.muted },
+  barWhenStrong: { fontFamily: fonts.bodySemibold, color: INK },
+  go: { height: 52, borderRadius: 12, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  goText: { fontFamily: fonts.tightSemibold, fontSize: 17, color: '#ffffff' },
   goIdle: { backgroundColor: colors.panel2 },
   goIdleText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.faint },
   checkoutHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 10 },

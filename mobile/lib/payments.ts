@@ -9,6 +9,8 @@ export type CreatePaymentParams =
       date: string;
       time: string;
       price: number;
+      /** migration_137.sql: 25 for a short trial (create-payment prices it), otherwise 50 */
+      duration?: number;
       phone: string;
       identityNumber: string;
       withdrawalConsent: boolean;
@@ -71,7 +73,9 @@ const openCheckouts = new Map<string, { url: string; at: number }>();
 function checkoutKey(studentId: string, params: CreatePaymentParams) {
   return params.type === 'package'
     ? [studentId, params.teacherId, 'package', params.quantity].join('|')
-    : [studentId, params.teacherId, params.type, params.date, params.time].join('|');
+    : // the length too: a 50-minute trial's page must not come back for
+      // the same time picked as 25 minutes (a different price)
+      [studentId, params.teacherId, params.type, params.date, params.time, params.duration ?? 50].join('|');
 }
 
 export function rememberCheckout(studentId: string, params: CreatePaymentParams, url: string) {

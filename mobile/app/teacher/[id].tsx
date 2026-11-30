@@ -25,6 +25,7 @@ import { ReviewCard, ReviewsSheet, StarCoin } from '../../components/ReviewCards
 import ReviewsPage from '../../components/ReviewsPage';
 import TeacherPhotoZoom, { type ZoomOrigin } from '../../components/TeacherPhotoZoom';
 import TeacherReportSheet from '../../components/TeacherReportSheet';
+import TrialLengthSheet from '../../components/TrialLengthSheet';
 import TeacherVideo from '../../components/TeacherVideo';
 import { useAuth } from '../../lib/auth';
 import { amIBlockedBy } from '../../lib/blocks';
@@ -119,14 +120,25 @@ export default function TeacherDetail() {
     }, [profile?.id, profile?.role, id])
   );
 
-  function book(type: 'trial' | 'lesson', date?: string) {
+  // a trial asks its length first: 25 minutes (half the price) or 50
+  // (TrialLengthSheet, migration_137.sql)
+  const [trialSheet, setTrialSheet] = useState<{ date?: string } | null>(null);
+
+  function book(type: 'trial' | 'lesson', date?: string, minutes?: 25 | 50) {
     if (!teacher) return;
+    if (type === 'trial' && !minutes) {
+      setTrialSheet({ date });
+      return;
+    }
     if (!profile) {
       // back to this teacher once signed in
       router.push({ pathname: '/(auth)/login', params: { next: `/teacher/${id}` } });
       return;
     }
-    router.push({ pathname: '/booking/[id]', params: date ? { id: teacher.id, type, date } : { id: teacher.id, type } });
+    const params: Record<string, string> = { id: teacher.id, type };
+    if (date) params.date = date;
+    if (type === 'trial' && minutes === 25) params.duration = '25';
+    router.push({ pathname: '/booking/[id]', params });
   }
 
   // bumped each time the page comes back into view (from the booking
@@ -639,6 +651,17 @@ export default function TeacherDetail() {
       </ScrollView>
 
       <ReviewsSheet reviews={reviewSheet} title={t("Öğrencilerim ne diyor")} onClose={() => setReviewSheet(null)} />
+
+      <TrialLengthSheet
+        visible={!!trialSheet}
+        lessonPrice={Number(teacher.price)}
+        onClose={() => setTrialSheet(null)}
+        onPick={(minutes) => {
+          const date = trialSheet?.date;
+          setTrialSheet(null);
+          book('trial', date, minutes);
+        }}
+      />
 
       <ReviewsPage
         visible={reviewsOpen}

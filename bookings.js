@@ -111,6 +111,8 @@ function armusMapBookingRow(row) {
     dateLabel: armusFormatDateLabel(row.lesson_date),
     time: row.lesson_time,
     teacherTimezone: row.teacher_timezone || "Europe/Istanbul",
+    // migration_137.sql: 25 for a short trial, otherwise 50
+    durationMinutes: Number(row.duration_minutes) === 25 ? 25 : 50,
     price: row.price,
     status: row.status || "confirmed",
     cancelledBy: row.cancelled_by,
@@ -171,7 +173,7 @@ function armusViewerTimezone() {
 // of them is in. Language-aware like armusFormatDateLabel/armusFormatTimeRange.
 function armusFormatLessonWhen(booking) {
   const start = armusZonedTimeToUtc(booking.date, booking.time, booking.teacherTimezone);
-  const end = new Date(start.getTime() + ARMUS_LESSON_MINUTES * 60000);
+  const end = new Date(start.getTime() + armusLessonMinutes(booking) * 60000);
   const lang = (typeof armusGetLang === "function" && armusGetLang() === "en") ? "en-US" : "tr-TR";
   const dateLabel = start.toLocaleDateString(lang, { day: "numeric", month: "long", weekday: "short" });
   const startLabel = start.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
@@ -480,6 +482,19 @@ function armusIsValidTurkishIdentityNumber(raw) {
 }
 
 const ARMUS_LESSON_MINUTES = 50;
+// migration_137.sql: a trial can be 25 minutes, at half the price
+const ARMUS_SHORT_TRIAL_MINUTES = 25;
+
+// how long this booking runs - 25 for a short trial, otherwise 50
+function armusLessonMinutes(booking) {
+  return booking && Number(booking.durationMinutes) === ARMUS_SHORT_TRIAL_MINUTES ? ARMUS_SHORT_TRIAL_MINUTES : ARMUS_LESSON_MINUTES;
+}
+
+// a trial's price at that length: half the teacher's lesson price for 25
+// minutes, in whole lira - create-payment works it out the same way
+function armusTrialPrice(lessonPrice, durationMinutes) {
+  return Number(durationMinutes) === ARMUS_SHORT_TRIAL_MINUTES ? Math.round(Number(lessonPrice) / 2) : Number(lessonPrice);
+}
 
 // Same idea as armusFormatLessonWhen, but for a slot that isn't a saved
 // booking yet (booking.html's date/time picker and confirm screen) -
@@ -491,9 +506,9 @@ const ARMUS_LESSON_MINUTES = 50;
 // teacher sees raw teacher-local slot times with nothing marking them as
 // such, easy to mistake for their own local time and show up at the
 // wrong real moment.
-function armusFormatSlotTimeRangeForViewer(dateKey, time, teacherTimezone) {
+function armusFormatSlotTimeRangeForViewer(dateKey, time, teacherTimezone, durationMinutes = ARMUS_LESSON_MINUTES) {
   const start = armusZonedTimeToUtc(dateKey, time, teacherTimezone);
-  const end = new Date(start.getTime() + ARMUS_LESSON_MINUTES * 60000);
+  const end = new Date(start.getTime() + durationMinutes * 60000);
   const lang = (typeof armusGetLang === "function" && armusGetLang() === "en") ? "en-US" : "tr-TR";
   const startLabel = start.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
   const endLabel = end.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
@@ -551,7 +566,7 @@ const ARMUS_JOIN_LATE_GRACE_MINUTES = 15;
 
 function armusLessonWindow(booking) {
   const start = armusZonedTimeToUtc(booking.date, booking.time, booking.teacherTimezone);
-  const end = new Date(start.getTime() + ARMUS_LESSON_MINUTES * 60000);
+  const end = new Date(start.getTime() + armusLessonMinutes(booking) * 60000);
   const joinsFrom = new Date(start.getTime() - ARMUS_JOIN_EARLY_MINUTES * 60000);
   const joinsUntil = new Date(end.getTime() + ARMUS_JOIN_LATE_GRACE_MINUTES * 60000);
   return { start, end, joinsFrom, joinsUntil };

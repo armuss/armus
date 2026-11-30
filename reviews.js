@@ -93,7 +93,7 @@ function armusIsBookingPast(booking) {
     return booking.date < todayKey;
   }
   const start = armusZonedTimeToUtc(booking.date, booking.time, booking.teacherTimezone || "Europe/Istanbul");
-  const lessonMinutes = typeof ARMUS_LESSON_MINUTES === "number" ? ARMUS_LESSON_MINUTES : 50;
+  const lessonMinutes = typeof armusLessonMinutes === "function" ? armusLessonMinutes(booking) : 50;
   const end = new Date(start.getTime() + lessonMinutes * 60000);
   return end.getTime() < Date.now();
 }
