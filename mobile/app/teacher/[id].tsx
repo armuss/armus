@@ -2,10 +2,24 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, type PressableInstance } from 'react-native';
+import {
+  ActivityIndicator,
+  LayoutAnimation,
+  Platform,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type PressableInstance,
+  type ScrollViewInstance,
+} from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TeacherPhoto } from '../../components/TeacherCard';
+import { CurtainTitle, RiseIn } from '../../components/ProfileMotion';
 import TeacherPhotoZoom, { type ZoomOrigin } from '../../components/TeacherPhotoZoom';
 import TeacherReportSheet from '../../components/TeacherReportSheet';
 import TeacherVideo from '../../components/TeacherVideo';
@@ -40,6 +54,18 @@ export default function TeacherDetail() {
   const [trialTaken, setTrialTaken] = useState(false);
   // the first three reviews, the rest a tap away
   const [allReviews, setAllReviews] = useState(false);
+  // "Hakkımda" folded to a few lines until "Devamını oku"; how many lines
+  // the whole text takes (measured once, out of sight)
+  const [bioOpen, setBioOpen] = useState(false);
+  const [bioLines, setBioLines] = useState<number | null>(null);
+  // the sections that have scrolled into view - each heading's red
+  // curtain plays the first time (components/ProfileMotion.tsx)
+  const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const revealedRef = useRef(new Set<string>());
+  const sectionY = useRef<Record<string, number>>({});
+  const scrollY = useRef(0);
+  const viewHeight = useRef(0);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   // the photo opened large: where the small one is on the screen (it grows out of it)
   const [zoomFrom, setZoomFrom] = useState<ZoomOrigin | null>(null);
   const avatarRef = useRef<PressableInstance>(null);
@@ -128,6 +154,32 @@ export default function TeacherDetail() {
     const on = !isFav;
     setIsFav(on);
     setFavorite(id, on);
+  }
+
+  function checkReveal() {
+    const bottom = scrollY.current + (viewHeight.current || 700) * 0.85;
+    const next = Object.entries(sectionY.current).filter(([key, y]) => y < bottom && !revealedRef.current.has(key));
+    if (!next.length) return;
+    next.forEach(([key]) => revealedRef.current.add(key));
+    setRevealed(new Set(revealedRef.current));
+  }
+
+  function sectionLayout(key: string) {
+    return (e: LayoutChangeEvent) => {
+      sectionY.current[key] = e.nativeEvent.layout.y;
+      checkReveal();
+    };
+  }
+
+  function toggleBio() {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setBioOpen((open) => !open);
+  }
+
+  // "Programımı gör": down to the open times
+  function scrollToTimes() {
+    const y = sectionY.current.times;
+    if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
   }
 
   function openPhoto() {
@@ -243,7 +295,10 @@ export default function TeacherDetail() {
     { key: 'lessons', value: teacher.completedLessons || '0', label: t("ders", lessonCount) },
   ];
   const country = teacherCountry(teacher.country, lang);
-  const languages = teacher.languages.split(/\s*[\/,]\s*/).map((l) => l.trim()).filter(Boolean);
+  const langs = parseLanguages(teacher.languages);
+  const bioText = teacher.about.join('\n\n');
+  // on the web there's no line count: a long text folds
+  const bioFolds = bioLines != null ? bioLines > BIO_LINES : bioText.length > 280;
   const hasVideo = !!teacher.video && /^https:\/\//i.test(teacher.video) && !videoFailed;
   const shownReviews = allReviews ? teacher.reviews : teacher.reviews.slice(0, 3);
   // teacher.html: messaging and the complaint button are for students (a
@@ -273,7 +328,21 @@ export default function TeacherDetail() {
         </View>
       </View>
 
-      <ScrollView style={styles.list} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollRef}
+        style={styles.list}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          scrollY.current = e.nativeEvent.contentOffset.y;
+          checkReveal();
+        }}
+        onLayout={(e) => {
+          viewHeight.current = e.nativeEvent.layout.height;
+          checkReveal();
+        }}
+      >
         {/* the intro video when the teacher has one (like the website), else the big photo */}
         {hasVideo ? (
           <TeacherVideo uri={teacher.video!} style={styles.media} onError={() => setVideoFailed(true)} />
@@ -364,30 +433,62 @@ export default function TeacherDetail() {
           </View>
         )}
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("Hakkımda")}</Text>
-          {teacher.about.map((p, i) => (
-            <Text key={i} style={styles.paragraph}>
-              {p}
-            </Text>
-          ))}
+        <View style={styles.section} onLayout={sectionLayout('about')}>
+          <CurtainTitle text={t("Hakkımda")} style={styles.bigTitle} containerStyle={styles.titleGap} shown={revealed.has('about')} />
+          <RiseIn shown={revealed.has('about')} delay={400}>
+            <View>
+              <Text style={styles.bio} numberOfLines={bioOpen || !bioFolds ? undefined : BIO_LINES}>
+                {bioText}
+              </Text>
+              {bioLines == null && (
+                <Text style={[styles.bio, styles.measure]} onTextLayout={(e) => setBioLines(e.nativeEvent.lines.length)} aria-hidden>
+                  {bioText}
+                </Text>
+              )}
+              {bioFolds && !bioOpen && (
+                <LinearGradient colors={['rgba(255,255,255,0)', '#ffffff']} style={styles.bioFade} pointerEvents="none" />
+              )}
+            </View>
+            {bioFolds && (
+              <Pressable onPress={toggleBio} style={styles.readMore} accessibilityRole="button" accessibilityState={{ expanded: bioOpen }}>
+                <Text style={styles.readMoreText}>{bioOpen ? t("Daha az göster") : t("Devamını oku")}</Text>
+                <Ionicons name={bioOpen ? 'chevron-up' : 'chevron-down'} size={18} color={INK} />
+              </Pressable>
+            )}
+          </RiseIn>
         </View>
 
-        {languages.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t("Konuştuğu diller")}</Text>
-            <View style={styles.chipRow}>
-              {languages.map((l) => (
-                <View key={l} style={styles.chip}>
-                  <Text style={styles.chipText}>{l}</Text>
-                </View>
+        {langs.length > 0 && (
+          <View style={styles.section} onLayout={sectionLayout('lang')}>
+            <CurtainTitle text={t("Konuştuğu diller")} style={styles.midTitle} containerStyle={styles.titleGap} shown={revealed.has('lang')} />
+            <View style={styles.langList}>
+              {langs.map((l, i) => (
+                <RiseIn key={`${l.name}-${i}`} shown={revealed.has('lang')} delay={450 + i * 90} from="left" style={styles.langRow}>
+                  <Text style={styles.langName}>{l.name}</Text>
+                  {!!l.level && (
+                    <View style={[styles.levelPill, l.native ? styles.levelNative : styles.levelOther]}>
+                      <Text style={[styles.levelText, l.native ? styles.levelTextNative : styles.levelTextOther]}>
+                        {l.native ? t("Ana dil") : LEVEL_LABELS[l.level.toUpperCase()] ? t(LEVEL_LABELS[l.level.toUpperCase()]) : l.level}
+                      </Text>
+                    </View>
+                  )}
+                </RiseIn>
               ))}
             </View>
           </View>
         )}
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t("Müsait saatler")}</Text>
+        <View style={styles.section} onLayout={sectionLayout('schedule')}>
+          <RiseIn shown={revealed.has('schedule')} delay={200}>
+            <Pressable onPress={scrollToTimes} style={styles.scheduleBtn} accessibilityRole="button">
+              <Ionicons name="calendar-outline" size={19} color={INK} />
+              <Text style={styles.scheduleText}>{t("Programımı gör")}</Text>
+            </Pressable>
+          </RiseIn>
+        </View>
+
+        <View style={styles.section} onLayout={sectionLayout('times')}>
+          <CurtainTitle text={t("Müsait saatler")} style={styles.midTitle} containerStyle={styles.titleGap} shown={revealed.has('times')} />
           <Text style={styles.hint}>{t("Önümüzdeki 7 gün. Bir güne dokun, o günün saatlerini seç.")}</Text>
           {week.map((d) => (
             <Pressable
@@ -408,11 +509,13 @@ export default function TeacherDetail() {
           ))}
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            {t("Yorumlar")}
-            {reviewCount > 0 ? ` · ${reviewCount}` : ''}
-          </Text>
+        <View style={styles.section} onLayout={sectionLayout('reviews')}>
+          <CurtainTitle
+            text={reviewCount > 0 ? `${t("Yorumlar")} · ${reviewCount}` : t("Yorumlar")}
+            style={styles.midTitle}
+            containerStyle={styles.titleGap}
+            shown={revealed.has('reviews')}
+          />
           {teacher.reviews.length === 0 ? (
             <Text style={styles.hint}>{t("Henüz yorum yok. İlk dersten sonra öğrencilerin yorumları burada görünür.")}</Text>
           ) : (
@@ -501,6 +604,34 @@ function formatReviewDate(iso: string) {
   return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+// "Hakkımda" shows this many lines until "Devamını oku"
+const BIO_LINES = 5;
+
+// a language's level on the application form (apply-teacher.html: "Ana
+// dil", C2 ... A1), written out
+const LEVEL_LABELS: Record<string, string> = {
+  A1: 'Başlangıç A1',
+  A2: 'Temel A2',
+  B1: 'Orta B1',
+  B2: 'Orta üstü B2',
+  C1: 'İleri C1',
+  C2: 'Ustalık C2',
+};
+
+// "Türkçe (Ana dil), İngilizce (C1)" → [{ Türkçe, Ana dil, native }, { İngilizce, C1 }];
+// the demo teachers' "English / Türkçe" has no levels
+function parseLanguages(raw: string) {
+  return raw
+    .split(/\s*[\/,]\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const m = part.match(/^(.*?)\s*\((.*)\)\s*$/);
+      const level = m ? m[2].trim() : null;
+      return { name: (m ? m[1] : part).trim(), level, native: !!level && /^(ana dil|native)$/i.test(level) };
+    });
+}
+
 // teacher profile design B: white, the photo over the video's edge, the
 // name and figures in Inter Tight, the booking button in ARMUS red
 const MEDIA_HEIGHT = 222;
@@ -585,10 +716,44 @@ const styles = StyleSheet.create({
   badgeTitle: { fontFamily: fonts.bodySemibold, fontSize: 16.5, color: PETROL, marginTop: 2 },
   badgeNote: { fontFamily: fonts.body, fontSize: 14.5, lineHeight: 20, color: '#55555b', marginTop: 3 },
   section: { paddingHorizontal: 16, marginTop: 30 },
-  sectionTitle: { fontFamily: fonts.tightBold, fontSize: 21, letterSpacing: -0.4, color: INK, marginBottom: 12 },
-  paragraph: { fontFamily: fonts.body, fontSize: 15, lineHeight: 23, color: '#2c2c30', marginBottom: 10 },
-  chip: { backgroundColor: colors.champagne, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 7 },
-  chipText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: INK },
+  bigTitle: { fontFamily: fonts.tight, fontSize: 34, lineHeight: 39, letterSpacing: -1.3, color: INK },
+  midTitle: { fontFamily: fonts.tight, fontSize: 22, lineHeight: 27, letterSpacing: -0.6, color: INK },
+  titleGap: { marginBottom: 14 },
+  bio: { fontFamily: fonts.bodyMedium, fontSize: 16, lineHeight: 25, color: INK },
+  measure: { position: 'absolute', left: 0, right: 0, top: 0, opacity: 0 },
+  bioFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 40 },
+  readMore: {
+    marginTop: 14,
+    height: 50,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#dcdce0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  readMoreText: { fontFamily: fonts.tightSemibold, fontSize: 17, color: INK },
+  langList: { gap: 12 },
+  langRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  langName: { fontFamily: fonts.body, fontSize: 17, color: INK },
+  levelPill: { borderRadius: 6, paddingHorizontal: 10, paddingVertical: 5 },
+  levelNative: { backgroundColor: '#dff0ec' },
+  levelOther: { backgroundColor: '#e3e8f7' },
+  levelText: { fontFamily: fonts.bodySemibold, fontSize: 15 },
+  levelTextNative: { color: '#174d49' },
+  levelTextOther: { color: '#243270' },
+  scheduleBtn: {
+    height: 52,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: INK,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  scheduleText: { fontFamily: fonts.tightSemibold, fontSize: 17, color: INK },
   hint: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.faint, lineHeight: 19, marginBottom: 12 },
   dayRow: {
     flexDirection: 'row',
