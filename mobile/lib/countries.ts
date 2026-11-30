@@ -137,6 +137,18 @@ function flagEmoji(code: string) {
   return String.fromCodePoint(...[...code.toUpperCase()].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65));
 }
 
+/**
+ * One key per country however the teacher wrote it ("Turkey" and "Türkiye"
+ * are the same), for Keşfet's country filter; a country this list doesn't
+ * know is kept as written. Null when there's no country.
+ */
+export function countryKey(raw: string | null | undefined): string | null {
+  const text = (raw || '').trim();
+  if (!text) return null;
+  const known = BY_NAME.get(foldCountryName(text));
+  return known ? known.tr : `?${foldCountryName(text)}`;
+}
+
 export type TeacherCountry = { name: string; flag: string | null };
 
 /** The teacher's country for their profile, or null when they gave none. */

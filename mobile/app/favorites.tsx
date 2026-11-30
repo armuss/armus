@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import Band from '../components/Band';
 import SimpleHeader from '../components/SimpleHeader';
+import { useTeacherActions } from '../components/TeacherActions';
 import TeacherCard from '../components/TeacherCard';
 import { getFavorites, setFavorite } from '../lib/favorites';
 import { loadMarketplaceTeachers } from '../lib/teachers';
@@ -13,7 +14,7 @@ import type { Teacher } from '../lib/teachers-data';
 import { colors, fonts, radius } from '../lib/theme';
 import { useT } from '../lib/i18n';
 
-/** Favori öğretmenlerim: the teachers the student hearted, as the Keşfet photo grid. */
+/** Favori öğretmenlerim: the teachers the student hearted, as cards like Keşfet's. */
 export default function Favorites() {
   const t = useT();
   const [teachers, setTeachers] = useState<Teacher[] | null>(null);
@@ -21,8 +22,8 @@ export default function Favorites() {
   // teacher went missing and the page could say "no favourites yet"
   const [incomplete, setIncomplete] = useState(false);
   const [retrying, setRetrying] = useState(false);
-  const { width } = useWindowDimensions();
-  const tileW = Math.floor((width - 32 - 10) / 2);
+  const actions = useTeacherActions();
+  const { refreshTrials } = actions;
 
   const loadSeq = useRef(0);
   const load = useCallback(async () => {
@@ -38,11 +39,12 @@ export default function Favorites() {
   useFocusEffect(
     useCallback(() => {
       load();
+      refreshTrials();
       return () => {
         // a load still on its way when the screen is left doesn't land
         loadSeq.current++;
       };
-    }, [load])
+    }, [load, refreshTrials])
   );
 
   // set, not toggled: a double tap on the heart put the teacher back in
@@ -61,11 +63,9 @@ export default function Favorites() {
           <ActivityIndicator color={colors.onRed} style={{ marginTop: 40 }} />
         ) : (
           <FlatList
-          extraData={t}
+            extraData={[t, actions.trialIds, actions.messagingId]}
             data={teachers}
-            numColumns={2}
             keyExtractor={(t) => t.id}
-            columnWrapperStyle={{ gap: 10 }}
             contentContainerStyle={styles.list}
             ListHeaderComponent={
               incomplete ? (
@@ -86,7 +86,16 @@ export default function Favorites() {
               ) : undefined
             }
             renderItem={({ item }) => (
-              <TeacherCard teacher={item} width={tileW} onPress={() => router.push(`/teacher/${item.id}`)} isFavorite onToggleFavorite={() => unfavorite(item.id)} />
+              <TeacherCard
+                teacher={item}
+                onPress={() => router.push(`/teacher/${item.id}`)}
+                isFavorite
+                onToggleFavorite={() => unfavorite(item.id)}
+                trialTaken={actions.trialIds.includes(item.id)}
+                onBook={() => actions.book(item)}
+                onMessage={actions.canMessage(item) ? () => actions.message(item) : undefined}
+                messaging={actions.messagingId === item.id}
+              />
             )}
             ListEmptyComponent={
               incomplete ? undefined : (
@@ -95,7 +104,7 @@ export default function Favorites() {
                   <Ionicons name="heart-outline" size={28} color={colors.red} />
                 </View>
                 <Text style={styles.emptyTitle}>{t("Henüz favorin yok")}</Text>
-                <Text style={styles.emptyText}>{t("Keşfet'te bir öğretmenin fotoğrafındaki kalbe dokunarak buraya ekleyebilirsin.")}</Text>
+                <Text style={styles.emptyText}>{t("Keşfet'te bir öğretmenin kartındaki kalbe dokunarak buraya ekleyebilirsin.")}</Text>
                 <Pressable onPress={() => router.navigate('/(tabs)')} style={styles.btn}>
                   <Text style={styles.btnText}>{t("Öğretmenlere göz at")}</Text>
                 </Pressable>
@@ -105,6 +114,7 @@ export default function Favorites() {
           />
         )}
       </SafeAreaView>
+      {actions.sheet}
     </View>
   );
 }
