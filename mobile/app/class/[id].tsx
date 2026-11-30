@@ -24,6 +24,7 @@ import WebView, { type WebViewNavigation } from 'react-native-webview';
 
 import AttendanceFlow from '../../components/AttendanceFlow';
 import Button from '../../components/Button';
+import FirstLessonQuestions from '../../components/FirstLessonQuestions';
 import { CHECKIN_OK_KEY } from '../../components/LessonAftercare';
 import { NO_SHOW_GRACE_MINUTES, getAttendanceReportForBooking, type AttendanceReport } from '../../lib/attendance';
 import { useAuth } from '../../lib/auth';
@@ -37,6 +38,7 @@ import {
 } from '../../lib/bookings';
 import { capitalizeName, shortDisplayName } from '../../lib/displayName';
 import { notify } from '../../lib/dialogs';
+import { shouldAskAbout } from '../../lib/firstLessonFeedback';
 import { getLessonNotes, saveLessonNotes } from '../../lib/lessonNotes';
 import { pinVocabEntry } from '../../lib/vocab';
 import { addReview, getReviewForBooking } from '../../lib/reviews';
@@ -44,7 +46,7 @@ import { supabase } from '../../lib/supabase';
 import { colors, fonts, radius } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
 
-type Phase = 'loading' | 'tooEarly' | 'tooLate' | 'noAccess' | 'cancelled' | 'room' | 'checkin' | 'review';
+type Phase = 'loading' | 'tooEarly' | 'tooLate' | 'noAccess' | 'cancelled' | 'room' | 'checkin' | 'review' | 'questions';
 
 // class.html's toolbar: no "invite", "embed" or "share link" buttons, so the
 // call's own UI doesn't hand the room's link to anyone past the two of them
@@ -108,6 +110,16 @@ export default function Class() {
   // a teacher's lessons live on the "Bugün" tab, a student's on "Derslerim"
   function goBackToLessons() {
     router.replace((me?.role ?? profile?.role) === 'teacher' ? '/(tabs)' : '/(tabs)/lessons');
+  }
+
+  // the first lesson with this teacher: six short questions before
+  // leaving (lib/firstLessonFeedback.ts); any other lesson goes straight back
+  async function afterReview() {
+    if (booking && me && me.id === booking.studentId && (await shouldAskAbout(booking).catch(() => false))) {
+      setPhase('questions');
+      return;
+    }
+    goBackToLessons();
   }
 
   const [phase, setPhase] = useState<Phase>('loading');
@@ -360,7 +372,7 @@ export default function Class() {
     if (existingReport) {
       const existingReview = await getReviewForBooking(booking.id);
       if (existingReview) {
-        goBackToLessons();
+        afterReview();
         return;
       }
       setPhase('review');
@@ -403,7 +415,7 @@ export default function Class() {
     if (!booking) return;
     const existing = await getReviewForBooking(booking.id);
     if (existing) {
-      goBackToLessons();
+      afterReview();
       return;
     }
     setPhase('review');
@@ -435,7 +447,7 @@ export default function Class() {
         notify(t("Puan seç"), t("Lütfen bir puan seç."));
         return;
       }
-      goBackToLessons();
+      afterReview();
       return;
     }
 
@@ -456,7 +468,7 @@ export default function Class() {
       notify(t("Kaydedilemedi"), t("Değerlendirme kaydedilemedi."));
       return;
     }
-    goBackToLessons();
+    afterReview();
   }
 
   if (!authLoading && !session) return <Redirect href="/(auth)/login" />;
@@ -576,11 +588,26 @@ export default function Class() {
         />
         <View style={{ width: '100%', marginTop: 20, gap: 10 }}>
           <Button label={t("Gönder")} onPress={submitReview} loading={savingReview} />
-          <Pressable onPress={() => goBackToLessons()}>
+          <Pressable onPress={() => afterReview()}>
             <Text style={styles.skipText}>{t("Atla")}</Text>
           </Pressable>
         </View>
         </KeyboardAvoidingView>
+      </SafeAreaView>
+    );
+  }
+
+  if (phase === 'questions' && booking) {
+    return (
+      <SafeAreaView style={styles.screen}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 28 }}>
+          <FirstLessonQuestions
+            booking={booking}
+            teacherName={shortDisplayName(booking.teacherName)}
+            onDone={() => goBackToLessons()}
+            onSkip={() => goBackToLessons()}
+          />
+        </ScrollView>
       </SafeAreaView>
     );
   }

@@ -19,6 +19,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScrollBand } from '../../components/Band';
+import FirstLessonQuestions from '../../components/FirstLessonQuestions';
 import { CHECKIN_OK_KEY, CheckinBox, ReportStatus, ReviewBlock, checkinOpen } from '../../components/LessonAftercare';
 import TeacherReportSheet from '../../components/TeacherReportSheet';
 import { getAttendanceReportsForBookings, type AttendanceReport } from '../../lib/attendance';
@@ -65,6 +66,7 @@ import {
 import { confirmAsync, notify } from '../../lib/dialogs';
 import { shortDisplayName } from '../../lib/displayName';
 import { createDispute, getOwnDisputes, type Dispute } from '../../lib/disputes';
+import { bookingsToAsk, getAnsweredTeacherIds } from '../../lib/firstLessonFeedback';
 import { getReviewsForBookings, type Review } from '../../lib/reviews';
 import { findMarketplaceTeacher } from '../../lib/teachers';
 import type { Teacher } from '../../lib/teachers-data';
@@ -226,6 +228,10 @@ export default function Lessons() {
   const [reportNotes, setReportNotes] = useState<Record<string, string>>({});
   const [reviews, setReviews] = useState<Record<string, Review>>({});
   const [saidYes, setSaidYes] = useState<Record<string, boolean>>({});
+  // first lessons with a teacher whose six questions are still open
+  // (lib/firstLessonFeedback.ts), and the ones just answered here
+  const [askIds, setAskIds] = useState<Set<string>>(new Set());
+  const [answeredIds, setAnsweredIds] = useState<Set<string>>(new Set());
   const [reportTeacherFor, setReportTeacherFor] = useState<Booking | null>(null);
   // the lessons couldn't be read (no connection): not the same as having none
   const [loadFailed, setLoadFailed] = useState(false);
@@ -254,13 +260,15 @@ export default function Lessons() {
     setLoadFailed(false);
     const openIds = bookingsData.filter(bookingCancellable).map((b) => b.id);
     const doneIds = bookingsData.filter((b) => b.status !== 'cancelled' && isBookingPast(b)).map((b) => b.id);
-    const [pendingData, countsData, reportsData, reviewsData, yesPairs] = await Promise.all([
+    const [pendingData, countsData, reportsData, reviewsData, yesPairs, answeredTeachers] = await Promise.all([
       getPendingRescheduleRequests(openIds),
       getRescheduleCounts(openIds),
       getAttendanceReportsForBookings(doneIds),
       getReviewsForBookings(doneIds),
       AsyncStorage.multiGet(doneIds.map(CHECKIN_OK_KEY)).catch(() => [] as readonly [string, string | null][]),
+      getAnsweredTeacherIds(profile.id),
     ]);
+    setAskIds(bookingsToAsk(bookingsData, answeredTeachers));
     setReports(reportsData);
     setReviews(reviewsData);
     setSaidYes(Object.fromEntries(yesPairs.filter(([, v]) => v === '1').map(([k]) => [k.replace('armus_checkin_ok_', ''), true])));
@@ -560,6 +568,20 @@ export default function Lessons() {
               review={reviews[item.id]}
               onSaved={(r) => setReviews((prev) => ({ ...prev, [item.id]: r }))}
             />
+            {/* the first lesson with this teacher - not one reported as a lesson the teacher never came to */}
+            {answeredIds.has(item.id) ? (
+              <Text style={styles.feedbackThanks}>{t("✓ Cevapların için teşekkürler")}</Text>
+            ) : (
+              askIds.has(item.id) &&
+              !(reports[item.id]?.type === 'no_show' && reports[item.id]?.status !== 'dismissed') && (
+                <FirstLessonQuestions
+                  card
+                  booking={item}
+                  teacherName={shortDisplayName(item.teacherName)}
+                  onDone={() => setAnsweredIds((prev) => new Set(prev).add(item.id))}
+                />
+              )
+            )}
           </>
         )}
         {dispute ? (
@@ -895,6 +917,7 @@ export default function Lessons() {
 }
 
 const styles = StyleSheet.create({
+  feedbackThanks: { marginTop: 12, fontFamily: fonts.bodySemibold, fontSize: 13, color: '#1f5f5b' },
   complainLink: { alignSelf: 'flex-start', marginTop: 10 },
   complainText: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: colors.muted, textDecorationLine: 'underline' },
   screen: { flex: 1, backgroundColor: colors.bg },
