@@ -523,12 +523,12 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=50"></script>
+  <script src="i18n.js?v=51"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js?v=4"></script>
   <script src="auth.js?v=16"></script>
   <script src="bookings.js?v=12"></script>
-  <script src="reviews.js?v=5"></script>
+  <script src="reviews.js?v=6"></script>
   <script src="attendance.js?v=9"></script>
   <script src="teacher-notes.js?v=4"></script>
   <script src="student-extras.js?v=4"></script>
@@ -919,8 +919,39 @@
 
         if (isStudent) {
 
+          // the first lesson with this teacher: six short questions
+          // before leaving (migration_134.sql, reviews.js); any other
+          // lesson leaves straight away
+          function renderQuestionsStep() {
+            postClassTitle.textContent = armusT("firstLesson.title", "{name} ile ilk dersin").replace("{name}", armusShortDisplayName(booking.teacherName));
+            const form = armusBuildFirstLessonForm();
+            postClassBody.innerHTML = "";
+            postClassBody.appendChild(form.el);
+            postClassSkip.hidden = false;
+            postClassSave.hidden = false;
+            postClassSave.disabled = false;
+            postClassSkip.onclick = finishAndLeave;
+            postClassSave.onclick = async () => {
+              if (postClassSave.disabled) return;
+              const answers = form.answers();
+              if (!Object.keys(answers).length) { finishAndLeave(); return; }
+              postClassSave.disabled = true;
+              await armusSubmitFirstLessonFeedback(booking, session.id, answers);
+              finishAndLeave();
+            };
+          }
+
+          async function afterReview() {
+            if (await armusShouldAskFirstLesson(booking, session.id).catch(() => false)) {
+              renderQuestionsStep();
+              postClassOverlay.hidden = false;
+              return;
+            }
+            finishAndLeave();
+          }
+
           const existingReview = await armusGetReviewForBooking(booking.id);
-          if (existingReview) { finishAndLeave(); return; }
+          if (existingReview) { await afterReview(); return; }
 
           function renderReviewStep() {
 
@@ -934,6 +965,7 @@
             `;
             postClassSkip.hidden = false;
             postClassSave.hidden = false;
+            postClassSkip.onclick = afterReview;
 
             // same keyboard/accessible-name fix as my-lessons.html's star
             // picker - was plain <span>s, click-only, no accessible name
@@ -984,7 +1016,7 @@
                   text: postClassBody.querySelector("#postClassComment").value.trim(),
                 });
               }
-              finishAndLeave();
+              afterReview();
             };
           }
 
@@ -1051,7 +1083,8 @@
           };
         }
 
-        postClassSkip.onclick = finishAndLeave;
+        // the review step set its own (on to the first-lesson questions)
+        if (!postClassSkip.onclick) postClassSkip.onclick = finishAndLeave;
         postClassOverlay.hidden = false;
       }
 
