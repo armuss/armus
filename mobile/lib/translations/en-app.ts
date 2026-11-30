@@ -917,4 +917,13 @@ export const EN_APP: Record<string, string | [string, string]> = {
   '🚫 Bu mesaj silindi': '🚫 This message was deleted',
   'Düzenlemek veya silmek için basılı tut': 'Touch and hold to edit or delete',
   'Mesajı düzenliyorsun': 'Editing message',
+  // the booking screen's calendar card
+  'Tanışma ve plan': 'Meet and plan',
+  'Tanışma + ilk ders': 'Meet + first lesson',
+  '{0} dk': '{0} min',
+  'Önceki iki hafta': 'Previous two weeks',
+  'Sonraki iki hafta': 'Next two weeks',
+  'Saatler senin saat dilimine göre · {0}': 'Times are in your time zone · {0}',
+  'Bu gün boş saat yok. Başka bir gün seç.': 'No open times on this day. Pick another day.',
+  'Önümüzdeki günlerde boş saat yok.': 'No open times in the coming days.',
 };
