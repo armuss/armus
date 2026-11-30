@@ -28,7 +28,8 @@ export type Teacher = {
   levelRange: string;
   specialties: string[];
   /** date: when a real student wrote it (reviews.created_at) - the hand-written demo ones have none */
-  reviews: { name: string; stars: number; text: string; date?: string }[];
+  /** country: the reviewing student's own (masked_reviews.student_country, migration_135.sql) - real reviews only */
+  reviews: { name: string; stars: number; text: string; date?: string; country?: string | null }[];
   /** Where the teacher is from, as written on the application form (profiles.country via masked_profiles, migration_133.sql) - real teachers only; see lib/countries.ts. */
   country?: string | null;
   /** Only set for real, self-registered teachers — used to link to messaging. */

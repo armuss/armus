@@ -12,6 +12,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
   type LayoutChangeEvent,
   type PressableInstance,
   type ScrollViewInstance,
@@ -20,12 +21,13 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { TeacherPhoto } from '../../components/TeacherCard';
 import { CurtainTitle, PopIn, RiseIn } from '../../components/ProfileMotion';
+import { ReviewCard, ReviewsSheet, StarCoin } from '../../components/ReviewCards';
 import TeacherPhotoZoom, { type ZoomOrigin } from '../../components/TeacherPhotoZoom';
 import TeacherReportSheet from '../../components/TeacherReportSheet';
 import TeacherVideo from '../../components/TeacherVideo';
 import { useAuth } from '../../lib/auth';
 import { amIBlockedBy } from '../../lib/blocks';
-import { DAY_NAMES, MONTH_NAMES, getTeacherBusyTimes, localDateKey, slotsForDate, todayIn, zonedTimeToUtc, type BusyTime } from '../../lib/bookings';
+import { DAY_NAMES, getTeacherBusyTimes, localDateKey, slotsForDate, todayIn, zonedTimeToUtc, type BusyTime } from '../../lib/bookings';
 import { teacherCountry } from '../../lib/countries';
 import { getTeacherFirstLessonFeedback, type FeedbackSummary } from '../../lib/firstLessonFeedback';
 import { hasTakenTrialWith } from '../../lib/credits';
@@ -53,8 +55,9 @@ export default function TeacherDetail() {
   const [isFav, setIsFav] = useState(false);
   // one trial per teacher (migration_110.sql) - after it, regular lessons
   const [trialTaken, setTrialTaken] = useState(false);
-  // the first three reviews, the rest a tap away
-  const [allReviews, setAllReviews] = useState(false);
+  // the reviews opened whole in a sheet: one from its card, or all of them
+  const [reviewSheet, setReviewSheet] = useState<Teacher['reviews'] | null>(null);
+  const { width: windowWidth } = useWindowDimensions();
   // what students said after their first lesson (migration_134.sql) - only
   // totals, and only once 3 students have answered; a tag tapped shows its count
   const [feedback, setFeedback] = useState<FeedbackSummary | null>(null);
@@ -320,7 +323,8 @@ export default function TeacherDetail() {
   // on the web there's no line count: a long text folds
   const bioFolds = bioLines != null ? bioLines > BIO_LINES : bioText.length > 280;
   const hasVideo = !!teacher.video && /^https:\/\//i.test(teacher.video) && !videoFailed;
-  const shownReviews = allReviews ? teacher.reviews : teacher.reviews.slice(0, 3);
+  // a review card leaves the next one peeking in at the edge
+  const reviewCardWidth = Math.min(windowWidth - 32 - 36, 420);
   // teacher.html: messaging and the complaint button are for students (a
   // guest is sent to sign in first), never on a demo teacher
   const showMessage = !!teacher.isRegistered && (!profile || profile.role === 'student');
@@ -577,38 +581,43 @@ export default function TeacherDetail() {
           ))}
         </View>
 
+        {/* like the big marketplaces: the overall rating, then the reviews
+            as cards to swipe through (components/ReviewCards.tsx) */}
         <View style={styles.section} onLayout={sectionLayout('reviews')}>
-          <CurtainTitle
-            text={reviewCount > 0 ? `${t("Yorumlar")} · ${reviewCount}` : t("Yorumlar")}
-            style={styles.midTitle}
-            containerStyle={styles.titleGap}
-            shown={revealed.has('reviews')}
-          />
+          <CurtainTitle text={t("Öğrencilerim ne diyor")} style={styles.bigTitle} containerStyle={styles.titleGap} shown={revealed.has('reviews')} />
           {teacher.reviews.length === 0 ? (
             <Text style={styles.hint}>{t("Henüz yorum yok. İlk dersten sonra öğrencilerin yorumları burada görünür.")}</Text>
           ) : (
-            shownReviews.map((r, i) => (
-              <View key={i} style={[styles.review, i > 0 && styles.reviewDivided]}>
-                <View style={styles.reviewAvatar}>
-                  <Text style={styles.reviewAvatarText}>{r.name.charAt(0)}</Text>
-                </View>
-                <View style={styles.reviewBody}>
-                  <View style={styles.reviewHeader}>
-                    <Text style={styles.reviewName} numberOfLines={1}>
-                      {r.name}
-                    </Text>
-                    <Text style={styles.reviewStars}>{'★'.repeat(r.stars)}</Text>
+            <>
+              {!!teacher.rating && (
+                <RiseIn shown={revealed.has('reviews')} delay={350}>
+                  <View style={styles.scoreRow}>
+                    <Text style={styles.score}>{Number.isInteger(teacher.rating) ? String(teacher.rating) : teacher.rating.toFixed(1)}</Text>
+                    <StarCoin />
                   </View>
-                  {!!r.date && <Text style={styles.reviewDate}>{formatReviewDate(r.date)}</Text>}
-                  {!!r.text && <Text style={styles.reviewText}>{r.text}</Text>}
-                </View>
-              </View>
-            ))
-          )}
-          {!allReviews && teacher.reviews.length > 3 && (
-            <Pressable onPress={() => setAllReviews(true)} style={styles.moreBtn} accessibilityRole="button">
-              <Text style={styles.moreText}>{t("Tüm yorumları göster ({0})", teacher.reviews.length)}</Text>
-            </Pressable>
+                  <Text style={styles.scoreNote}>{t("{0} öğrenci yorumuna göre", reviewCount)}</Text>
+                </RiseIn>
+              )}
+              <RiseIn shown={revealed.has('reviews')} delay={500} from="left">
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  snapToInterval={reviewCardWidth + 12}
+                  decelerationRate="fast"
+                  style={styles.reviewRail}
+                  contentContainerStyle={styles.reviewRailContent}
+                >
+                  {teacher.reviews.slice(0, 10).map((r, i) => (
+                    <ReviewCard key={i} review={r} width={reviewCardWidth} onMore={() => setReviewSheet([r])} />
+                  ))}
+                </ScrollView>
+              </RiseIn>
+              {teacher.reviews.length > 1 && (
+                <Pressable onPress={() => setReviewSheet(teacher.reviews)} style={styles.allReviewsBtn} accessibilityRole="button">
+                  <Text style={styles.readMoreText}>{t("Tüm {0} yorumu göster", teacher.reviews.length)}</Text>
+                </Pressable>
+              )}
+            </>
           )}
         </View>
 
@@ -625,6 +634,8 @@ export default function TeacherDetail() {
           </Pressable>
         )}
       </ScrollView>
+
+      <ReviewsSheet reviews={reviewSheet} title={t("Öğrencilerim ne diyor")} onClose={() => setReviewSheet(null)} />
 
       <TeacherPhotoZoom
         teacher={teacher}
@@ -662,14 +673,6 @@ export default function TeacherDetail() {
       </View>
     </SafeAreaView>
   );
-}
-
-// "12 Kas 2026" / "12 Nov 2026" - teacher.html's formatReviewDate, in the
-// phone's own time zone (when the student wrote it)
-function formatReviewDate(iso: string) {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '';
-  return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 // "Hakkımda" shows this many lines until "Devamını oku"
@@ -811,6 +814,20 @@ const styles = StyleSheet.create({
   midTitle: { fontFamily: fonts.tight, fontSize: 22, lineHeight: 27, letterSpacing: -0.6, color: INK },
   titleGap: { marginBottom: 14 },
   titleGapSmall: { marginBottom: 6 },
+  scoreRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  score: { fontFamily: fonts.tight, fontSize: 58, lineHeight: 64, letterSpacing: -2, color: INK },
+  scoreNote: { fontFamily: fonts.body, fontSize: 15, color: colors.muted, marginTop: 2 },
+  reviewRail: { marginTop: 20, marginRight: -16 },
+  reviewRailContent: { gap: 12, paddingRight: 16 },
+  allReviewsBtn: {
+    marginTop: 18,
+    height: 52,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#dcdce0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   feedbackSub: { fontFamily: fonts.body, fontSize: 14.5, color: colors.muted, marginBottom: 16 },
   tagCloud: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   fbTag: {
@@ -884,18 +901,6 @@ const styles = StyleSheet.create({
   dayBadgeNum: { fontFamily: fonts.tightBold, fontSize: 17, color: INK },
   dayText: { flex: 1, fontFamily: fonts.bodySemibold, fontSize: 14.5, color: INK },
   dayTextOff: { color: '#b5b5b5' },
-  review: { flexDirection: 'row', gap: 12, paddingVertical: 14 },
-  reviewDivided: { borderTopWidth: 1, borderTopColor: HAIRLINE },
-  reviewAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.champagne, alignItems: 'center', justifyContent: 'center' },
-  reviewAvatarText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.champagneText },
-  reviewBody: { flex: 1, minWidth: 0 },
-  reviewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  reviewName: { flexShrink: 1, fontFamily: fonts.bodySemibold, fontSize: 15, color: INK },
-  reviewStars: { fontSize: 13, letterSpacing: 1, color: colors.red },
-  reviewDate: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.faint, marginTop: 1 },
-  reviewText: { fontFamily: fonts.body, fontSize: 14.5, lineHeight: 21, color: '#3a3a40', marginTop: 4 },
-  moreBtn: { alignSelf: 'flex-start', marginTop: 4, borderWidth: 1.5, borderColor: '#dcdce0', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 },
-  moreText: { fontFamily: fonts.bodySemibold, fontSize: 14, color: INK },
   lessonLink: { alignSelf: 'center', marginTop: 26 },
   lessonLinkText: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.muted, textDecorationLine: 'underline' },
   reportLink: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 22 },
