@@ -445,6 +445,29 @@ async function armusMarkMessagesRead(conversationId, myUserId) {
 // the row's id, so the caller just drops that id if it has it. Returns
 // the channel, so the caller can unsubscribe
 // (armusSupabase.removeChannel(channel)) when leaving the page/thread.
+// ---- reactions (migration_139.sql) ----
+// Emoji reactions added in the app (one per person per message). [] when
+// they can't be read (the migration not run yet, no connection).
+async function armusGetReactions(conversationId) {
+  const { data, error } = await armusSupabase
+    .from("message_reactions")
+    .select("message_id, user_id, emoji")
+    .eq("conversation_id", conversationId);
+  if (error || !data) return [];
+  return data;
+}
+
+// calls onChange when a reaction in this conversation comes, changes or
+// goes (a removed row carries only its key, so deletions aren't filtered)
+function armusSubscribeToReactions(conversationId, onChange) {
+  return armusSupabase
+    .channel(`reactions-${conversationId}-${Date.now().toString(36)}`)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reactions", filter: `conversation_id=eq.${conversationId}` }, () => onChange())
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "message_reactions", filter: `conversation_id=eq.${conversationId}` }, () => onChange())
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "message_reactions" }, () => onChange())
+    .subscribe();
+}
+
 function armusSubscribeToMessages(conversationId, onInsert, onUpdate, onRemove) {
 
   const channel = armusSupabase

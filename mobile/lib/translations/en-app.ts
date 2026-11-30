@@ -964,4 +964,13 @@ export const EN_APP: Record<string, string | [string, string]> = {
   // chat: the red header (design 3, size B)
   'Çevrimiçi': 'Online',
   'Ders al': 'Book',
+  // chat: holding a message (design 2)
+  'Yanıtla': 'Reply',
+  'Kopyala': 'Copy',
+  'Kopyalandı': 'Copied',
+  'Yanıtlanıyor · {0}': 'Replying · {0}',
+  'Sen': 'You',
+  'Bu mesaj artık yok': 'This message is gone',
+  'Tepki gönderilemedi. Tekrar dene.': "The reaction couldn't be sent. Try again.",
+  'Seçenekler için basılı tut': 'Touch and hold for options',
 };

@@ -459,6 +459,85 @@
       margin-bottom: 6px;
     }
 
+    /* replies and reactions (migration_139.sql) */
+    .msg-quote {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      width: 100%;
+      margin: -2px 0 7px;
+      padding: 6px 10px;
+      border: none;
+      border-left: 3px solid #1f5f5b;
+      border-radius: 10px;
+      background: rgba(31, 95, 91, .08);
+      color: inherit;
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .msg-quote b {
+      font-size: 12px;
+      color: #1f5f5b;
+    }
+
+    .msg-quote span {
+      font-size: 13px;
+      opacity: .8;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    .msg-row.mine .msg-quote {
+      background: rgba(255, 255, 255, .14);
+      border-left-color: #fff;
+    }
+
+    .msg-row.mine .msg-quote b {
+      color: #fff;
+    }
+
+    .msg-reacts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .msg-reacts:not(:empty) {
+      margin-top: 6px;
+    }
+
+    .msg-react {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 12px;
+      background: var(--armus-panel, #fff);
+      border: 1.5px solid var(--armus-border, #e8e8ea);
+      color: var(--armus-ink, #141416);
+      font-size: 13px;
+    }
+
+    .msg-react b {
+      font-size: 11.5px;
+    }
+
+    .msg-react.mine {
+      border-color: #1f5f5b;
+      background: #e3efee;
+      color: #1f5f5b;
+    }
+
+    .msg-row.msg-flash .msg-bubble {
+      box-shadow: 0 0 0 3px #1f5f5b;
+      transition: box-shadow .2s;
+    }
+
     /* a PDF sent in the chat (migration_138.sql) */
     .msg-file {
       display: flex;
@@ -1172,7 +1251,7 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=54"></script>
+  <script src="i18n.js?v=55"></script>
   <script src="teachers-data.js?v=4"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js?v=4"></script>
@@ -1181,7 +1260,7 @@
   <script src="bookings.js?v=13"></script>
   <script src="reviews.js?v=7"></script>
   <script src="marketplace.js?v=6"></script>
-  <script src="messages.js?v=7"></script>
+  <script src="messages.js?v=8"></script>
   <script src="teacher-blocks.js?v=2"></script>
   <script>
 
@@ -1430,6 +1509,13 @@
         }
       );
 
+      if (reactionsChannel) armusSupabase.removeChannel(reactionsChannel);
+      reactionsByMessage = {};
+      activeOtherLabel = otherPartyDisplayName(otherName);
+      reactionsChannel = armusSubscribeToReactions(conversationId, () => {
+        if (activeConversationId === conversationId) loadReactions(conversationId);
+      });
+
       const header = document.getElementById("threadHeader");
       header.style.display = "flex";
       const avatarInner = armusSafeUrl(otherPhoto) ? `<img src="${armusSafeUrl(otherPhoto)}" alt="" style="width:28px;height:28px;border-radius:8px;object-fit:cover;">` : "";
@@ -1471,6 +1557,7 @@
 
       await loadThread(conversationId);
       if (activeConversationId !== conversationId) return;
+      loadReactions(conversationId);
 
       await armusMarkMessagesRead(conversationId, currentSession.id);
       if (activeConversationId !== conversationId) return;
@@ -1478,6 +1565,11 @@
     }
 
     let messagesById = {};
+    // migration_139.sql: the open conversation's emoji reactions (added in
+    // the app), by message id, and the other person's name for quotes
+    let reactionsByMessage = {};
+    let reactionsChannel = null;
+    let activeOtherLabel = "";
     // message_ids the CURRENT user has already reported, in the active
     // conversation - re-fetched in openConversation (migration_102.sql),
     // so the report button correctly stays hidden across a reload too,
@@ -1875,7 +1967,9 @@
       const isMine = message.sender_id === currentSession.id;
       row.innerHTML = `
         <div class="msg-bubble${message.deleted_at ? " deleted" : ""}">
+          ${!message.deleted_at ? buildQuote(message) : ""}
           ${buildBubbleContent(message)}
+          <div class="msg-reacts"></div>
         </div>
         ${canEditMessage(message) ? `<button type="button" class="msg-edit-btn" title="${armusT("messages.editTitle", "Düzenle")}" aria-label="${armusT("messages.editTitle", "Düzenle")}">${EDIT_ICON_SVG}</button>` : ""}
         ${canDeleteMessage(message) ? `<button type="button" class="msg-delete-btn" title="${armusT("messages.deleteTitle", "Sil")}" aria-label="${armusT("messages.deleteTitle", "Sil")}">${DELETE_ICON_SVG}</button>` : ""}
@@ -1896,6 +1990,58 @@
       if (reportBtn) reportBtn.addEventListener("click", () => reportMessageFlow(message, row));
 
       wireVoicePlayers(row);
+
+      const quote = row.querySelector(".msg-quote");
+      if (quote) quote.addEventListener("click", () => jumpToMessage(message.reply_to_id));
+
+      paintReactions(row, message);
+    }
+
+    // ---- replies and reactions (migration_139.sql; added in the app) ----
+
+    // the message this one answers, at the top of the bubble
+    function buildQuote(message) {
+      if (!message.reply_to_id) return "";
+      const answered = messagesById[message.reply_to_id];
+      const who = !answered ? armusT("messages.message", "Mesaj")
+        : answered.sender_id === currentSession.id ? armusT("messages.you", "Sen")
+        : activeOtherLabel;
+      const text = !answered ? armusT("messages.replyGone", "Bu mesaj artık yok")
+        : answered.deleted_at ? armusT("messages.deleted", "Bu mesaj silindi")
+        : (answered.body || attachmentPreviewLabel(answered.attachment_type));
+      return `<button type="button" class="msg-quote"><b>${escapeHtml(who)}</b><span>${escapeHtml(text)}</span></button>`;
+    }
+
+    function jumpToMessage(messageId) {
+      const target = document.querySelector(`.msg-row[data-msg-id="${messageId}"]`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.classList.add("msg-flash");
+      setTimeout(() => target.classList.remove("msg-flash"), 1400);
+    }
+
+    function paintReactions(row, message) {
+      const slot = row.querySelector(".msg-reacts");
+      if (!slot) return;
+      const list = message.deleted_at ? [] : (reactionsByMessage[message.id] || []);
+      const groups = [];
+      list.forEach(r => {
+        const g = groups.find(x => x.emoji === r.emoji);
+        if (g) { g.count++; g.mine = g.mine || r.user_id === currentSession.id; }
+        else groups.push({ emoji: r.emoji, count: 1, mine: r.user_id === currentSession.id });
+      });
+      slot.innerHTML = groups.map(g => `<span class="msg-react${g.mine ? " mine" : ""}">${escapeHtml(g.emoji)}${g.count > 1 ? `<b>${g.count}</b>` : ""}</span>`).join("");
+    }
+
+    async function loadReactions(conversationId) {
+      const rows = await armusGetReactions(conversationId);
+      if (activeConversationId !== conversationId) return;
+      reactionsByMessage = {};
+      rows.forEach(r => { (reactionsByMessage[r.message_id] = reactionsByMessage[r.message_id] || []).push(r); });
+      document.querySelectorAll(".msg-row[data-msg-id]").forEach(row => {
+        const message = messagesById[row.dataset.msgId];
+        if (message) paintReactions(row, message);
+      });
     }
 
     function appendMessage(message) {
