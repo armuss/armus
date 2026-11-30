@@ -2111,7 +2111,11 @@
       hideChatWarning();
       recordedChunks = [];
       recordingCancelled = false;
-      mediaRecorder = new MediaRecorder(stream);
+      // MP4/AAC where the browser can record it (Safari, newer Chrome and
+      // Edge): an iPhone can't play a WebM voice message in the ARMUS app.
+      // Other browsers keep their own format (voiceFileFormat below).
+      const preferredVoiceMime = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4"].find(type => typeof MediaRecorder.isTypeSupported === "function" && MediaRecorder.isTypeSupported(type));
+      mediaRecorder = preferredVoiceMime ? new MediaRecorder(stream, { mimeType: preferredVoiceMime }) : new MediaRecorder(stream);
       const recorder = mediaRecorder;
 
       // captured now, at the moment recording STARTS, not re-read from
