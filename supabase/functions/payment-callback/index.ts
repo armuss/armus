@@ -398,6 +398,8 @@ async function settlePaidCheckout(supabaseAdmin: any, pending: any, result: any)
     // with a top-up the card paid only the difference - the lesson itself
     // costs booking_price
     price: pending.booking_price ?? pending.price,
+    // migration_137.sql: a 25-minute trial (only that writes the column)
+    ...(pending.duration_minutes === 25 ? { duration_minutes: 25 } : {}),
   };
 
   let { data: booking, error: bookingError } = await supabaseAdmin
@@ -411,7 +413,9 @@ async function settlePaidCheckout(supabaseAdmin: any, pending: any, result: any)
   // (two checkouts at once). A trial costs the same as a regular lesson,
   // so the paid time is booked as a regular lesson instead. Not for a
   // top-up - a credit from another teacher only ever covers a trial.
-  if (bookingError?.code === "AR005" && !pending.credit_id) {
+  // Not for a 25-minute trial either - it was paid at half price, so it
+  // gets a credit (below) instead of a full regular lesson.
+  if (bookingError?.code === "AR005" && !pending.credit_id && pending.duration_minutes !== 25) {
     ({ data: booking, error: bookingError } = await supabaseAdmin
       .from("bookings")
       .insert({ ...bookingRow, type: "lesson" })

@@ -601,6 +601,38 @@
         flex-wrap: wrap;
       }
     }
+      /* the trial's length (migration_137.sql) */
+    .duration-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 560px) {
+      .duration-grid { grid-template-columns: 1fr; }
+    }
+    .duration-option {
+      display: grid;
+      gap: 6px;
+      justify-items: start;
+      text-align: left;
+      padding: 16px;
+      border: 2px solid var(--armus-border);
+      border-radius: 12px;
+      background: #fff;
+      color: var(--armus-ink);
+      font: inherit;
+      cursor: pointer;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .duration-option:hover { border-color: var(--armus-muted); }
+    .duration-option[aria-checked="true"] {
+      border-color: var(--armus-red, #8c1c24);
+      box-shadow: 0 0 0 1px var(--armus-red, #8c1c24);
+    }
+    .duration-option:focus-visible { outline: 3px solid var(--armus-red, #8c1c24); outline-offset: 2px; }
+    .duration-head { display: flex; align-items: baseline; gap: 10px; font-size: 16px; }
+    .duration-price { font-weight: 700; color: var(--armus-red, #8c1c24); }
+    .duration-text { font-size: 14px; line-height: 1.5; color: var(--armus-muted); }
   </style>
 </head>
 
@@ -659,7 +691,26 @@
       </div>
       <div class="teacher-summary-price">
         <span id="priceValue"></span>
-        <span data-i18n="booking.perLesson">/ 50 dakika</span>
+        <span id="pricePer" data-i18n="booking.perLesson">/ 50 dakika</span>
+      </div>
+    </div>
+
+    <!-- a trial can be 25 or 50 minutes (migration_137.sql) -->
+    <div class="step" id="durationStep" hidden>
+      <div class="step-title" id="durationTitle">
+        <span data-i18n="booking.durationTitle">Deneme dersinin süresini seç</span>
+      </div>
+      <div class="duration-grid" role="radiogroup" aria-labelledby="durationTitle">
+        <button type="button" class="duration-option" data-minutes="25" role="radio" aria-checked="false">
+          <svg class="duration-icon" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg>
+          <span class="duration-head"><strong data-i18n="booking.duration25">25 dakika</strong><span class="duration-price" id="price25"></span></span>
+          <span class="duration-text" data-i18n="booking.duration25Text">Öğretmeninle tanış, hedeflerini ve öğrenme planını konuş</span>
+        </button>
+        <button type="button" class="duration-option" data-minutes="50" role="radio" aria-checked="false">
+          <svg class="duration-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="12" rx="1.5"/><path d="M9 8.5h6M12 8.5v5M7 20l2-4M17 20l-2-4"/></svg>
+          <span class="duration-head"><strong data-i18n="booking.duration50">50 dakika</strong><span class="duration-price" id="price50"></span></span>
+          <span class="duration-text" data-i18n="booking.duration50Text">25 dakikalık dersteki her şey, üstüne öğrenmeye başla</span>
+        </button>
       </div>
     </div>
 
@@ -674,7 +725,7 @@
     <div class="step" id="timeStep" style="display: none;">
       <div class="step-title">
         <span class="step-number">2</span>
-        <span data-i18n="booking.step2Title">Saat seç</span> <span style="color: var(--armus-faint); font-weight: 400; font-size: 12px;" data-i18n="booking.step2Note">(50 dakikalık ders)</span>
+        <span data-i18n="booking.step2Title">Saat seç</span> <span id="slotNote" style="color: var(--armus-faint); font-weight: 400; font-size: 12px;" data-i18n="booking.step2Note">(50 dakikalık ders)</span>
       </div>
       <div class="slot-grid" id="slotGrid"></div>
     </div>
@@ -767,14 +818,14 @@
     </div>
   </main>
 
-  <script src="i18n.js?v=52"></script>
+  <script src="i18n.js?v=53"></script>
   <script src="teachers-data.js?v=4"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js?v=4"></script>
   <script src="site-settings.js?v=5"></script>
   <script src="auth.js?v=16"></script>
-  <script src="bookings.js?v=12"></script>
-  <script src="reviews.js?v=6"></script>
+  <script src="bookings.js?v=13"></script>
+  <script src="reviews.js?v=7"></script>
   <script src="marketplace.js?v=6"></script>
   <script>
 
@@ -818,6 +869,7 @@
       bookingRoot.style.display = "none";
 
       const returnUrl = `booking?teacher=${encodeURIComponent(teacher.id)}&type=${bookingType}` +
+        (bookingType === "trial" && params.get("duration") === "25" ? "&duration=25" : "") +
         (preselectedDate ? `&date=${encodeURIComponent(preselectedDate)}` : "") +
         (preselectedTime ? `&time=${encodeURIComponent(preselectedTime)}` : "");
       document.getElementById("gateLoginLink").href =
@@ -879,7 +931,41 @@
         : armusEscapeHtml(teacher.initials);
       document.getElementById("teacherName").textContent = armusShortDisplayName(teacher.name);
       document.getElementById("teacherRole").textContent = teacher.role;
-      document.getElementById("priceValue").textContent = `₺${teacher.price}`;
+      // a trial: 25 or 50 minutes (migration_137.sql), 25 at half the price;
+      // ?duration=25 (the app, a login round trip) picks it in advance
+      let trialMinutes = isTrial && params.get("duration") === "25" ? 25 : 50;
+      const lessonMinutes = () => (isTrial ? trialMinutes : ARMUS_LESSON_MINUTES);
+      const lessonPrice = () => (isTrial ? armusTrialPrice(teacher.price, trialMinutes) : Number(teacher.price));
+
+      function renderPrice() {
+        document.getElementById("priceValue").textContent = `₺${lessonPrice()}`;
+        document.getElementById("pricePer").textContent = lessonMinutes() === 25
+          ? armusT("booking.per25", "/ 25 dakika")
+          : armusT("booking.perLesson", "/ 50 dakika");
+        document.getElementById("slotNote").textContent = lessonMinutes() === 25
+          ? armusT("booking.step2Note25", "(25 dakikalık ders)")
+          : armusT("booking.step2Note", "(50 dakikalık ders)");
+      }
+      renderPrice();
+      document.addEventListener("armus:langchange", renderPrice);
+
+      if (isTrial) {
+        const durationStep = document.getElementById("durationStep");
+        durationStep.hidden = false;
+        document.getElementById("price25").textContent = `₺${armusTrialPrice(teacher.price, 25)}`;
+        document.getElementById("price50").textContent = `₺${Number(teacher.price)}`;
+        const options = Array.from(durationStep.querySelectorAll(".duration-option"));
+        const markDuration = () => options.forEach(o => o.setAttribute("aria-checked", String(Number(o.dataset.minutes) === trialMinutes)));
+        markDuration();
+        options.forEach(o => o.addEventListener("click", () => {
+          trialMinutes = Number(o.dataset.minutes) === 25 ? 25 : 50;
+          markDuration();
+          renderPrice();
+          onDurationChange();
+        }));
+      }
+      // set further down, once the times and the credit are known
+      let onDurationChange = () => {};
 
       const confirmBtn = document.getElementById("confirmBtn");
       function renderConfirmBtn() {
@@ -1051,8 +1137,10 @@
         renderDateRow();
       });
 
+      let lastSlotArgs = null;
       function renderSlots(dateKey, dayOfWeek) {
 
+        lastSlotArgs = [dateKey, dayOfWeek];
         slotStep.style.display = "block";
         slotGrid.innerHTML = "";
 
@@ -1070,7 +1158,7 @@
           const div = document.createElement("div");
           div.className = "slot" + (slot.available ? "" : " unavailable");
           div.dataset.time = slot.time;
-          div.textContent = armusFormatSlotTimeRangeForViewer(dateKey, slot.time, teacher.timezone);
+          div.textContent = armusFormatSlotTimeRangeForViewer(dateKey, slot.time, teacher.timezone, lessonMinutes());
 
           if (slot.available) {
 
@@ -1127,12 +1215,27 @@
         }
       }
 
-      const pickCredit = (list) => armusPickCreditForBooking(list || [], teacher.id, bookingType, Number(teacher.price));
+      const pickCredit = (list) => armusPickCreditForBooking(list || [], teacher.id, bookingType, lessonPrice());
       const coverageMode = (c) => !c ? "none" : (c.topUp > 0 ? "topup" : "full");
 
-      let coverage = pickCredit(await fetchAvailableCredits());
+      // kept, so a change of the trial's length can work the credit out again
+      let availableCredits = await fetchAvailableCredits();
+      let coverage = pickCredit(availableCredits);
       // what goes to the card: nothing, the difference, or the full price
-      let cardAmount = coverage ? coverage.topUp : teacher.price;
+      let cardAmount = coverage ? coverage.topUp : lessonPrice();
+
+      // another trial length: the credit is worked out again, and the times
+      // (and the chosen one's confirm box) show the new length and price
+      onDurationChange = () => {
+        coverage = pickCredit(availableCredits);
+        cardAmount = coverage ? coverage.topUp : lessonPrice();
+        if (lastSlotArgs) renderSlots(...lastSlotArgs);
+        if (selectedTime && lastSlotArgs) {
+          const again = slotGrid.querySelector(`.slot[data-time="${selectedTime}"]`);
+          if (again && !again.classList.contains("unavailable")) again.click();
+          else confirmBox.style.display = "none";
+        }
+      };
 
       const formatMoney = (amount) => `₺${Number(amount).toLocaleString(armusGetLang() === "en" ? "en-US" : "tr-TR", { maximumFractionDigits: 2 })}`;
 
@@ -1154,7 +1257,7 @@
           if (coverage.leftover > 0) {
             note.textContent = armusT("booking.creditLeftoverNote", "Bu ders hakkı {value} değerinde, bu ders {price}. Ders hakkın dersi tamamen karşılıyor; aradaki {leftover} iade edilmez.")
               .replace("{value}", formatMoney(coverage.credit.value))
-              .replace("{price}", formatMoney(teacher.price))
+              .replace("{price}", formatMoney(lessonPrice()))
               .replace("{leftover}", formatMoney(coverage.leftover));
             note.style.display = "block";
           }
@@ -1163,7 +1266,7 @@
           document.getElementById("confirmTopUpAmount").textContent = formatMoney(coverage.topUp);
           note.textContent = armusT("booking.creditTopUpNote", "Ders hakkın {value} değerinde, bu ders {price}. Ders hakkın {value} kısmını karşılıyor, kalan {topUp} kartla ödenir.")
             .replaceAll("{value}", formatMoney(coverage.credit.value))
-            .replace("{price}", formatMoney(teacher.price))
+            .replace("{price}", formatMoney(lessonPrice()))
             .replace("{topUp}", formatMoney(coverage.topUp));
           note.style.display = "block";
           document.getElementById("confirmNote").textContent =
@@ -1183,8 +1286,8 @@
 
         document.getElementById("confirmTeacher").textContent = armusShortDisplayName(teacher.name);
         document.getElementById("confirmDate").textContent = armusFormatDateLabelForViewer(selectedDate, selectedTime, teacher.timezone);
-        document.getElementById("confirmTime").textContent = armusFormatSlotTimeRangeForViewer(selectedDate, selectedTime, teacher.timezone);
-        document.getElementById("confirmPrice").textContent = `₺${teacher.price}`;
+        document.getElementById("confirmTime").textContent = armusFormatSlotTimeRangeForViewer(selectedDate, selectedTime, teacher.timezone, lessonMinutes());
+        document.getElementById("confirmPrice").textContent = `₺${lessonPrice()}`;
 
         renderCoverage();
 
@@ -1253,7 +1356,8 @@
             const changed = coverageMode(fresh) !== coverageMode(coverage) || (fresh && fresh.topUp !== coverage.topUp);
             if (changed) {
               coverage = fresh;
-              cardAmount = coverage ? coverage.topUp : teacher.price;
+              availableCredits = freshCredits;
+              cardAmount = coverage ? coverage.topUp : lessonPrice();
               renderCoverage();
               confirmError.textContent = armusT(
                 "booking.creditNoLongerAvailable",
@@ -1312,7 +1416,9 @@
               type: bookingType,
               date: selectedDate,
               time: selectedTime,
-              price: teacher.price,
+              price: lessonPrice(),
+              // migration_137.sql: a 25-minute trial (create-payment prices it)
+              duration: lessonMinutes(),
               phone,
               identityNumber,
               withdrawalConsent: needsCard && document.getElementById("withdrawalConsent").checked,
@@ -1352,7 +1458,7 @@
         if (data.bookedDirectly) {
           document.getElementById("successTeacher").textContent = armusShortDisplayName(teacher.name);
           document.getElementById("successDate").textContent = armusFormatDateLabelForViewer(selectedDate, selectedTime, teacher.timezone);
-          document.getElementById("successTime").textContent = armusFormatSlotTimeRangeForViewer(selectedDate, selectedTime, teacher.timezone);
+          document.getElementById("successTime").textContent = armusFormatSlotTimeRangeForViewer(selectedDate, selectedTime, teacher.timezone, lessonMinutes());
           bookingRoot.style.display = "none";
           document.getElementById("successView").style.display = "block";
           window.scrollTo({ top: 0, behavior: "smooth" });
