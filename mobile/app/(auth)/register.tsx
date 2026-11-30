@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ScrollBand } from '../../components/Band';
+import { ScrollBand, useBandFit } from '../../components/Band';
 import Button from '../../components/Button';
 import Logo from '../../components/Logo';
 import { supabase } from '../../lib/supabase';
@@ -27,6 +27,8 @@ const TEACHER_APPLY_URL = 'https://armus.com.tr/apply-teacher.html';
 
 export default function Register() {
   const t = useT();
+  // the red band reaches past the header however tall it grows
+  const [bandH, bandLayout] = useBandFit(150);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [city, setCity] = useState('');
@@ -85,8 +87,8 @@ export default function Register() {
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView style={styles.list} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {/* the logo and the greeting on the red band; the form below it */}
-          <ScrollBand height={150} inset={28} fade={80} />
-          <View style={styles.brandBlock}>
+          <ScrollBand height={bandH} inset={28} fade={80} />
+          <View style={styles.brandBlock} onLayout={bandLayout}>
             <Logo size={32} light />
             <Text style={styles.title}>{t("Hesap oluştur")}</Text>
             <Text style={styles.subtitle}>{t("Hedefine uygun öğretmeni bulmaya başla.")}</Text>

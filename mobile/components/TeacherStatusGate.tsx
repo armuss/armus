@@ -9,7 +9,7 @@ import { capitalizeName } from '../lib/displayName';
 import { useT } from '../lib/i18n';
 import { SITE_URL } from '../lib/referrals';
 import { colors, fonts, radius } from '../lib/theme';
-import { ScrollBand } from './Band';
+import { ScrollBand, useBandFit } from './Band';
 import Button from './Button';
 
 export type TeacherGate = 'apply' | 'pending' | 'rejected' | 'banned';
@@ -35,6 +35,8 @@ export function teacherGate(profile: Profile | null | undefined): TeacherGate | 
 /** dashboard.html's status page for a teacher who isn't approved (or whose account is closed) */
 export default function TeacherStatusGate({ gate }: { gate: TeacherGate }) {
   const t = useT();
+  // the red band reaches past the header however tall it grows
+  const [bandH, bandLayout] = useBandFit(110);
   const { profile, refreshProfile } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -96,9 +98,9 @@ export default function TeacherStatusGate({ gate }: { gate: TeacherGate }) {
           />
         }
       >
-        <ScrollBand height={110} inset={20} />
+        <ScrollBand height={bandH} inset={20} />
         <Text style={styles.eyebrow}>{t("ÖĞRETMEN PANELİ")}</Text>
-        <Text style={styles.title}>{t("Merhaba, ")}{capitalizeName(profile?.name).split(' ')[0] || t("Öğretmen")}</Text>
+        <Text style={styles.title} onLayout={bandLayout}>{t("Merhaba, ")}{capitalizeName(profile?.name).split(' ')[0] || t("Öğretmen")}</Text>
 
         <View style={styles.card}>
           <View style={styles.iconBox}>

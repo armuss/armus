@@ -410,10 +410,10 @@ export function FilterBar({
           accessibilityLabel={active ? `${t('Filtreler')}, ${active}` : t('Filtreler')}
         >
           <Ionicons name="options-outline" size={15} color={active ? colors.red : colors.onRed} />
-          <Text style={[styles.chipText, active > 0 && styles.chipTextOn]}>{t('Filtreler')}</Text>
+          <Text maxFontSizeMultiplier={FONT_CAP} style={[styles.chipText, active > 0 && styles.chipTextOn]}>{t('Filtreler')}</Text>
           {active > 0 && (
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>{active}</Text>
+              <Text maxFontSizeMultiplier={FONT_CAP} style={styles.badgeText}>{active}</Text>
             </View>
           )}
         </Pressable>
@@ -427,7 +427,7 @@ export function FilterBar({
               accessibilityRole="button"
             >
               {s === 'sort' && <Ionicons name="swap-vertical" size={14} color={on ? colors.red : colors.onRed} />}
-              <Text style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>
+              <Text maxFontSizeMultiplier={FONT_CAP} style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>
                 {label(s, name)}
               </Text>
               <Ionicons name="chevron-down" size={13} color={on ? colors.red : colors.onRed} />
@@ -453,6 +453,9 @@ export function FilterBar({
 }
 
 const NATIVE = Platform.OS !== 'web';
+// fixed-height chips, tiles and buttons: the phone's largest text setting
+// (common on Samsung / Xiaomi) grows the words only this far, not out of them
+const FONT_CAP = 1.3;
 
 /**
  * Every filter on one page. It slides up already scrolled to `start`, whose
@@ -622,7 +625,7 @@ function FilterPage({
               {t('Filtreler')}
             </Text>
             <Pressable onPress={() => setDraft(clearAll)} disabled={!anyOn} hitSlop={8} style={styles.clearBtn} accessibilityRole="button">
-              <Text style={[styles.clear, !anyOn && styles.clearOff]}>{t('Temizle')}</Text>
+              <Text maxFontSizeMultiplier={FONT_CAP} style={[styles.clear, !anyOn && styles.clearOff]}>{t('Temizle')}</Text>
             </Pressable>
           </View>
           <ScrollView ref={indexRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.index}>
@@ -638,7 +641,7 @@ function FilterPage({
                   accessibilityState={{ selected: on }}
                 >
                   {sectionOn(draft, s) && <View style={[styles.dot, on && styles.dotOn]} />}
-                  <Text style={[styles.indexText, on && styles.indexTextOn]}>{t(name)}</Text>
+                  <Text maxFontSizeMultiplier={FONT_CAP} style={[styles.indexText, on && styles.indexTextOn]}>{t(name)}</Text>
                 </Pressable>
               );
             })}
@@ -706,7 +709,7 @@ function FilterPage({
                           accessibilityState={{ checked: on }}
                         >
                           <Ionicons name={icon} size={18} color={on ? colors.red : colors.faint} />
-                          <Text style={[styles.tileText, on && styles.tileTextOn]}>{blockLabel(key)}</Text>
+                          <Text maxFontSizeMultiplier={FONT_CAP} style={[styles.tileText, on && styles.tileTextOn]}>{blockLabel(key)}</Text>
                         </Pressable>
                       );
                     })}
@@ -727,7 +730,7 @@ function FilterPage({
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: on }}
                       >
-                        <Text style={[styles.dayText, on && styles.dayTextOn]}>{t(name)}</Text>
+                        <Text maxFontSizeMultiplier={FONT_CAP} style={[styles.dayText, on && styles.dayTextOn]}>{t(name)}</Text>
                       </Pressable>
                     );
                   })}
@@ -831,8 +834,8 @@ function FilterPage({
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: on }}
                   >
-                    <Text style={[styles.tileText, on && styles.tileTextOn]}>{t(x)}</Text>
-                    <Text style={[styles.tileSub, on && styles.tileSubOn]}>{sub}</Text>
+                    <Text maxFontSizeMultiplier={FONT_CAP} style={[styles.tileText, on && styles.tileTextOn]}>{t(x)}</Text>
+                    <Text maxFontSizeMultiplier={FONT_CAP} style={[styles.tileSub, on && styles.tileSubOn]}>{sub}</Text>
                   </Pressable>
                 );
               })}
@@ -872,7 +875,7 @@ function FilterPage({
             style={({ pressed }) => [styles.show, !count && styles.showOff, pressed && { opacity: 0.9 }]}
             accessibilityRole="button"
           >
-            <Text style={styles.showText}>{count ? t('{0} öğretmeni göster', count) : t('Eşleşen öğretmen yok')}</Text>
+            <Text maxFontSizeMultiplier={FONT_CAP} style={styles.showText}>{count ? t('{0} öğretmeni göster', count) : t('Eşleşen öğretmen yok')}</Text>
           </Pressable>
         </View>
       </Animated.View>
@@ -883,7 +886,7 @@ function FilterPage({
 function Pill({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={[styles.pill, on && styles.pillOn]} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
-      <Text style={[styles.pillText, on && styles.pillTextOn]}>{label}</Text>
+      <Text maxFontSizeMultiplier={FONT_CAP} style={[styles.pillText, on && styles.pillTextOn]}>{label}</Text>
     </Pressable>
   );
 }

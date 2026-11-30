@@ -33,7 +33,7 @@ import { confirmAsync, notify } from '../lib/dialogs';
 import { getTeacherCredits, getWithdrawalRequests, summarizeEarnings, type EarningsSummary } from '../lib/earnings';
 import { capitalizeName } from '../lib/displayName';
 import { colors, fonts, radius } from '../lib/theme';
-import Band, { ScrollBand } from './Band';
+import Band, { ScrollBand, useBandFit } from './Band';
 import ReschedulePicker from './ReschedulePicker';
 import TeacherAttendanceBanner from './TeacherAttendanceBanner';
 import TeacherStatusGate, { teacherGate } from './TeacherStatusGate';
@@ -60,6 +60,8 @@ export default function TeacherHome() {
 // answer a student's request, cancel (3 a month, migration_107.sql).
 function ApprovedTeacherHome() {
   const t = useT();
+  // the red band reaches past the header however tall it grows
+  const [bandH, bandLayout] = useBandFit(175);
   const { profile } = useAuth();
   const timeZone = profile?.timezone || 'Europe/Istanbul';
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -315,11 +317,11 @@ function ApprovedTeacherHome() {
         ListHeaderComponent={
           <View style={styles.headerBlock}>
             {/* the red band under the greeting and the three numbers (design A) */}
-            <ScrollBand height={175} inset={20} />
+            <ScrollBand height={bandH} inset={20} />
             <Text style={styles.eyebrow}>{t("ÖĞRETMEN PANELİ · BUGÜN")}</Text>
             <Text style={styles.title}>{t("Merhaba, ")}{capitalizeName(profile?.name).split(' ')[0] || t("Öğretmen")}</Text>
 
-            <View style={styles.statRow}>
+            <View style={styles.statRow} onLayout={bandLayout}>
               <View style={styles.statCard}>
                 <Text style={styles.statValue}>{today.length}</Text>
                 <Text style={styles.statLabel}>{t("Bugünkü ders")}</Text>

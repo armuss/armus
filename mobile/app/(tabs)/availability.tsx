@@ -9,7 +9,7 @@ import { useAuth } from '../../lib/auth';
 import { confirmAsync } from '../../lib/dialogs';
 import { updateOwnProfile } from '../../lib/profile';
 import { supabase } from '../../lib/supabase';
-import Band, { ScrollBand } from '../../components/Band';
+import Band, { ScrollBand, useBandFit } from '../../components/Band';
 import { colors, fonts } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
 
@@ -30,6 +30,8 @@ const WEEKDAYS = [1, 2, 3, 4, 5];
 
 export default function Availability() {
   const t = useT();
+  // the red band reaches past the header however tall it grows
+  const [bandH, bandLayout] = useBandFit(150);
   const { profile } = useAuth();
   const [loading, setLoading] = useState(true);
   const [openDay, setOpenDay] = useState<number | null>(null);
@@ -170,11 +172,17 @@ export default function Availability() {
     <SafeAreaView style={styles.safeRed} edges={['top']}>
       <ScrollView style={styles.list} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* the red band under the title and the quick-fill chips (design A) */}
-        <ScrollBand height={150} />
+        <ScrollBand height={bandH} />
         <Text style={styles.title}>{t("Programım")}</Text>
         <Text style={styles.subtitle}>{t("Öğrenciler sadece buradaki saatlerde ders alabilir. Program her hafta tekrarlanır.")}</Text>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.presets} contentContainerStyle={styles.presetsInner}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.presets}
+          contentContainerStyle={styles.presetsInner}
+          onLayout={bandLayout}
+        >
           <Pressable onPress={() => applyPreset(WEEKDAYS, '19:00', '21:00')} style={styles.preset}>
             <Text style={styles.presetText}>{t("+ Akşamlar 19–22")}</Text>
           </Pressable>

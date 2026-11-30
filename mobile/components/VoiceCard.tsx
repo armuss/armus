@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { formatSeconds, voiceBars } from '../lib/chatMedia';
 import { useT } from '../lib/i18n';
@@ -37,6 +37,10 @@ export default function VoiceCard({ id, url, mine }: { id: string; url: string; 
   const [waveWidth, setWaveWidth] = useState(0);
   const loadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pauseThis = useRef(() => playerRef.current?.pause()).current;
+  // the bubble is 78% of the list (16pt sides) less its own 14pt padding:
+  // a fixed 236 ran 9pt past it on a 320pt phone
+  const { width: screenW } = useWindowDimensions();
+  const cardW = Math.min(236, Math.floor((screenW - 32) * 0.78 - 30));
 
   const duration = status.duration > 0 && Number.isFinite(status.duration) ? status.duration : 0;
   const progress = duration > 0 ? Math.min(1, status.currentTime / duration) : 0;
@@ -99,7 +103,7 @@ export default function VoiceCard({ id, url, mine }: { id: string; url: string; 
   const lit = Math.round(progress * BARS);
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, { width: cardW }]}>
       <View style={styles.top}>
         <Pressable
           onPress={toggle}

@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import Band, { ScrollBand } from '../../components/Band';
+import Band, { ScrollBand, useBandFit } from '../../components/Band';
 import { EMPTY_FILTERS, FilterBar, applyFilters, hasActiveFilters, type Filters } from '../../components/ExploreFilters';
 import { useTeacherActions } from '../../components/TeacherActions';
 import TeacherCard from '../../components/TeacherCard';
@@ -34,6 +34,8 @@ function StudentBrowse() {
   // teachers are in the list, so it says so instead of passing for all
   const [incomplete, setIncomplete] = useState(false);
   const favoritesOnly = filters.favoritesOnly;
+  // the band reaches past the chips however tall the title and search grow
+  const [bandH, bandLayout] = useBandFit(196, 2);
   // the card's trial / lesson and message buttons (as on the profile)
   const actions = useTeacherActions();
   const { refreshTrials } = actions;
@@ -129,7 +131,8 @@ function StudentBrowse() {
         ListHeaderComponent={
           <View>
             {/* the red band reaches under the title, the search and the filter chips */}
-            <ScrollBand height={196} />
+            <ScrollBand height={bandH} />
+            <View onLayout={bandLayout}>
             <View style={styles.head}>
               <Text style={styles.title}>{t("Keşfet")}</Text>
               <Pressable
@@ -144,6 +147,7 @@ function StudentBrowse() {
             </View>
 
             <FilterBar filters={filters} onChange={setFilters} teachers={teachers} favoriteIds={favoriteIds} />
+            </View>
 
             <View style={styles.countRow}>
               <Text style={styles.countText}>{t("{0} öğretmen", filtered.length)}</Text>

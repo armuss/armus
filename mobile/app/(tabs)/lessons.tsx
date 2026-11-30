@@ -15,6 +15,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -201,6 +202,8 @@ type PickerState = {
 
 export default function Lessons() {
   const t = useT();
+  // a 320-359pt phone: the title steps down so the switch beside it fits
+  const narrow = useWindowDimensions().width < 360;
   const { profile } = useAuth();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [disputes, setDisputes] = useState<Dispute[]>([]);
@@ -635,7 +638,9 @@ export default function Lessons() {
     // the content, reaching under the week (design A)
     <SafeAreaView style={styles.safeRed} edges={['top']}>
       <View style={styles.head}>
-        <Text style={styles.title}>{t("Derslerim")}</Text>
+        <Text style={[styles.title, narrow && styles.titleNarrow]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          {t("Derslerim")}
+        </Text>
         <View style={styles.seg}>
           {(
             [
@@ -925,8 +930,9 @@ const styles = StyleSheet.create({
   // the status bar and title row are plain red; the list paints the ground and carries the band
   safeRed: { flex: 1, backgroundColor: colors.red },
   list: { flex: 1, backgroundColor: colors.bg },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12 },
-  title: { fontFamily: fonts.display, fontSize: 26, color: colors.onRed, letterSpacing: -0.8 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12 },
+  title: { flexShrink: 1, fontFamily: fonts.display, fontSize: 26, color: colors.onRed, letterSpacing: -0.8 },
+  titleNarrow: { fontSize: 21 },
   // on the red band: a see-through cream switch, the open side in cream
   seg: {
     flexDirection: 'row',

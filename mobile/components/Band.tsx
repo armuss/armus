@@ -1,8 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
-import { useCallback } from 'react';
-import { StyleSheet } from 'react-native';
+import { useCallback, useState } from 'react';
+import { StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { bandGradient } from '../lib/theme';
@@ -52,6 +52,23 @@ export function ScrollBand({ height = 120, inset = 16, fade = 130 }: { height?: 
       style={[styles.scroll, { top: -above, left: -inset, right: -inset, height: total }]}
     />
   );
+}
+
+/**
+ * The band's height for a header that can grow - a narrow phone (320pt)
+ * or the phone's larger text setting wraps its title and pushed the last
+ * line down into the fade, white text on a blush. `min` is the height as
+ * designed; it grows when the last thing on the band ends lower. Put the
+ * returned onLayout on that last thing (a child of the same parent as
+ * the band).
+ */
+export function useBandFit(min: number, below = 12) {
+  const [bottom, setBottom] = useState(0);
+  const onLayout = useCallback((e: LayoutChangeEvent) => {
+    const end = e.nativeEvent.layout.y + e.nativeEvent.layout.height;
+    setBottom((b) => (Math.abs(b - end) > 1 ? end : b));
+  }, []);
+  return [Math.max(min, Math.round(bottom + below)), onLayout] as const;
 }
 
 /** light status bar text while this screen is in front (it sits on red) */

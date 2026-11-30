@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Share, StyleSheet, Text, View, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ScrollBand } from '../components/Band';
+import { ScrollBand, useBandFit } from '../components/Band';
 import SimpleHeader from '../components/SimpleHeader';
 import { useAuth } from '../lib/auth';
 import { getReferralRewardCount, referralLink } from '../lib/referrals';
@@ -19,6 +19,8 @@ const STEPS: [string, string][] = [
 /** Arkadaşını davet et: the website's referral programme (referral.html) in the app. */
 export default function Referral() {
   const t = useT();
+  // the red band reaches past the header however tall it grows
+  const [bandH, bandLayout] = useBandFit(150);
   const { profile } = useAuth();
   // null: still loading, or the count couldn't be read (shown as "–")
   const [rewards, setRewards] = useState<number | null>(null);
@@ -41,8 +43,8 @@ export default function Referral() {
     <SafeAreaView style={styles.safeRed} edges={['top']}>
       <SimpleHeader title={t("Arkadaşını davet et")} />
       <ScrollView style={styles.list} contentContainerStyle={styles.content}>
-        <ScrollBand height={150} />
-        <View style={styles.hero}>
+        <ScrollBand height={bandH} />
+        <View style={styles.hero} onLayout={bandLayout}>
           <View style={styles.giftIcon}>
             <Ionicons name="gift" size={30} color={colors.red} />
           </View>
