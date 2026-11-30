@@ -1212,7 +1212,8 @@ create table messages (
   -- risk (armusSafeUrl builds an <img>/<video> src straight from this),
   -- same fix.
   attachment_url text check (attachment_url is null or (attachment_url ~ '^https://' and attachment_url !~ '[\s"''<>`]')),
-  attachment_type text check (attachment_type in ('image', 'video', 'audio')),
+  -- 'file': a PDF (migration_138.sql)
+  attachment_type text constraint messages_attachment_type_check check (attachment_type in ('image', 'video', 'audio', 'file')),
   -- vestigial: an earlier "Düzelt Beni" feature let a teacher attach a
   -- correction to a student's message this way; removed from the UI
   -- (see enforce_message_edit_rules below - only the sender can ever
@@ -3085,7 +3086,8 @@ create policy "confidence_checkins_delete_own"
 insert into storage.buckets (id, name, public, allowed_mime_types, file_size_limit)
 values (
   'chat-attachments', 'chat-attachments', true,
-  array['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime', 'audio/webm', 'audio/mpeg', 'audio/mp4', 'audio/ogg'],
+  -- application/pdf: a PDF sent in a chat (migration_138.sql)
+  array['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime', 'audio/webm', 'audio/mpeg', 'audio/mp4', 'audio/ogg', 'application/pdf'],
   26214400 -- 25MB
 )
 on conflict (id) do update set

@@ -58,7 +58,7 @@ export default function TeacherReportSheet({ visible, teacherId, teacherName, re
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.shade} onPress={onClose} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView behavior="padding">
         <View style={styles.sheet}>
           <View style={styles.grab} />
           {sent ? (

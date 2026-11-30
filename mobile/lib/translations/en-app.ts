@@ -946,4 +946,22 @@ export const EN_APP: Record<string, string | [string, string]> = {
   'Ayarları aç': 'Open settings',
   'Kayıt başlatılamadı.': "Recording couldn't start.",
   'Profili aç': 'Open profile',
+  // chat: sending files (design 3)
+  'Kamera': 'Camera',
+  'Galeri': 'Gallery',
+  'Belge': 'Document',
+  'Dosya ekle': 'Attach a file',
+  'Kaldır': 'Remove',
+  '📄 Belge': '📄 Document',
+  'PDF belgesi': 'PDF document',
+  'PDF belgesi · aç': 'PDF document · open',
+  'Videoyu oynat': 'Play the video',
+  'En fazla 5 dosyayı birlikte gönderebilirsin.': 'You can send up to 5 files at once.',
+  "Fotoğraf çekmek için kamera izni gerekiyor. Ayarlar'dan izin verebilirsin.": 'Taking a photo needs camera access. You can allow it in Settings.',
+  'Dosya açılamadı. Tekrar dene.': "The file couldn't be opened. Try again.",
+  'Dosya çok büyük (en fazla {0} MB).': 'The file is too large (up to {0} MB).',
+  'Dosya gönderilemedi. Tekrar dene.': "The file couldn't be sent. Try again.",
+  // chat: the red header (design 3, size B)
+  'Çevrimiçi': 'Online',
+  'Ders al': 'Book',
 };

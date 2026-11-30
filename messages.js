@@ -324,10 +324,28 @@ const ARMUS_CHAT_ATTACHMENT_MIME_TYPES = {
   "audio/mpeg": "audio",
   "audio/mp4": "audio",
   "audio/ogg": "audio",
+  // a PDF (a worksheet, homework) - migration_138.sql
+  "application/pdf": "file",
 };
 
 function armusAttachmentTypeForFile(file) {
   return ARMUS_CHAT_ATTACHMENT_MIME_TYPES[file.type] || null;
+}
+
+// "Ödev Ünite 5.pdf" -> "Odev-Unite-5": letters, digits, - and _ only
+function armusSafeFileName(name) {
+  const map = { ç: "c", Ç: "C", ğ: "g", Ğ: "G", ı: "i", İ: "I", ö: "o", Ö: "O", ş: "s", Ş: "S", ü: "u", Ü: "U" };
+  const ascii = String(name).replace(/\.pdf$/i, "").replace(/[çÇğĞıİöÖşŞüÜ]/g, c => map[c] || c)
+    .replace(/[^A-Za-z0-9_-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+  return (ascii || "Belge").slice(0, 60);
+}
+
+// the shown name of a chat PDF, from its URL
+function armusChatFileName(url) {
+  let last = "";
+  try { last = decodeURIComponent(String(url).split("?")[0].split("/").pop() || ""); } catch (e) { last = ""; }
+  const named = last.includes("--") ? last.slice(last.indexOf("--") + 2) : "";
+  return named || "Belge.pdf";
 }
 
 // Uploads a photo/video/voice-recording file to the chat-attachments
@@ -342,8 +360,11 @@ async function armusUploadChatAttachment(file, conversationId) {
   const type = armusAttachmentTypeForFile(file);
   if (!type) return false;
 
-  const ext = file.name && file.name.includes(".") ? file.name.split(".").pop() : (type === "audio" ? "webm" : "bin");
-  const path = `${conversationId}/${session.id}-${Date.now()}.${ext}`;
+  const ext = file.name && file.name.includes(".") ? file.name.split(".").pop() : (type === "audio" ? "webm" : type === "file" ? "pdf" : "bin");
+  // a PDF keeps its name in its path, after "--", so the chat can show it
+  // (armusChatFileName; the app does the same, mobile/lib/chatMedia.ts)
+  const suffix = type === "file" ? `--${armusSafeFileName(file.name || "")}` : "";
+  const path = `${conversationId}/${session.id}-${Date.now()}${suffix}.${ext}`;
 
   const { error } = await armusSupabase.storage
     .from("chat-attachments")

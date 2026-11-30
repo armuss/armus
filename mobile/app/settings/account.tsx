@@ -111,7 +111,7 @@ export default function AccountSecurity() {
             if (!deleting) setDeleteOpen(false);
           }}
         />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior="padding">
           <View style={styles.sheet}>
             <View style={styles.grab} />
             <Text style={styles.sheetTitle}>{t("Hesabını silmek istediğine emin misin?")}</Text>

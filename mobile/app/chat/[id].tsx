@@ -1,4 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -10,7 +12,6 @@ import {
   Image,
   Keyboard,
   KeyboardAvoidingView,
-  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -20,15 +21,18 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AttachDial, AttachTray, type AttachSource } from '../../components/AttachTray';
 import { useLightStatusBar } from '../../components/Band';
+import ChatHeader, { chatHeaderSpace } from '../../components/ChatHeader';
+import { FileAttachment, PhotoAttachment, VideoAttachment } from '../../components/ChatAttachment';
 import VoiceCard from '../../components/VoiceCard';
 import VoiceRecorder from '../../components/VoiceRecorder';
 import { amIBlockedBy, getBlockedStudents } from '../../lib/blocks';
 import { useAuth } from '../../lib/auth';
-import { uploadVoiceMessage } from '../../lib/chatMedia';
+import { overLimit, uploadChatFile, uploadVoiceMessage, type PendingFile } from '../../lib/chatMedia';
+import { teacherCountry } from '../../lib/countries';
 import { confirmAsync } from '../../lib/dialogs';
 import {
-  attachmentPreviewLabel,
   canDeleteMessage,
   canEditMessage,
   deleteMessage,
@@ -44,7 +48,8 @@ import {
 import { supabase } from '../../lib/supabase';
 import { capitalizeName } from '../../lib/displayName';
 import { colors, fonts, radius } from '../../lib/theme';
-import { getLocale, useT } from '../../lib/i18n';
+import { getLocale, useLang, useT } from '../../lib/i18n';
+import { isTeacherOnline } from '../../lib/teachers';
 
 // "14 Kas 15:30" under each message, like mesajlar.html's formatTime
 function formatMessageTime(iso: string) {
@@ -57,6 +62,7 @@ const OWN_STORAGE = 'https://rwdxubadjbwdsmrmgmkr.supabase.co/storage/v1/object/
 
 export default function Chat() {
   const t = useT();
+  const { lang } = useLang();
   const params = useLocalSearchParams<{
     id: string;
     otherName?: string;
@@ -96,12 +102,37 @@ export default function Chat() {
   const [recorderOpen, setRecorderOpen] = useState(false);
   // a student's teacher: the header opens their profile
   const [otherTeacherId, setOtherTeacherId] = useState<string | null>(null);
+  // what the big header shows about them (masked_profiles, migration_133.sql)
+  const [otherTeacherInfo, setOtherTeacherInfo] = useState<{ country: string | null; lastActiveAt: string | null }>({ country: null, lastActiveAt: null });
+  // reading older messages: the header folds into a thin bar
+  const [scrolledUp, setScrolledUp] = useState(false);
   // the round button is a microphone with nothing typed, "send" with text
   const hasText = !!text.trim();
-  const sendMode = useRef(new Animated.Value(0)).current;
+  // files picked to send (design 3): they wait in a tray above the box
+  const [dialOpen, setDialOpen] = useState(false);
+  const [pending, setPending] = useState<PendingFile[]>([]);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [failedKeys, setFailedKeys] = useState<string[]>([]);
+  const hasContent = hasText || pending.length > 0;
+  // The round button's icon comes straight from what's in the box - a
+  // microphone, or an arrow once there's something to send. It used to be
+  // two icons cross-faded by an animation; on a phone that animation could
+  // stay on "arrow" after a message went (the icons were swapped for a
+  // spinner meanwhile), and the microphone was gone. Now the animation is
+  // only a small pop when the icon changes.
+  const sendIcon: 'mic' | 'arrow-up' | 'checkmark' = editingId ? 'checkmark' : hasContent ? 'arrow-up' : 'mic';
+  const iconPop = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    Animated.spring(sendMode, { toValue: hasText || editingId ? 1 : 0, friction: 6, tension: 160, useNativeDriver: Platform.OS !== 'web' }).start();
-  }, [hasText, editingId, sendMode]);
+    iconPop.setValue(0.6);
+    Animated.spring(iconPop, { toValue: 1, friction: 5, tension: 180, useNativeDriver: false }).start();
+  }, [sendIcon, iconPop]);
+  const clipTurn = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(clipTurn, { toValue: dialOpen ? 1 : 0, friction: 7, tension: 160, useNativeDriver: false }).start();
+  }, [dialOpen, clipTurn]);
+  const headerSpace = chatHeaderSpace(!!otherTeacherId) + 12;
+  // the message box's height: the attach buttons rise from just above it
+  const [composerHeight, setComposerHeight] = useState(84);
   useLightStatusBar();
 
   useEffect(() => {
@@ -128,6 +159,9 @@ export default function Chat() {
           return [...data, ...prev.filter((m) => !ids.has(m.id) && m.createdAt > last)];
         });
         markMessagesRead(id, myId);
+        // once more, straight to the newest message, after the first layout
+        // (the animated jump could stop short while pictures loaded)
+        setTimeout(() => listRef.current?.scrollToEnd({ animated: false }), 350);
       });
     }
     loadRef.current = () => {
@@ -202,13 +236,14 @@ export default function Chat() {
         // already short, "Ayşe Y.") - not as the link says
         supabase
           .from('masked_profiles')
-          .select('name, photo_url, role, status')
+          .select('name, photo_url, role, status, country, last_active_at')
           .eq('id', otherId)
           .maybeSingle()
           .then(({ data: person }) => {
             if (!person) return;
             // only an approved teacher has a profile page to open
             setOtherTeacherId(profile.role === 'student' && person.role === 'teacher' && person.status === 'approved' ? otherId : null);
+            setOtherTeacherInfo({ country: person.country || null, lastActiveAt: person.last_active_at || null });
             setOther({
               name: person.name || undefined,
               photo: typeof person.photo_url === 'string' && /^https:\/\//i.test(person.photo_url) ? person.photo_url : undefined,
@@ -232,9 +267,26 @@ export default function Chat() {
       });
   }, [id, profile]);
 
+  // until when the list's scroll events are its own jump to the newest
+  // message, not the user's: those never fold the header
+  const autoScrollUntil = useRef(0);
   const scrollToEnd = useCallback(() => {
+    // jumping to the newest message: the header opens with it
+    autoScrollUntil.current = Date.now() + 900;
+    setScrolledUp(false);
     requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
   }, []);
+
+  // folds a little way up from the newest message, opens right at it
+  function trackScroll(e: { nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } } }) {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    const fromEnd = contentSize.height - layoutMeasurement.height - contentOffset.y;
+    if (Date.now() < autoScrollUntil.current) {
+      if (fromEnd <= 24) setScrolledUp(false);
+      return;
+    }
+    setScrolledUp((was) => (was ? fromEnd > 24 : fromEnd > 140));
+  }
 
   useEffect(() => {
     if (messages.length) scrollToEnd();
@@ -340,16 +392,100 @@ export default function Chat() {
     return true;
   }
 
+  // Kamera / Galeri / Belge: what was picked goes into the tray
+  async function pickFrom(source: AttachSource) {
+    setDialOpen(false);
+    const room = 5 - pending.length;
+    if (room <= 0) {
+      setWarning(t("En fazla 5 dosyayı birlikte gönderebilirsin."));
+      return;
+    }
+    const picked: PendingFile[] = [];
+    const stamp = Date.now();
+    try {
+      if (source === 'document') {
+        const res = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true, multiple: false });
+        if (res.canceled) return;
+        res.assets.forEach((a, i) =>
+          picked.push({ key: `${stamp}-${i}`, kind: 'file', uri: a.uri, name: a.name || 'Belge.pdf', mimeType: a.mimeType || 'application/pdf', size: a.size ?? undefined })
+        );
+      } else {
+        if (source === 'camera') {
+          const permission = await ImagePicker.requestCameraPermissionsAsync();
+          if (!permission.granted) {
+            setWarning(t("Fotoğraf çekmek için kamera izni gerekiyor. Ayarlar'dan izin verebilirsin."));
+            return;
+          }
+        }
+        const options: ImagePicker.ImagePickerOptions = {
+          mediaTypes: ['images', 'videos'],
+          quality: 1,
+          videoMaxDuration: 180,
+          // an iPhone's HEIC / HEVC as JPEG / H.264, which every browser shows
+          preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+        };
+        const res =
+          source === 'camera'
+            ? await ImagePicker.launchCameraAsync(options)
+            : await ImagePicker.launchImageLibraryAsync({ ...options, allowsMultipleSelection: true, selectionLimit: room });
+        if (res.canceled) return;
+        res.assets.forEach((a, i) =>
+          picked.push({
+            key: `${stamp}-${i}`,
+            kind: a.type === 'video' ? 'video' : 'image',
+            uri: a.uri,
+            name: a.fileName || (a.type === 'video' ? 'video.mp4' : 'foto.jpg'),
+            mimeType: a.mimeType || (a.type === 'video' ? 'video/mp4' : 'image/jpeg'),
+            size: a.fileSize,
+            duration: a.duration ? a.duration / 1000 : undefined,
+            width: a.width,
+            height: a.height,
+          })
+        );
+      }
+    } catch {
+      setWarning(t("Dosya açılamadı. Tekrar dene."));
+      return;
+    }
+    // a video over 25MB, a photo over 8MB, a PDF over 10MB: said now, not after waiting for the upload
+    const tooBig = picked.find((f) => overLimit(f));
+    if (tooBig) setWarning(t("Dosya çok büyük (en fazla {0} MB).", overLimit(tooBig) ?? 0));
+    else setWarning(null);
+    const fits = picked.filter((f) => !overLimit(f)).slice(0, room);
+    if (fits.length) setPending((prev) => [...prev, ...fits]);
+  }
+
+  // the tray's files one by one, each as its own message; what's left stays
+  async function sendFiles(): Promise<boolean> {
+    if (!profile) return false;
+    for (const f of pending) {
+      setBusyKey(f.key);
+      const up = await uploadChatFile(id, profile.id, f);
+      const result = up && up !== 'too_big' ? await sendMessage(id, profile.id, '', up) : null;
+      if (!result || result === 'blocked') {
+        setBusyKey(null);
+        setFailedKeys((prev) => (prev.includes(f.key) ? prev : [...prev, f.key]));
+        setWarning(up === 'too_big' ? t("Dosya çok büyük (en fazla {0} MB).", overLimit(f) ?? 0) : t("Dosya gönderilemedi. Tekrar dene."));
+        return false;
+      }
+      setMessages((prev) => (prev.some((m) => m.id === result.id) ? prev : [...prev, result]));
+      setPending((prev) => prev.filter((p) => p.key !== f.key));
+      setFailedKeys((prev) => prev.filter((k) => k !== f.key));
+    }
+    setBusyKey(null);
+    return true;
+  }
+
   async function handleSend() {
     const body = text.trim();
-    if (!body || !profile || sending || blockedByTeacher) return;
+    if ((!body && !pending.length) || !profile || sending || blockedByTeacher) return;
 
     if (editingId) {
-      await saveEdit(editingId, body);
+      if (body) await saveEdit(editingId, body);
       return;
     }
 
-    if (!canShareContact && messageViolatesContactPolicy(body)) {
+    if (body && !canShareContact && messageViolatesContactPolicy(body)) {
       setWarning(
         t("Bu mesaj gönderilemedi: telefon numarası, e-posta veya WhatsApp/Instagram gibi platform dışı iletişim bilgisi paylaşımı, resmi bir ders rezervasyonu olana kadar yasak. Lütfen yazışmaya ARMUS üzerinden devam et.")
       );
@@ -357,8 +493,17 @@ export default function Chat() {
     }
 
     setWarning(null);
-    setText('');
     setSending(true);
+    // the files first, then the text that went with them
+    if (pending.length && !(await sendFiles())) {
+      setSending(false);
+      return;
+    }
+    if (!body) {
+      setSending(false);
+      return;
+    }
+    setText('');
     const result = await sendMessage(id, profile.id, body);
     setSending(false);
 
@@ -377,31 +522,6 @@ export default function Chat() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable onPress={goBack} style={styles.backBtn} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("Geri")}>
-          <Text style={styles.backText}>←</Text>
-        </Pressable>
-        {/* a student's teacher: the photo and name open the teacher's profile */}
-        <Pressable
-          onPress={otherTeacherId ? () => router.push(`/teacher/${otherTeacherId}`) : undefined}
-          disabled={!otherTeacherId}
-          style={({ pressed }) => [styles.headerWho, pressed && { opacity: 0.75 }]}
-          accessibilityRole={otherTeacherId ? 'button' : undefined}
-          accessibilityHint={otherTeacherId ? t("Profili aç") : undefined}
-        >
-          {otherPhoto ? (
-            <Image source={{ uri: otherPhoto }} style={styles.headerAvatar} />
-          ) : (
-            <View style={[styles.headerAvatar, styles.headerAvatarFallback]}>
-              <Text style={styles.headerAvatarInitial}>{(otherName?.[0] || '?').toUpperCase()}</Text>
-            </View>
-          )}
-          <Text style={styles.headerName} numberOfLines={1}>
-            {capitalizeName(otherName) || t("Kullanıcı")}
-          </Text>
-          {!!otherTeacherId && <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.75)" />}
-        </Pressable>
-      </View>
 
       {/* no keyboardVerticalOffset: this view's own layout already starts
           below the header (its parent sits at the top of the screen), and
@@ -412,10 +532,29 @@ export default function Chat() {
           resized, the view no longer overlaps the keyboard and nothing
           is added. */}
       <KeyboardAvoidingView style={styles.body} behavior="padding">
+        {/* over the list, not above it: folding it never moves the list */}
+        <ChatHeader
+          name={capitalizeName(otherName) || t("Kullanıcı")}
+          photo={otherPhoto}
+          compact={keyboardOpen || scrolledUp || dialOpen}
+          onBack={goBack}
+          teacher={
+            otherTeacherId
+              ? {
+                  country: teacherCountry(otherTeacherInfo.country, lang),
+                  online: isTeacherOnline({ lastActiveAt: otherTeacherInfo.lastActiveAt }),
+                  onProfile: () => router.push(`/teacher/${otherTeacherId}`),
+                  // no lesson together yet: the trial
+                  onBook: () => router.push({ pathname: '/booking/[id]', params: { id: otherTeacherId, type: canShareContact ? 'lesson' : 'trial' } }),
+                  onLessons: () => router.push('/(tabs)/lessons'),
+                }
+              : null
+          }
+        />
         {loading && !messages.length ? (
-          <ActivityIndicator color={colors.red} style={{ marginTop: 40 }} />
+          <ActivityIndicator color={colors.petrol} style={{ marginTop: headerSpace + 28 }} />
         ) : loadError && !messages.length ? (
-          <View style={styles.errorBox}>
+          <View style={[styles.errorBox, { paddingTop: headerSpace + 36 }]}>
             <Text style={styles.errorText}>{t("Mesajlar yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.")}</Text>
             <Pressable onPress={() => loadRef.current()} style={styles.retryBtn} accessibilityRole="button">
               <Text style={styles.retryText}>{t("Tekrar dene")}</Text>
@@ -427,8 +566,15 @@ export default function Chat() {
             ref={listRef}
             data={messages}
             keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[styles.listContent, { paddingTop: headerSpace }]}
             onContentSizeChange={scrollToEnd}
+            scrollEventThrottle={64}
+            onScroll={trackScroll}
+            onScrollBeginDrag={() => {
+              autoScrollUntil.current = 0;
+            }}
+            onScrollEndDrag={trackScroll}
+            onMomentumScrollEnd={trackScroll}
             renderItem={({ item }) => {
               const isMine = item.senderId === profile?.id;
               if (item.deletedAt) {
@@ -453,23 +599,14 @@ export default function Chat() {
                     accessibilityHint={hasActions ? t("Düzenlemek veya silmek için basılı tut") : undefined}
                     style={({ pressed }) => [styles.bubble, isMine ? styles.bubbleMine : styles.bubbleTheirs, pressed && hasActions && { opacity: 0.8 }, editingId === item.id && styles.bubbleEditing]}
                   >
-                    {/* a photo shows here, a voice message plays here (design 3),
-                        a video opens in the browser */}
-                    {item.attachmentUrl && item.attachmentType === 'image' && (
-                      <Pressable onPress={() => Linking.openURL(item.attachmentUrl!).catch(() => {})} accessibilityLabel={attachmentPreviewLabel('image')}>
-                        <Image source={{ uri: item.attachmentUrl }} style={styles.attachmentImage} resizeMode="cover" />
-                      </Pressable>
-                    )}
+                    {/* a photo or video opens full screen, a voice message
+                        plays here (design 3), a PDF opens in the browser */}
+                    {item.attachmentUrl && item.attachmentType === 'image' && <PhotoAttachment url={item.attachmentUrl} />}
                     {item.attachmentUrl && item.attachmentType === 'audio' && (
                       <VoiceCard id={item.id} url={item.attachmentUrl} mine={isMine} />
                     )}
-                    {item.attachmentUrl && item.attachmentType === 'video' && (
-                      <Pressable onPress={() => Linking.openURL(item.attachmentUrl!).catch(() => {})} hitSlop={6}>
-                        <Text style={[styles.bubbleText, styles.attachmentLink, isMine && styles.bubbleTextMine]}>
-                          {attachmentPreviewLabel(item.attachmentType)}
-                        </Text>
-                      </Pressable>
-                    )}
+                    {item.attachmentUrl && item.attachmentType === 'video' && <VideoAttachment url={item.attachmentUrl} />}
+                    {item.attachmentUrl && item.attachmentType === 'file' && <FileAttachment url={item.attachmentUrl} mine={isMine} />}
                     {!!item.body && (
                       <Text style={[styles.bubbleText, isMine && styles.bubbleTextMine, !!item.attachmentUrl && { marginTop: 6 }]}>{item.body}</Text>
                     )}
@@ -490,6 +627,15 @@ export default function Chat() {
 
         {warning && <Text style={styles.warning}>{warning}</Text>}
 
+        {/* the attach buttons, over the conversation down to the message box:
+            inside a layer this big, not hanging out of the box (Android takes
+            no touches outside a view's own frame - they showed there but
+            couldn't be tapped) */}
+        <View style={[styles.dialLayer, { bottom: composerHeight }]} pointerEvents={dialOpen ? 'box-none' : 'none'}>
+          {dialOpen && <Pressable style={styles.veil} onPress={() => setDialOpen(false)} accessibilityRole="button" accessibilityLabel={t("Kapat")} />}
+          <AttachDial open={dialOpen} onPick={pickFrom} />
+        </View>
+
         {editingId && (
           <View style={styles.editBar}>
             <Text style={styles.editBarText}>{t("Mesajı düzenliyorsun")}</Text>
@@ -499,8 +645,30 @@ export default function Chat() {
           </View>
         )}
 
+        <View style={styles.composer} onLayout={(e) => setComposerHeight(e.nativeEvent.layout.height)}>
+        <AttachTray files={pending} busyKey={busyKey} failedKeys={failedKeys} onRemove={(key) => {
+          setPending((prev) => prev.filter((f) => f.key !== key));
+          setFailedKeys((prev) => prev.filter((k) => k !== key));
+        }} />
         <View style={[styles.inputRow, { paddingBottom: keyboardOpen ? 10 : Math.max(14, insets.bottom + 6) }]}>
           <View style={styles.field}>
+            {!editingId && (
+              <Pressable
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setDialOpen((v) => !v);
+                }}
+                disabled={blockedByTeacher || sending}
+                style={styles.clip}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={t("Dosya ekle")}
+              >
+                <Animated.View style={{ transform: [{ rotate: clipTurn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] }) }] }}>
+                  <Ionicons name="attach" size={24} color={dialOpen ? colors.red : colors.champagneText} style={{ transform: [{ rotate: '45deg' }] }} />
+                </Animated.View>
+              </Pressable>
+            )}
             <TextInput
               value={text}
               onChangeText={setText}
@@ -513,41 +681,21 @@ export default function Chat() {
           </View>
           {/* nothing typed: the microphone (a voice message); text: send */}
           <Pressable
-            onPress={hasText || editingId ? handleSend : () => setRecorderOpen(true)}
+            onPress={hasContent || editingId ? handleSend : () => setRecorderOpen(true)}
             disabled={sending || blockedByTeacher || (!!editingId && !hasText)}
             style={({ pressed }) => [styles.roundBtn, (sending || blockedByTeacher) && styles.sendBtnDisabled, pressed && styles.roundBtnPressed]}
             accessibilityRole="button"
-            accessibilityLabel={editingId ? t("Kaydet") : hasText ? t("Gönder") : t("Sesli mesaj kaydet")}
+            accessibilityLabel={editingId ? t("Kaydet") : hasContent ? t("Gönder") : t("Sesli mesaj kaydet")}
           >
             {sending ? (
               <ActivityIndicator color={colors.onRed} />
             ) : (
-              <>
-                <Animated.View
-                  style={[
-                    styles.roundIcon,
-                    {
-                      opacity: sendMode.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' }),
-                      transform: [{ translateY: sendMode.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }],
-                    },
-                  ]}
-                >
-                  <Ionicons name="mic" size={22} color={colors.onRed} />
-                </Animated.View>
-                <Animated.View
-                  style={[
-                    styles.roundIcon,
-                    {
-                      opacity: sendMode.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
-                      transform: [{ translateY: sendMode.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
-                    },
-                  ]}
-                >
-                  <Ionicons name={editingId ? 'checkmark' : 'arrow-up'} size={23} color={colors.onRed} />
-                </Animated.View>
-              </>
+              <Animated.View style={{ transform: [{ scale: iconPop }] }}>
+                <Ionicons name={sendIcon} size={sendIcon === 'mic' ? 22 : 23} color={colors.onRed} />
+              </Animated.View>
             )}
           </Pressable>
+        </View>
         </View>
       </KeyboardAvoidingView>
 
@@ -557,58 +705,16 @@ export default function Chat() {
 }
 
 const styles = StyleSheet.create({
-  // the status bar and the header are red (design A); the conversation sits on the ground
+  // the status bar runs into the petrol header; the conversation sits on the ground
   screen: {
     flex: 1,
-    backgroundColor: colors.red,
+    backgroundColor: colors.petrol,
   },
   body: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backBtn: {
-    paddingRight: 4,
-  },
-  backText: {
-    fontSize: 20,
-    color: colors.onRed,
-  },
-  headerAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 2,
-    borderColor: colors.cream,
-    backgroundColor: colors.champagne,
-  },
-  headerAvatarFallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerAvatarInitial: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 14,
-    color: colors.red,
-  },
-  headerWho: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  headerName: {
-    flexShrink: 1,
-    fontFamily: fonts.bodyExtraBold,
-    fontSize: 16,
-    color: colors.onRed,
-  },
   listContent: {
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    // paddingTop: the header's height, set where it's used
+    paddingBottom: 14,
     flexGrow: 1,
   },
   row: {
@@ -681,16 +787,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.goldText,
   },
-  attachmentImage: {
-    width: 200,
-    height: 200,
-    borderRadius: radius.md,
-    backgroundColor: colors.panel2,
-  },
-  attachmentLink: {
-    fontFamily: fonts.bodyBold,
-    textDecorationLine: 'underline',
-  },
   time: {
     fontFamily: fonts.body,
     fontSize: 10.5,
@@ -752,19 +848,49 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 14,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSoft,
     backgroundColor: colors.panel,
   },
-  // design 3: a soft field, and the round red button next to it
+  // the tray and the box, with the attach buttons rising above them
+  composer: {
+    zIndex: 3,
+    backgroundColor: colors.panel,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+  },
+  dialLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 5,
+  },
+  veil: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(255,255,255,0.6)',
+    zIndex: 2,
+  },
+  // design 3: a soft field with the paperclip, and the round red button next to it
   field: {
     flex: 1,
     minHeight: 48,
     borderRadius: 24,
     backgroundColor: '#f4f4f6',
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+  },
+  clip: {
+    width: 42,
+    height: 48,
+    alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: 2,
   },
   input: {
+    flex: 1,
     minHeight: 48,
     maxHeight: 120,
     paddingHorizontal: 16,
@@ -784,9 +910,6 @@ const styles = StyleSheet.create({
   },
   roundBtnPressed: {
     transform: [{ scale: 0.93 }],
-  },
-  roundIcon: {
-    position: 'absolute',
   },
   sendBtnDisabled: {
     opacity: 0.5,
