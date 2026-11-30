@@ -83,6 +83,11 @@ export const fonts = {
   bodySemibold: 'Inter_600SemiBold',
   bodyBold: 'Inter_700Bold',
   bodyExtraBold: 'Inter_800ExtraBold',
+  // Inter Tight: the narrower cut for big names and figures (the teacher
+  // profile's name, its stats row and buttons)
+  tight: 'InterTight_800ExtraBold',
+  tightBold: 'InterTight_700Bold',
+  tightSemibold: 'InterTight_600SemiBold',
 };
 
 export const radius = {

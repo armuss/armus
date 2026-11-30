@@ -91,11 +91,12 @@ export default function TeacherVideo({
 const styles = StyleSheet.create({
   box: { overflow: 'hidden', backgroundColor: '#161616' },
   cover: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.18)' },
+  // the profile's square-ish play button (teacher profile design B)
   play: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    backgroundColor: colors.cream,
+    width: 58,
+    height: 58,
+    borderRadius: 14,
+    backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
