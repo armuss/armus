@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   AppState,
   FlatList,
@@ -18,6 +18,8 @@ import {
   Text,
   TextInput,
   View,
+  type PressableInstance,
+  type TextInputInstance,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -25,6 +27,7 @@ import { AttachDial, AttachTray, type AttachSource } from '../../components/Atta
 import { useLightStatusBar } from '../../components/Band';
 import ChatHeader, { chatHeaderSpace } from '../../components/ChatHeader';
 import { FileAttachment, PhotoAttachment, VideoAttachment } from '../../components/ChatAttachment';
+import MessageMenu, { type MenuAction } from '../../components/MessageMenu';
 import VoiceCard from '../../components/VoiceCard';
 import VoiceRecorder from '../../components/VoiceRecorder';
 import { amIBlockedBy, getBlockedStudents } from '../../lib/blocks';
@@ -33,6 +36,12 @@ import { overLimit, uploadChatFile, uploadVoiceMessage, type PendingFile } from 
 import { teacherCountry } from '../../lib/countries';
 import { confirmAsync } from '../../lib/dialogs';
 import {
+  attachmentPreviewLabel,
+  getReactions,
+  removeReaction,
+  setReaction,
+  subscribeToReactions,
+  type Reaction,
   canDeleteMessage,
   canEditMessage,
   deleteMessage,
@@ -100,6 +109,15 @@ export default function Chat() {
   const listRef = useRef<FlatList<Message>>(null);
   // the voice-message panel (design 3)
   const [recorderOpen, setRecorderOpen] = useState(false);
+  // a held message (design 2): the menu, the answer being written, the reactions
+  const [menu, setMenu] = useState<{ item: Message; anchor: { x: number; y: number; width: number; height: number } } | null>(null);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
+  const bubbleRefs = useRef<Record<string, PressableInstance | null>>({});
+  // the answered message, briefly outlined after jumping to it
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   // a student's teacher: the header opens their profile
   const [otherTeacherId, setOtherTeacherId] = useState<string | null>(null);
   // what the big header shows about them (masked_profiles, migration_133.sql)
@@ -159,6 +177,9 @@ export default function Chat() {
           return [...data, ...prev.filter((m) => !ids.has(m.id) && m.createdAt > last)];
         });
         markMessagesRead(id, myId);
+        getReactions(id).then((list) => {
+          if (active) setReactions(list);
+        });
         // once more, straight to the newest message, after the first layout
         // (the animated jump could stop short while pictures loaded)
         setTimeout(() => listRef.current?.scrollToEnd({ animated: false }), 350);
@@ -181,6 +202,12 @@ export default function Chat() {
       (messageId) => setMessages((prev) => prev.filter((m) => m.id !== messageId))
     );
 
+    const reactionsChannel = subscribeToReactions(id, () => {
+      getReactions(id).then((list) => {
+        if (active) setReactions(list);
+      });
+    });
+
     // the live connection drops while the app is in the background, and
     // whatever arrived meanwhile never showed up in the open chat - read
     // the conversation again when the app comes back
@@ -192,6 +219,7 @@ export default function Chat() {
       active = false;
       appState.remove();
       supabase.removeChannel(channel);
+      supabase.removeChannel(reactionsChannel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, profile?.id]);
@@ -292,27 +320,82 @@ export default function Chat() {
     if (messages.length) scrollToEnd();
   }, [messages.length, scrollToEnd]);
 
-  // long-press on your own message: edit (15 minutes; an admin any
-  // time) or delete
-  function openMessageActions(item: Message) {
-    const editable = canEditMessage(item, profile?.id, isAdmin);
-    const deletable = canDeleteMessage(item, profile?.id);
-    if (!editable && !deletable) return;
-    if (Platform.OS === 'web') {
-      if (deletable) handleDelete(item);
-      return;
+  // Holding a message (design 2): the menu over the frosted conversation.
+  // Any message that isn't deleted - your own also gets Düzenle / Sil.
+  function openMenu(item: Message) {
+    const node = bubbleRefs.current[item.id];
+    if (!node) return;
+    Keyboard.dismiss();
+    node.measureInWindow((x, y, width, height) => setMenu({ item, anchor: { x, y, width, height } }));
+  }
+
+  function menuActions(item: Message): MenuAction[] {
+    const list: MenuAction[] = [];
+    if (!blockedByTeacher) list.push({ key: 'reply', label: t("Yanıtla"), icon: 'arrow-undo-outline' });
+    if (item.body) list.push({ key: 'copy', label: t("Kopyala"), icon: 'copy-outline' });
+    if (canEditMessage(item, profile?.id, isAdmin)) list.push({ key: 'edit', label: t("Düzenle"), icon: 'create-outline' });
+    if (canDeleteMessage(item, profile?.id)) list.push({ key: 'delete', label: t("Sil"), icon: 'trash-outline', destructive: true });
+    return list;
+  }
+
+  function onMenuAction(item: Message, key: string) {
+    if (key === 'reply') {
+      setEditingId(null);
+      setReplyTo(item);
+      setTimeout(() => inputRef.current?.focus(), 50);
+    } else if (key === 'copy') {
+      Clipboard.setStringAsync(item.body)
+        .then(() => showToast(t("Kopyalandı")))
+        .catch(() => {});
+    } else if (key === 'edit') {
+      setReplyTo(null);
+      startEdit(item);
+    } else if (key === 'delete') {
+      handleDelete(item);
     }
-    Alert.alert(
-      t("Mesaj"),
-      undefined,
-      [
-        ...(editable ? [{ text: t("Düzenle"), onPress: () => startEdit(item) }] : []),
-        // the confirmation is a second alert: let this one close first
-        ...(deletable ? [{ text: t("Sil"), style: 'destructive' as const, onPress: () => setTimeout(() => handleDelete(item), 300) }] : []),
-        { text: t("Vazgeç"), style: 'cancel' as const },
-      ],
-      { cancelable: true }
-    );
+  }
+
+  function showToast(text: string) {
+    setToast(text);
+    setTimeout(() => setToast((now) => (now === text ? null : now)), 1500);
+  }
+
+  // one emoji per person: the same one again takes it back
+  async function toggleReaction(messageId: string, emoji: string) {
+    if (!profile || blockedByTeacher) return;
+    const myId = profile.id;
+    const before = reactions;
+    const mine = before.find((r) => r.messageId === messageId && r.userId === myId);
+    const removing = mine?.emoji === emoji;
+    setReactions([...before.filter((r) => !(r.messageId === messageId && r.userId === myId)), ...(removing ? [] : [{ messageId, userId: myId, emoji }])]);
+    const ok = removing ? await removeReaction(messageId, myId) : await setReaction(messageId, myId, emoji);
+    if (!ok) {
+      setReactions(before);
+      setWarning(t("Tepki gönderilemedi. Tekrar dene."));
+    }
+  }
+
+  // the answer being written goes with the next message sent, once
+  function takeReply(): string | null {
+    const replyId = replyTo?.id ?? null;
+    if (replyId) setReplyTo(null);
+    return replyId;
+  }
+
+  // a message in one line: its text, or what it is
+  function snippetOf(m: Message) {
+    if (m.deletedAt) return t("Bu mesaj silindi");
+    return m.body || attachmentPreviewLabel(m.attachmentType);
+  }
+
+  // tapping a quote: to the answered message, outlined for a moment
+  function jumpTo(messageId: string) {
+    const index = messages.findIndex((m) => m.id === messageId);
+    if (index < 0) return;
+    autoScrollUntil.current = 0;
+    listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.35 });
+    setFlashId(messageId);
+    setTimeout(() => setFlashId((now) => (now === messageId ? null : now)), 1400);
   }
 
   function startEdit(item: Message) {
@@ -385,7 +468,7 @@ export default function Chat() {
     if (!profile || blockedByTeacher) return false;
     const url = await uploadVoiceMessage(id, profile.id, uri);
     if (!url) return false;
-    const result = await sendMessage(id, profile.id, '', { url, type: 'audio' });
+    const result = await sendMessage(id, profile.id, '', { url, type: 'audio' }, takeReply());
     if (!result || result === 'blocked') return false;
     setWarning(null);
     setMessages((prev) => (prev.some((m) => m.id === result.id) ? prev : [...prev, result]));
@@ -461,7 +544,10 @@ export default function Chat() {
     for (const f of pending) {
       setBusyKey(f.key);
       const up = await uploadChatFile(id, profile.id, f);
-      const result = up && up !== 'too_big' ? await sendMessage(id, profile.id, '', up) : null;
+      // an answer goes with the text, or with the first file when there's none
+      const replyId = !text.trim() && f === pending[0] ? replyTo?.id ?? null : null;
+      const result = up && up !== 'too_big' ? await sendMessage(id, profile.id, '', up, replyId) : null;
+      if (replyId && result && result !== 'blocked') setReplyTo(null);
       if (!result || result === 'blocked') {
         setBusyKey(null);
         setFailedKeys((prev) => (prev.includes(f.key) ? prev : [...prev, f.key]));
@@ -504,7 +590,9 @@ export default function Chat() {
       return;
     }
     setText('');
-    const result = await sendMessage(id, profile.id, body);
+    const replyId = replyTo?.id ?? null;
+    const result = await sendMessage(id, profile.id, body, undefined, replyId);
+    if (replyId && result && result !== 'blocked') setReplyTo(null);
     setSending(false);
 
     if (result === 'blocked') {
@@ -589,16 +677,44 @@ export default function Chat() {
                   </View>
                 );
               }
-              const hasActions = canEditMessage(item, profile?.id, isAdmin) || canDeleteMessage(item, profile?.id);
+              const answered = item.replyToId ? messages.find((m) => m.id === item.replyToId) ?? null : null;
+              // its reactions, one pill per emoji
+              const groups: { emoji: string; count: number; mine: boolean }[] = [];
+              for (const r of reactions) {
+                if (r.messageId !== item.id) continue;
+                const g = groups.find((x) => x.emoji === r.emoji);
+                if (g) {
+                  g.count += 1;
+                  g.mine = g.mine || r.userId === profile?.id;
+                } else groups.push({ emoji: r.emoji, count: 1, mine: r.userId === profile?.id });
+              }
               return (
                 <View style={[styles.row, isMine && styles.rowMine]}>
                   <Pressable
-                    onLongPress={hasActions ? () => openMessageActions(item) : undefined}
-                    delayLongPress={350}
-                    disabled={!hasActions}
-                    accessibilityHint={hasActions ? t("Düzenlemek veya silmek için basılı tut") : undefined}
-                    style={({ pressed }) => [styles.bubble, isMine ? styles.bubbleMine : styles.bubbleTheirs, pressed && hasActions && { opacity: 0.8 }, editingId === item.id && styles.bubbleEditing]}
+                    ref={(node) => {
+                      bubbleRefs.current[item.id] = node;
+                    }}
+                    onLongPress={() => openMenu(item)}
+                    delayLongPress={320}
+                    accessibilityHint={t("Seçenekler için basılı tut")}
+                    style={({ pressed }) => [
+                      styles.bubble,
+                      isMine ? styles.bubbleMine : styles.bubbleTheirs,
+                      pressed && styles.bubblePressed,
+                      (editingId === item.id || replyTo?.id === item.id || flashId === item.id) && styles.bubbleEditing,
+                    ]}
                   >
+                    {/* the message this one answers: tap to go to it */}
+                    {!!item.replyToId && (
+                      <Pressable onPress={() => jumpTo(item.replyToId!)} style={[styles.quote, isMine && styles.quoteMine]} accessibilityRole="button">
+                        <Text style={[styles.quoteWho, isMine && styles.onRedStrong]} numberOfLines={1}>
+                          {answered ? (answered.senderId === profile?.id ? t("Sen") : capitalizeName(otherName) || t("Kullanıcı")) : t("Mesaj")}
+                        </Text>
+                        <Text style={[styles.quoteText, isMine && styles.onRedSoft]} numberOfLines={2}>
+                          {answered ? snippetOf(answered) : t("Bu mesaj artık yok")}
+                        </Text>
+                      </Pressable>
+                    )}
                     {/* a photo or video opens full screen, a voice message
                         plays here (design 3), a PDF opens in the browser */}
                     {item.attachmentUrl && item.attachmentType === 'image' && <PhotoAttachment url={item.attachmentUrl} />}
@@ -616,12 +732,37 @@ export default function Chat() {
                       {item.editedAt ? ` ${t("(düzenlendi)")}` : ''}
                     </Text>
                   </Pressable>
+                  {groups.length > 0 && (
+                    <View style={styles.reacts}>
+                      {groups.map((g) => (
+                        <Pressable
+                          key={g.emoji}
+                          onPress={() => toggleReaction(item.id, g.emoji)}
+                          disabled={blockedByTeacher}
+                          style={[styles.react, g.mine && styles.reactMine]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${g.emoji} ${g.count}`}
+                          accessibilityState={{ selected: g.mine }}
+                        >
+                          <Text style={styles.reactEmoji} maxFontSizeMultiplier={1.2}>
+                            {g.emoji}
+                          </Text>
+                          {g.count > 1 && <Text style={[styles.reactCount, g.mine && styles.reactCountMine]}>{g.count}</Text>}
+                        </Pressable>
+                      ))}
+                    </View>
+                  )}
                 </View>
               );
             }}
             ListEmptyComponent={
               <Text style={styles.empty}>{t("Henüz mesaj yok, ilk mesajı sen gönder.")}</Text>
             }
+            // a quote's message not drawn yet: near it first, then to it
+            onScrollToIndexFailed={(info) => {
+              listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
+              setTimeout(() => listRef.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0.35 }), 350);
+            }}
           />
         )}
 
@@ -635,6 +776,24 @@ export default function Chat() {
           {dialOpen && <Pressable style={styles.veil} onPress={() => setDialOpen(false)} accessibilityRole="button" accessibilityLabel={t("Kapat")} />}
           <AttachDial open={dialOpen} onPick={pickFrom} />
         </View>
+
+        {/* "Yanıtla": the message being answered, above the box */}
+        {!!replyTo && !editingId && (
+          <View style={styles.replyBar}>
+            <View style={styles.replyLine} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.replyWho} numberOfLines={1}>
+                {t("Yanıtlanıyor · {0}", replyTo.senderId === profile?.id ? t("Sen") : capitalizeName(otherName) || t("Kullanıcı"))}
+              </Text>
+              <Text style={styles.replyText} numberOfLines={1}>
+                {snippetOf(replyTo)}
+              </Text>
+            </View>
+            <Pressable onPress={() => setReplyTo(null)} style={styles.replyClose} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("Vazgeç")}>
+              <Ionicons name="close" size={16} color={colors.champagneText} />
+            </Pressable>
+          </View>
+        )}
 
         {editingId && (
           <View style={styles.editBar}>
@@ -670,6 +829,7 @@ export default function Chat() {
               </Pressable>
             )}
             <TextInput
+              ref={inputRef}
               value={text}
               onChangeText={setText}
               placeholder={t("Mesaj yaz...")}
@@ -700,6 +860,41 @@ export default function Chat() {
       </KeyboardAvoidingView>
 
       {recorderOpen && <VoiceRecorder onClose={() => setRecorderOpen(false)} onSend={(uri) => sendVoice(uri)} />}
+
+      {!!toast && (
+        <View pointerEvents="none" style={[styles.toast, { bottom: composerHeight + Math.max(insets.bottom, 12) + 16 }]}>
+          <Text style={styles.toastText}>{toast}</Text>
+        </View>
+      )}
+
+      {/* a held message (design 2) */}
+      {!!menu && (
+        <MessageMenu
+          anchor={menu.anchor}
+          mine={menu.item.senderId === profile?.id}
+          bubbleStyle={[styles.bubble, menu.item.senderId === profile?.id ? styles.bubbleMine : styles.bubbleTheirs, { maxWidth: undefined }]}
+          myReaction={reactions.find((r) => r.messageId === menu.item.id && r.userId === profile?.id)?.emoji ?? null}
+          canReact={!blockedByTeacher}
+          actions={menuActions(menu.item)}
+          onReact={(emoji) => toggleReaction(menu.item.id, emoji)}
+          onAction={(key) => onMenuAction(menu.item, key)}
+          onClose={() => setMenu(null)}
+        >
+          {menu.item.attachmentType === 'image' && menu.item.attachmentUrl ? (
+            <Image source={{ uri: menu.item.attachmentUrl }} style={styles.menuPhoto} />
+          ) : menu.item.attachmentType ? (
+            <Text style={[styles.bubbleText, menu.item.senderId === profile?.id && styles.bubbleTextMine, { fontFamily: fonts.bodySemibold }]}>
+              {attachmentPreviewLabel(menu.item.attachmentType)}
+            </Text>
+          ) : null}
+          {!!menu.item.body && (
+            <Text style={[styles.bubbleText, menu.item.senderId === profile?.id && styles.bubbleTextMine, !!menu.item.attachmentType && { marginTop: 6 }]}>
+              {menu.item.body}
+            </Text>
+          )}
+          <Text style={[styles.time, menu.item.senderId === profile?.id && styles.timeMine]}>{formatMessageTime(menu.item.createdAt)}</Text>
+        </MessageMenu>
+      )}
     </SafeAreaView>
   );
 }
@@ -717,13 +912,77 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     flexGrow: 1,
   },
+  // a bubble with its reactions under it
   row: {
-    flexDirection: 'row',
     marginBottom: 10,
+    alignItems: 'flex-start',
   },
   rowMine: {
-    justifyContent: 'flex-end',
+    alignItems: 'flex-end',
   },
+  bubblePressed: {
+    transform: [{ scale: 0.98 }],
+    opacity: 0.92,
+  },
+  quote: {
+    marginBottom: 7,
+    marginHorizontal: -4,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: colors.champagne,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.petrol,
+  },
+  quoteMine: {
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderLeftColor: '#ffffff',
+  },
+  quoteWho: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.petrol },
+  quoteText: { fontFamily: fonts.body, fontSize: 13.5, lineHeight: 18, color: colors.champagneText, marginTop: 1 },
+  onRedStrong: { color: '#ffffff' },
+  onRedSoft: { color: 'rgba(255,255,255,0.85)' },
+  reacts: { flexDirection: 'row', gap: 4, marginTop: -6, paddingHorizontal: 10, zIndex: 1 },
+  react: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    height: 26,
+    paddingHorizontal: 8,
+    borderRadius: 13,
+    backgroundColor: colors.panel,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+  },
+  reactMine: { borderColor: colors.petrol, backgroundColor: colors.petrolSoft },
+  reactEmoji: { fontSize: 14 },
+  reactCount: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.champagneText },
+  reactCountMine: { color: colors.petrol },
+  replyBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: colors.panel,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+  },
+  replyLine: { width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: colors.petrol },
+  replyWho: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.petrol },
+  replyText: { fontFamily: fonts.body, fontSize: 13, color: colors.champagneText, marginTop: 1 },
+  replyClose: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.champagne, alignItems: 'center', justifyContent: 'center' },
+  toast: {
+    position: 'absolute',
+    alignSelf: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#141416',
+    zIndex: 10,
+  },
+  toastText: { fontFamily: fonts.bodySemibold, fontSize: 13.5, color: '#ffffff' },
+  menuPhoto: { width: '100%', aspectRatio: 1, borderRadius: 14, backgroundColor: colors.panel2 },
   bubble: {
     maxWidth: '78%',
     borderRadius: radius.lg,
