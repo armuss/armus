@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ScrollBand } from '../../components/Band';
 import { TeacherPhoto } from '../../components/TeacherCard';
 import TeacherReportSheet from '../../components/TeacherReportSheet';
 import TeacherVideo from '../../components/TeacherVideo';
@@ -18,11 +18,8 @@ import { isFavorite as checkIsFavorite, setFavorite } from '../../lib/favorites'
 import { getOrCreateConversation } from '../../lib/messages';
 import { loadMarketplaceTeacher } from '../../lib/teachers';
 import type { Teacher } from '../../lib/teachers-data';
-import { colors, fonts, radius } from '../../lib/theme';
+import { colors, fonts } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
-
-type IconName = keyof typeof Ionicons.glyphMap;
-type Tab = 'about' | 'times' | 'reviews';
 
 export default function TeacherDetail() {
   const t = useT();
@@ -36,11 +33,10 @@ export default function TeacherDetail() {
   const [reloadKey, setReloadKey] = useState(0);
   const [messaging, setMessaging] = useState(false);
   const [isFav, setIsFav] = useState(false);
-  // the red band reaches just past the photo and the name
-  const [headBottom, setHeadBottom] = useState(140);
   // one trial per teacher (migration_110.sql) - after it, regular lessons
   const [trialTaken, setTrialTaken] = useState(false);
-  const [tab, setTab] = useState<Tab>('about');
+  // the first three reviews, the rest a tap away
+  const [allReviews, setAllReviews] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   // the intro video wouldn't play (a deleted file, a format the phone can't
   // play): the big photo again
@@ -86,10 +82,10 @@ export default function TeacherDetail() {
     }, [])
   );
 
-  // the "Saatler" tab: open times for each of the next 7 days, read the
+  // "Müsait saatler": open times for each of the next 7 days, read the
   // same way the booking screen reads them (taken and past times excluded)
   useEffect(() => {
-    if (tab !== 'times' || !teacher) return;
+    if (!teacher) return;
     let active = true;
     getTeacherBusyTimes(teacher.id).then((busy) => {
       if (active) setBusyTimes(busy);
@@ -97,7 +93,7 @@ export default function TeacherDetail() {
     return () => {
       active = false;
     };
-  }, [tab, teacher, focusCount]);
+  }, [teacher, focusCount]);
 
   // the days start on the teacher's own today, like the booking screen's
   // (lesson dates are the teacher's calendar dates), so a day picked here
@@ -126,6 +122,15 @@ export default function TeacherDetail() {
     const on = !isFav;
     setIsFav(on);
     setFavorite(id, on);
+  }
+
+  // the phone's own share sheet with the teacher's page on the website
+  // (teacher.html reads ?teacher=), the demo teachers included
+  function handleShare() {
+    if (!teacher) return;
+    const url = `https://armus.com.tr/teacher?teacher=${encodeURIComponent(teacher.id)}`;
+    const title = t("{0} · ARMUS'ta İngilizce öğretmeni", shortDisplayName(teacher.name));
+    Share.share(Platform.OS === 'ios' ? { message: title, url } : { message: `${title}\n${url}`, title }).catch(() => {});
   }
 
   // set at once: `messaging` only disables the button after a redraw, and a
@@ -187,9 +192,9 @@ export default function TeacherDetail() {
   if (loading || !teacher) {
     return (
       <SafeAreaView style={styles.screen}>
-        <View style={styles.plainTop}>
-          <Pressable onPress={goBack} style={styles.plainBackBtn} hitSlop={6} accessibilityLabel={t("Geri")}>
-            <Ionicons name="chevron-back" size={20} color={colors.ink} />
+        <View style={styles.topBar}>
+          <Pressable onPress={goBack} style={styles.iconBtn} hitSlop={4} accessibilityRole="button" accessibilityLabel={t("Geri")}>
+            <Ionicons name="arrow-back" size={24} color={INK} />
           </Pressable>
         </View>
         {loading ? (
@@ -212,171 +217,195 @@ export default function TeacherDetail() {
     );
   }
 
-  const reviewsLabel = teacher.reviewCount > 0 ? t("{0} yorum", teacher.reviewCount) : teacher.reviews.length > 0 ? t("{0} yorum", teacher.reviews.length) : null;
-  type Fact = { icon: IconName; value: string; label: string };
-  const facts = ([
-    { icon: 'calendar-outline', value: teacher.completedLessons, label: t("tamamlanan ders") },
-    { icon: 'people-outline', value: String(teacher.students), label: t("öğrenci") },
-    { icon: 'chatbubble-outline', value: shortLanguages(teacher.languages), label: t("diller") },
-    { icon: 'star-outline', value: teacher.levelRange.replace(/\s*[–-]\s*/, '–'), label: t("seviye") },
-  ] as Fact[]).filter((f) => f.value && f.value !== '0');
+  const reviewCount = teacher.reviewCount > 0 ? teacher.reviewCount : teacher.reviews.length;
+  const lessonCount = Number(String(teacher.completedLessons).replace(/[^\d]/g, '')) || 0;
+  type Stat = { key: string; value: string; label: string; star?: boolean };
+  // the row under the name (design B): the same four figures a student
+  // compares teachers by - a new teacher has no rating yet, not a 0
+  const stats: Stat[] = [
+    teacher.rating
+      ? { key: 'rating', value: teacher.rating.toFixed(1), label: t("puan"), star: true }
+      : { key: 'rating', value: t("Yeni"), label: t("öğretmen") },
+    { key: 'price', value: `₺${teacher.price}`, label: t("ders başına") },
+    { key: 'reviews', value: String(reviewCount), label: t("yorum", reviewCount) },
+    { key: 'lessons', value: teacher.completedLessons || '0', label: t("ders", lessonCount) },
+  ];
+  const languages = teacher.languages.split(/\s*[\/,]\s*/).map((l) => l.trim()).filter(Boolean);
+  const hasVideo = !!teacher.video && /^https:\/\//i.test(teacher.video) && !videoFailed;
+  const shownReviews = allReviews ? teacher.reviews : teacher.reviews.slice(0, 3);
   // teacher.html: messaging and the complaint button are for students (a
   // guest is sent to sign in first), never on a demo teacher
   const showMessage = !!teacher.isRegistered && (!profile || profile.role === 'student');
   const showReport = !!teacher.isRegistered && profile?.role === 'student';
 
   return (
-    <SafeAreaView style={styles.safeRed} edges={['top']}>
-      <ScrollView style={styles.list} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <ScrollBand height={headBottom - 4} fade={72} />
-        <View style={styles.topBar}>
-          <Pressable onPress={goBack} style={styles.roundBtn} accessibilityLabel={t("Geri")}>
-            <Ionicons name="chevron-back" size={20} color={colors.onRed} />
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <View style={styles.topBar}>
+        <Pressable onPress={goBack} style={styles.iconBtn} hitSlop={4} accessibilityRole="button" accessibilityLabel={t("Geri")}>
+          <Ionicons name="arrow-back" size={24} color={INK} />
+        </Pressable>
+        <View style={styles.topRight}>
+          <Pressable onPress={handleShare} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t("Paylaş")}>
+            <Ionicons name="share-outline" size={23} color={INK} />
           </Pressable>
           <Pressable
             onPress={handleToggleFavorite}
-            style={[styles.roundBtn, isFav && styles.roundBtnOn]}
+            style={styles.iconBtn}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isFav }}
             accessibilityLabel={isFav ? t("Favorilerden çıkar") : t("Favorilere ekle")}
           >
-            <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={19} color={isFav ? colors.red : colors.onRed} />
+            <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={24} color={isFav ? colors.red : INK} />
           </Pressable>
         </View>
+      </View>
 
-        <View style={styles.head} onLayout={(e) => setHeadBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
-          <TeacherPhoto teacher={teacher} style={styles.avatar} initialsSize={24} />
+      <ScrollView style={styles.list} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* the intro video when the teacher has one (like the website), else the big photo */}
+        {hasVideo ? (
+          <TeacherVideo uri={teacher.video!} style={styles.media} onError={() => setVideoFailed(true)} />
+        ) : (
+          <View style={styles.media}>
+            <TeacherPhoto teacher={teacher} style={styles.mediaPhoto} initialsSize={48} />
+          </View>
+        )}
+
+        {/* the photo sits over the video's bottom edge */}
+        <View style={styles.head}>
+          <View style={styles.avatarFrame}>
+            <TeacherPhoto teacher={teacher} style={styles.avatar} initialsSize={28} />
+          </View>
           <View style={styles.headText}>
-            <Text style={styles.name} numberOfLines={1}>
+            <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
               {shortDisplayName(teacher.name)}
             </Text>
             <Text style={styles.role} numberOfLines={2}>
               {t(teacher.role)}
             </Text>
-            <View style={styles.pill}>
-              <Text style={styles.pillText}>
-                {teacher.rating ? `★ ${teacher.rating.toFixed(1)}` : t("Yeni öğretmen")}
-                {reviewsLabel ? ` · ${reviewsLabel}` : ''}
-              </Text>
-            </View>
           </View>
         </View>
 
-        <View style={styles.tabs}>
-          {(
-            [
-              ['about', t("Hakkında")],
-              ['times', t("Saatler")],
-              ['reviews', t("Yorumlar")],
-            ] as [Tab, string][]
-          ).map(([key, label]) => (
-            <Pressable key={key} onPress={() => setTab(key)} style={[styles.tab, tab === key && styles.tabOn]}>
-              <Text style={[styles.tabText, tab === key && styles.tabTextOn]}>{label}</Text>
+        <View style={styles.stats}>
+          {stats.map((s, i) => (
+            <View key={s.key} style={[styles.stat, i > 0 && styles.statDivided]}>
+              <View style={styles.statValueRow}>
+                {s.star && <Ionicons name="star" size={15} color={colors.red} />}
+                <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  {s.value}
+                </Text>
+              </View>
+              <Text style={styles.statLabel} numberOfLines={1}>
+                {s.label}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {teacher.specialties.length > 0 && (
+          <View style={styles.spec}>
+            <Text style={styles.specTitle}>{t("Uzmanlık alanları")}</Text>
+            <View style={[styles.chipRow, styles.specChips]}>
+              {teacher.specialties.map((sp) => (
+                <View key={sp} style={styles.specChip}>
+                  <Text style={styles.specChipText}>{t(sp)}</Text>
+                </View>
+              ))}
+            </View>
+            {/* only the hand-written demo profiles say which levels they
+                take - a real teacher's application doesn't ask */}
+            {!teacher.isRegistered && !!teacher.levelRange && (
+              <Text style={styles.specNote}>{t("{0} seviyelere ders veriyor", teacher.levelRange)}</Text>
+            )}
+          </View>
+        )}
+
+        {/* a real teacher was approved by the admins (admin.html); the demo profiles weren't */}
+        {teacher.isRegistered && (
+          <View style={styles.badge}>
+            <Ionicons name="shield-checkmark-outline" size={26} color={PETROL} />
+            <View style={styles.badgeText}>
+              <Text style={styles.badgeTitle}>{t("ARMUS onaylı öğretmen")}</Text>
+              <Text style={styles.badgeNote}>{t("Başvurusu ARMUS ekibi tarafından incelenip onaylandı.")}</Text>
+            </View>
+          </View>
+        )}
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t("Hakkımda")}</Text>
+          {teacher.about.map((p, i) => (
+            <Text key={i} style={styles.paragraph}>
+              {p}
+            </Text>
+          ))}
+        </View>
+
+        {languages.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{t("Konuştuğu diller")}</Text>
+            <View style={styles.chipRow}>
+              {languages.map((l) => (
+                <View key={l} style={styles.chip}>
+                  <Text style={styles.chipText}>{l}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{t("Müsait saatler")}</Text>
+          <Text style={styles.hint}>{t("Önümüzdeki 7 gün. Bir güne dokun, o günün saatlerini seç.")}</Text>
+          {week.map((d) => (
+            <Pressable
+              key={d.key}
+              disabled={d.open === 0}
+              onPress={() => book(trialTaken ? 'lesson' : 'trial', d.key)}
+              style={({ pressed }) => [styles.dayRow, d.open === 0 && styles.dayRowOff, pressed && { opacity: 0.85 }]}
+            >
+              <View style={styles.dayBadge}>
+                <Text style={styles.dayBadgeName}>{d.dayName}</Text>
+                <Text style={styles.dayBadgeNum}>{d.dayNum}</Text>
+              </View>
+              <Text style={[styles.dayText, d.open === 0 && styles.dayTextOff]}>
+                {d.open === 0 ? t("Boş saat yok") : t("{0} boş saat", d.open)}
+              </Text>
+              {d.open > 0 && <Ionicons name="chevron-forward" size={18} color={colors.faint} />}
             </Pressable>
           ))}
         </View>
 
-        {tab === 'about' && (
-          <>
-            {/* the intro video when the teacher has one (like the website), else the big photo */}
-            {teacher.video && /^https:\/\//i.test(teacher.video) && !videoFailed ? (
-              <TeacherVideo
-                uri={teacher.video}
-                style={styles.mediaVideo}
-                badge={teacher.availability ? t(teacher.availability) : undefined}
-                onError={() => setVideoFailed(true)}
-              />
-            ) : (
-              <View style={styles.media}>
-                <TeacherPhoto teacher={teacher} style={StyleSheet.absoluteFill} initialsSize={48} />
-                {!!teacher.availability && (
-                  <View style={styles.mediaTag}>
-                    <View style={styles.liveDot} />
-                    <Text style={styles.mediaTagText}>{t(teacher.availability)}</Text>
-                  </View>
-                )}
-              </View>
-            )}
-
-            <View style={styles.facts}>
-              {facts.map((f) => (
-                <View key={f.label} style={styles.fact}>
-                  <Ionicons name={f.icon} size={18} color={colors.ink} />
-                  <View style={{ flexShrink: 1 }}>
-                    <Text style={styles.factValue} numberOfLines={1}>
-                      {f.value}
-                    </Text>
-                    <Text style={styles.factLabel}>{f.label}</Text>
-                  </View>
-                </View>
-              ))}
-            </View>
-
-            <Text style={styles.sectionTitle}>{t("Tanışalım")}</Text>
-            {teacher.about.map((p, i) => (
-              <Text key={i} style={styles.paragraph}>
-                {p}
-              </Text>
-            ))}
-
-            {teacher.specialties.length > 0 && (
-              <>
-                <Text style={styles.sectionTitle}>{t("Uzmanlık alanları")}</Text>
-                <View style={styles.tagRow}>
-                  {teacher.specialties.map((sp) => (
-                    <View key={sp} style={styles.tag}>
-                      <Text style={styles.tagText}>{t(sp)}</Text>
-                    </View>
-                  ))}
-                </View>
-              </>
-            )}
-          </>
-        )}
-
-        {tab === 'times' && (
-          <>
-            <Text style={styles.hint}>{t("Önümüzdeki 7 gün. Bir güne dokun, o günün saatlerini seç.")}</Text>
-            {week.map((d) => (
-              <Pressable
-                key={d.key}
-                disabled={d.open === 0}
-                onPress={() => book(trialTaken ? 'lesson' : 'trial', d.key)}
-                style={({ pressed }) => [styles.dayRow, d.open === 0 && styles.dayRowOff, pressed && { opacity: 0.85 }]}
-              >
-                <View style={styles.dayBadge}>
-                  <Text style={styles.dayBadgeName}>{d.dayName}</Text>
-                  <Text style={styles.dayBadgeNum}>{d.dayNum}</Text>
-                </View>
-                <Text style={[styles.dayText, d.open === 0 && styles.dayTextOff]}>
-                  {d.open === 0 ? t("Boş saat yok") : t("{0} boş saat", d.open)}
-                </Text>
-                {d.open > 0 && <Ionicons name="chevron-forward" size={18} color={colors.faint} />}
-              </Pressable>
-            ))}
-          </>
-        )}
-
-        {tab === 'reviews' &&
-          (teacher.reviews.length === 0 ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>
+            {t("Yorumlar")}
+            {reviewCount > 0 ? ` · ${reviewCount}` : ''}
+          </Text>
+          {teacher.reviews.length === 0 ? (
             <Text style={styles.hint}>{t("Henüz yorum yok. İlk dersten sonra öğrencilerin yorumları burada görünür.")}</Text>
           ) : (
-            teacher.reviews.map((r, i) => (
-              <View key={i} style={styles.review}>
-                <View style={styles.reviewHeader}>
-                  <View style={styles.reviewAvatar}>
-                    <Text style={styles.reviewAvatarText}>{r.name.charAt(0)}</Text>
-                  </View>
-                  <View style={styles.reviewWho}>
+            shownReviews.map((r, i) => (
+              <View key={i} style={[styles.review, i > 0 && styles.reviewDivided]}>
+                <View style={styles.reviewAvatar}>
+                  <Text style={styles.reviewAvatarText}>{r.name.charAt(0)}</Text>
+                </View>
+                <View style={styles.reviewBody}>
+                  <View style={styles.reviewHeader}>
                     <Text style={styles.reviewName} numberOfLines={1}>
                       {r.name}
                     </Text>
-                    {!!r.date && <Text style={styles.reviewDate}>{formatReviewDate(r.date)}</Text>}
+                    <Text style={styles.reviewStars}>{'★'.repeat(r.stars)}</Text>
                   </View>
-                  <Text style={styles.reviewStars}>{'★'.repeat(r.stars)}</Text>
+                  {!!r.date && <Text style={styles.reviewDate}>{formatReviewDate(r.date)}</Text>}
+                  {!!r.text && <Text style={styles.reviewText}>{r.text}</Text>}
                 </View>
-                {!!r.text && <Text style={styles.reviewText}>{r.text}</Text>}
               </View>
             ))
-          ))}
+          )}
+          {!allReviews && teacher.reviews.length > 3 && (
+            <Pressable onPress={() => setAllReviews(true)} style={styles.moreBtn} accessibilityRole="button">
+              <Text style={styles.moreText}>{t("Tüm yorumları göster ({0})", teacher.reviews.length)}</Text>
+            </Pressable>
+          )}
+        </View>
 
         {!trialTaken && (
           <Pressable onPress={() => book('lesson')} hitSlop={8} style={styles.lessonLink}>
@@ -402,19 +431,20 @@ export default function TeacherDetail() {
         />
       )}
 
-      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
+        {/* the page fades out under the bar */}
+        <LinearGradient colors={['rgba(255,255,255,0)', '#ffffff']} style={styles.barFade} pointerEvents="none" />
         {showMessage && (
-          <Pressable onPress={handleMessage} disabled={messaging} style={styles.msgBtn} accessibilityLabel={t("Mesaj gönder")}>
-            {messaging ? <ActivityIndicator color={colors.ink} /> : <Ionicons name="chatbubble-outline" size={22} color={colors.ink} />}
+          <Pressable onPress={handleMessage} disabled={messaging} style={styles.msgBtn} accessibilityRole="button" accessibilityLabel={t("Mesaj gönder")}>
+            {messaging ? <ActivityIndicator color={INK} /> : <Ionicons name="chatbox-ellipses-outline" size={23} color={INK} />}
           </Pressable>
         )}
         <Pressable
           onPress={() => book(trialTaken ? 'lesson' : 'trial')}
           style={({ pressed }) => [styles.cta, { opacity: pressed ? 0.88 : 1 }]}
+          accessibilityRole="button"
         >
-          <Text style={styles.ctaText}>
-            {trialTaken ? t("Ders rezerve et") : t("Deneme dersi al")} · <Text style={styles.ctaPrice}>₺{teacher.price}</Text>
-          </Text>
+          <Text style={styles.ctaText}>{trialTaken ? t("Ders rezerve et") : t("Deneme dersi rezerve et")}</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -429,134 +459,121 @@ function formatReviewDate(iso: string) {
   return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-// "English / Türkçe" → "EN / TR" so it fits the fact tile. A real teacher's
-// languages are typed on the application form, usually in Turkish
-// ("Türkçe (Ana dil), İngilizce (C1)") - only the English names used to be
-// known, so the tile read "TR / İngilizce", in English mode too.
-function shortLanguages(languages: string) {
-  const map: Record<string, string> = {
-    english: 'EN', ingilizce: 'EN',
-    türkçe: 'TR', turkce: 'TR', turkish: 'TR',
-    deutsch: 'DE', german: 'DE', almanca: 'DE',
-    español: 'ES', spanish: 'ES', ispanyolca: 'ES',
-    français: 'FR', french: 'FR', fransizca: 'FR',
-    italiano: 'IT', italian: 'IT', italyanca: 'IT',
-    arabic: 'AR', arapça: 'AR', arapca: 'AR',
-    русский: 'RU', russian: 'RU', rusça: 'RU', rusca: 'RU',
-  };
-  // Turkish İ/ı and plain I/i read as the same letter ("İngilizce", "INGILIZCE", "ingilizce")
-  const key = (p: string) => p.replace(/[İIı]/g, 'i').toLowerCase();
-  const parts = languages.split(/\s*[\/,]\s*/).map((p) => p.replace(/\s*\(.*?\)\s*/g, '').trim()).filter(Boolean);
-  return [...new Set(parts.map((p) => map[key(p)] ?? p))].join(' / ');
-}
+// teacher profile design B: white, the photo over the video's edge, the
+// name and figures in Inter Tight, a black booking button
+const MEDIA_HEIGHT = 222;
+const INK = '#141416';
+const PETROL = '#1f5f5b';
+const HAIRLINE = '#e8e8ea';
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  // the status bar area is plain red; the scroll view paints the ground and carries the band
-  safeRed: { flex: 1, backgroundColor: colors.red },
-  list: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: '#ffffff' },
+  list: { flex: 1, backgroundColor: '#ffffff' },
   centered: { alignItems: 'center', justifyContent: 'center' },
-  content: { paddingHorizontal: 16, paddingBottom: 30 },
+  content: { paddingBottom: 40 },
   notFound: { fontFamily: fonts.body, color: colors.muted, textAlign: 'center', marginTop: 40, paddingHorizontal: 28, lineHeight: 21 },
-  plainTop: { paddingHorizontal: 16, marginTop: 6 },
-  plainBackBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.panel2, alignItems: 'center', justifyContent: 'center' },
   retryBtn: { alignSelf: 'center', marginTop: 14 },
   retryText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.red, textDecorationLine: 'underline' },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6, marginBottom: 12 },
-  // on the red band: see-through cream buttons, the name in cream
-  roundBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
+  topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, backgroundColor: '#ffffff' },
+  topRight: { flexDirection: 'row', gap: 2 },
+  iconBtn: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  media: { width: '100%', height: MEDIA_HEIGHT, overflow: 'hidden', backgroundColor: colors.panel2 },
+  // taller than the box and hanging below it: a portrait photo shows the
+  // face, not the middle of the photo
+  mediaPhoto: { position: 'absolute', left: 0, right: 0, top: 0, height: MEDIA_HEIGHT + 70 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingHorizontal: 16 },
+  avatarFrame: {
+    marginTop: -42,
+    padding: 4,
+    borderRadius: 16,
+    backgroundColor: '#ffffff',
+    shadowColor: '#000000',
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 5,
+    zIndex: 2,
   },
-  roundBtnOn: { backgroundColor: colors.cream, borderColor: colors.cream },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 72, height: 72, borderRadius: 22, borderWidth: 2, borderColor: colors.cream },
-  headText: { flex: 1, minWidth: 0 },
-  name: { fontFamily: fonts.displayBold, fontSize: 19, color: colors.onRed },
-  role: { fontFamily: fonts.body, fontSize: 13.5, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
-  pill: { alignSelf: 'flex-start', backgroundColor: colors.cream, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3, marginTop: 6 },
-  pillText: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.red },
-  tabs: { flexDirection: 'row', gap: 18, borderBottomWidth: 1, borderBottomColor: colors.border, marginTop: 26, marginBottom: 14 },
-  tab: { paddingBottom: 10, borderBottomWidth: 3, borderBottomColor: 'transparent', marginBottom: -1 },
-  tabOn: { borderBottomColor: colors.red },
-  tabText: { fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.faint },
-  tabTextOn: { color: colors.red },
-  media: { height: 220, borderRadius: 20, overflow: 'hidden', backgroundColor: colors.panel2 },
-  mediaVideo: { width: '100%', aspectRatio: 16 / 9, borderRadius: 20 },
-  mediaTag: {
-    position: 'absolute',
-    left: 10,
-    bottom: 10,
+  avatar: { width: 92, height: 92, borderRadius: 12 },
+  headText: { flex: 1, minWidth: 0, paddingTop: 12 },
+  name: { fontFamily: fonts.tight, fontSize: 34, lineHeight: 38, letterSpacing: -1.1, color: INK, includeFontPadding: false },
+  role: { fontFamily: fonts.body, fontSize: 14.5, lineHeight: 20, color: colors.muted, marginTop: 5 },
+  stats: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    marginHorizontal: 16,
+    marginTop: 20,
+    paddingVertical: 14,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: HAIRLINE,
   },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#3ecf7a' },
-  mediaTagText: { fontFamily: fonts.bodyBold, fontSize: 12, color: '#fff' },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  fact: {
-    width: '48.6%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.panel,
-    borderRadius: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  factValue: { fontFamily: fonts.bodyExtraBold, fontSize: 15, color: colors.ink },
-  factLabel: { fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.faint },
-  sectionTitle: { fontFamily: fonts.bodyExtraBold, fontSize: 16, color: colors.ink, marginTop: 22, marginBottom: 8 },
-  paragraph: { fontFamily: fonts.body, fontSize: 14.5, color: '#444', lineHeight: 22, marginBottom: 10 },
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tag: { backgroundColor: colors.panel2, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 7 },
-  tagText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
+  stat: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: 4 },
+  statDivided: { borderLeftWidth: 1, borderLeftColor: HAIRLINE },
+  statValueRow: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%' },
+  statValue: { fontFamily: fonts.tightBold, fontSize: 21, letterSpacing: -0.4, color: INK, flexShrink: 1 },
+  statLabel: { fontFamily: fonts.body, fontSize: 13, color: colors.muted, marginTop: 3 },
+  spec: { marginHorizontal: 16, marginTop: 22, padding: 16, borderRadius: 14, backgroundColor: colors.champagne },
+  specTitle: { fontFamily: fonts.bodyBold, fontSize: 15.5, color: '#3d3833' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  specChips: { marginTop: 10 },
+  specChip: { backgroundColor: '#ffffff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  specChipText: { fontFamily: fonts.bodySemibold, fontSize: 13.5, color: colors.champagneText },
+  specNote: { fontFamily: fonts.body, fontSize: 14, color: colors.champagneText, marginTop: 10 },
+  badge: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, marginHorizontal: 16, marginTop: 24 },
+  badgeText: { flex: 1, minWidth: 0 },
+  badgeTitle: { fontFamily: fonts.bodySemibold, fontSize: 16.5, color: PETROL, marginTop: 2 },
+  badgeNote: { fontFamily: fonts.body, fontSize: 14.5, lineHeight: 20, color: '#55555b', marginTop: 3 },
+  section: { paddingHorizontal: 16, marginTop: 30 },
+  sectionTitle: { fontFamily: fonts.tightBold, fontSize: 21, letterSpacing: -0.4, color: INK, marginBottom: 12 },
+  paragraph: { fontFamily: fonts.body, fontSize: 15, lineHeight: 23, color: '#2c2c30', marginBottom: 10 },
+  chip: { backgroundColor: colors.champagne, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 7 },
+  chipText: { fontFamily: fonts.bodyMedium, fontSize: 14, color: INK },
   hint: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.faint, lineHeight: 19, marginBottom: 12 },
   dayRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.panel,
-    borderRadius: 16,
+    borderColor: HAIRLINE,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
     padding: 10,
     marginBottom: 8,
   },
   dayRowOff: { borderStyle: 'dashed', borderColor: colors.champagneDeep, backgroundColor: 'transparent' },
-  dayBadge: { width: 44, alignItems: 'center', backgroundColor: colors.panel2, borderRadius: 12, paddingVertical: 5 },
-  dayBadgeName: { fontFamily: fonts.bodySemibold, fontSize: 11, color: colors.faint },
-  dayBadgeNum: { fontFamily: fonts.bodyExtraBold, fontSize: 16, color: colors.ink },
-  dayText: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.ink },
-  dayTextOff: { color: '#b5b5b5', fontFamily: fonts.bodySemibold },
-  review: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.panel, borderRadius: 16, padding: 14, marginBottom: 8 },
-  reviewHeader: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 6 },
-  reviewAvatar: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.panel2, alignItems: 'center', justifyContent: 'center' },
-  reviewAvatarText: { fontFamily: fonts.bodyExtraBold, fontSize: 13, color: colors.muted },
-  reviewWho: { flex: 1, minWidth: 0 },
-  reviewName: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
-  reviewDate: { fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.faint, marginTop: 1 },
-  reviewStars: { fontSize: 12, color: colors.goldDot },
-  reviewText: { fontFamily: fonts.body, fontSize: 14, color: '#444', lineHeight: 20 },
-  lessonLink: { alignSelf: 'center', marginTop: 18 },
+  dayBadge: { width: 44, alignItems: 'center', backgroundColor: colors.champagne, borderRadius: 8, paddingVertical: 5 },
+  dayBadgeName: { fontFamily: fonts.bodySemibold, fontSize: 11, color: colors.champagneText },
+  dayBadgeNum: { fontFamily: fonts.tightBold, fontSize: 17, color: INK },
+  dayText: { flex: 1, fontFamily: fonts.bodySemibold, fontSize: 14.5, color: INK },
+  dayTextOff: { color: '#b5b5b5' },
+  review: { flexDirection: 'row', gap: 12, paddingVertical: 14 },
+  reviewDivided: { borderTopWidth: 1, borderTopColor: HAIRLINE },
+  reviewAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.champagne, alignItems: 'center', justifyContent: 'center' },
+  reviewAvatarText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.champagneText },
+  reviewBody: { flex: 1, minWidth: 0 },
+  reviewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  reviewName: { flexShrink: 1, fontFamily: fonts.bodySemibold, fontSize: 15, color: INK },
+  reviewStars: { fontSize: 13, letterSpacing: 1, color: colors.red },
+  reviewDate: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.faint, marginTop: 1 },
+  reviewText: { fontFamily: fonts.body, fontSize: 14.5, lineHeight: 21, color: '#3a3a40', marginTop: 4 },
+  moreBtn: { alignSelf: 'flex-start', marginTop: 4, borderWidth: 1.5, borderColor: '#dcdce0', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 },
+  moreText: { fontFamily: fonts.bodySemibold, fontSize: 14, color: INK },
+  lessonLink: { alignSelf: 'center', marginTop: 26 },
+  lessonLinkText: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.muted, textDecorationLine: 'underline' },
   reportLink: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 22 },
   reportLinkText: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: colors.muted, textDecorationLine: 'underline' },
-  lessonLinkText: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.muted, textDecorationLine: 'underline' },
-  bar: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 10, backgroundColor: colors.bg },
-  msgBtn: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.panel2, alignItems: 'center', justifyContent: 'center' },
-  cta: { flex: 1, height: 56, borderRadius: 18, backgroundColor: colors.dark, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { fontFamily: fonts.bodyExtraBold, fontSize: 15, color: colors.onRed },
-  ctaPrice: { color: colors.gold2 },
+  bar: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingTop: 12, backgroundColor: '#ffffff' },
+  barFade: { position: 'absolute', left: 0, right: 0, top: -28, height: 28 },
+  msgBtn: {
+    width: 50,
+    height: 50,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#dcdce0',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cta: { flex: 1, height: 50, borderRadius: 12, backgroundColor: INK, alignItems: 'center', justifyContent: 'center' },
+  ctaText: { fontFamily: fonts.tightSemibold, fontSize: 17, letterSpacing: -0.2, color: '#ffffff' },
 });
