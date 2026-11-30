@@ -41,6 +41,8 @@ export default function EditProfile() {
   const [photoBottom, setPhotoBottom] = useState(220);
   const [name, setName] = useState('');
   const [city, setCity] = useState('');
+  // a student's country, shown with its flag on their reviews (migration_135.sql)
+  const [country, setCountry] = useState('');
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   // the picked photo, already turned into the JPEG that gets uploaded
   const [localPhoto, setLocalPhoto] = useState<{ uri: string; base64: string } | null>(null);
@@ -80,6 +82,7 @@ export default function EditProfile() {
         const data: any = row ?? profile;
         setName(data.name || '');
         setCity(data.city || '');
+        setCountry(data.country || '');
         setPhotoUrl(data.photo_url || null);
         setApprovedTeacher(data.role === 'teacher' && data.status === 'approved');
 
@@ -182,7 +185,13 @@ export default function EditProfile() {
       nextPhotoUrl = uploaded;
     }
 
-    const ok = await updateOwnProfile({ name: name.trim(), city: city.trim() || null, photo_url: nextPhotoUrl });
+    // a teacher's country is part of the application (locked once approved)
+    const ok = await updateOwnProfile({
+      name: name.trim(),
+      city: city.trim() || null,
+      photo_url: nextPhotoUrl,
+      ...(isTeacher ? {} : { country: country.trim() || null }),
+    });
     setSaving(false);
 
     if (!ok) {
@@ -286,6 +295,20 @@ export default function EditProfile() {
             />
           </View>
 
+          {!isTeacher && (
+            <View style={styles.field}>
+              <Text style={styles.label}>{t("Ülke")}</Text>
+              <TextInput
+                value={country}
+                onChangeText={setCountry}
+                placeholder={t("örn. Türkiye")}
+                placeholderTextColor={colors.faint}
+                style={styles.input}
+              />
+              <Text style={styles.fieldNote}>{t("Yazdığın yorumlarda ülken bayrağıyla görünür.")}</Text>
+            </View>
+          )}
+
           {!!status && <Text style={styles.error}>{status}</Text>}
 
           <Button
@@ -360,6 +383,7 @@ export default function EditProfile() {
 }
 
 const styles = StyleSheet.create({
+  fieldNote: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 17, color: colors.muted, marginTop: 6 },
   screen: {
     flex: 1,
     backgroundColor: colors.bg,
