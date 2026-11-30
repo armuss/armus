@@ -23,7 +23,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AttachDial, AttachTray, type AttachSource } from '../../components/AttachTray';
 import { useLightStatusBar } from '../../components/Band';
-import ChatHeader from '../../components/ChatHeader';
+import ChatHeader, { chatHeaderSpace } from '../../components/ChatHeader';
 import { FileAttachment, PhotoAttachment, VideoAttachment } from '../../components/ChatAttachment';
 import VoiceCard from '../../components/VoiceCard';
 import VoiceRecorder from '../../components/VoiceRecorder';
@@ -114,14 +114,23 @@ export default function Chat() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [failedKeys, setFailedKeys] = useState<string[]>([]);
   const hasContent = hasText || pending.length > 0;
-  const sendMode = useRef(new Animated.Value(0)).current;
+  // The round button's icon comes straight from what's in the box - a
+  // microphone, or an arrow once there's something to send. It used to be
+  // two icons cross-faded by an animation; on a phone that animation could
+  // stay on "arrow" after a message went (the icons were swapped for a
+  // spinner meanwhile), and the microphone was gone. Now the animation is
+  // only a small pop when the icon changes.
+  const sendIcon: 'mic' | 'arrow-up' | 'checkmark' = editingId ? 'checkmark' : hasContent ? 'arrow-up' : 'mic';
+  const iconPop = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    Animated.spring(sendMode, { toValue: hasContent || editingId ? 1 : 0, friction: 6, tension: 160, useNativeDriver: Platform.OS !== 'web' }).start();
-  }, [hasContent, editingId, sendMode]);
+    iconPop.setValue(0.6);
+    Animated.spring(iconPop, { toValue: 1, friction: 5, tension: 180, useNativeDriver: false }).start();
+  }, [sendIcon, iconPop]);
   const clipTurn = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.spring(clipTurn, { toValue: dialOpen ? 1 : 0, friction: 7, tension: 160, useNativeDriver: Platform.OS !== 'web' }).start();
+    Animated.spring(clipTurn, { toValue: dialOpen ? 1 : 0, friction: 7, tension: 160, useNativeDriver: false }).start();
   }, [dialOpen, clipTurn]);
+  const headerSpace = chatHeaderSpace(!!otherTeacherId) + 12;
   useLightStatusBar();
 
   useEffect(() => {
@@ -148,6 +157,9 @@ export default function Chat() {
           return [...data, ...prev.filter((m) => !ids.has(m.id) && m.createdAt > last)];
         });
         markMessagesRead(id, myId);
+        // once more, straight to the newest message, after the first layout
+        // (the animated jump could stop short while pictures loaded)
+        setTimeout(() => listRef.current?.scrollToEnd({ animated: false }), 350);
       });
     }
     loadRef.current = () => {
@@ -253,9 +265,26 @@ export default function Chat() {
       });
   }, [id, profile]);
 
+  // until when the list's scroll events are its own jump to the newest
+  // message, not the user's: those never fold the header
+  const autoScrollUntil = useRef(0);
   const scrollToEnd = useCallback(() => {
+    // jumping to the newest message: the header opens with it
+    autoScrollUntil.current = Date.now() + 900;
+    setScrolledUp(false);
     requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
   }, []);
+
+  // folds a little way up from the newest message, opens right at it
+  function trackScroll(e: { nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } } }) {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    const fromEnd = contentSize.height - layoutMeasurement.height - contentOffset.y;
+    if (Date.now() < autoScrollUntil.current) {
+      if (fromEnd <= 24) setScrolledUp(false);
+      return;
+    }
+    setScrolledUp((was) => (was ? fromEnd > 24 : fromEnd > 140));
+  }
 
   useEffect(() => {
     if (messages.length) scrollToEnd();
@@ -491,24 +520,6 @@ export default function Chat() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <ChatHeader
-        name={capitalizeName(otherName) || t("Kullanıcı")}
-        photo={otherPhoto}
-        compact={keyboardOpen || scrolledUp || dialOpen}
-        onBack={goBack}
-        teacher={
-          otherTeacherId
-            ? {
-                country: teacherCountry(otherTeacherInfo.country, lang),
-                online: isTeacherOnline({ lastActiveAt: otherTeacherInfo.lastActiveAt }),
-                onProfile: () => router.push(`/teacher/${otherTeacherId}`),
-                // no lesson together yet: the trial
-                onBook: () => router.push({ pathname: '/booking/[id]', params: { id: otherTeacherId, type: canShareContact ? 'lesson' : 'trial' } }),
-                onLessons: () => router.push('/(tabs)/lessons'),
-              }
-            : null
-        }
-      />
 
       {/* no keyboardVerticalOffset: this view's own layout already starts
           below the header (its parent sits at the top of the screen), and
@@ -519,10 +530,29 @@ export default function Chat() {
           resized, the view no longer overlaps the keyboard and nothing
           is added. */}
       <KeyboardAvoidingView style={styles.body} behavior="padding">
+        {/* over the list, not above it: folding it never moves the list */}
+        <ChatHeader
+          name={capitalizeName(otherName) || t("Kullanıcı")}
+          photo={otherPhoto}
+          compact={keyboardOpen || scrolledUp || dialOpen}
+          onBack={goBack}
+          teacher={
+            otherTeacherId
+              ? {
+                  country: teacherCountry(otherTeacherInfo.country, lang),
+                  online: isTeacherOnline({ lastActiveAt: otherTeacherInfo.lastActiveAt }),
+                  onProfile: () => router.push(`/teacher/${otherTeacherId}`),
+                  // no lesson together yet: the trial
+                  onBook: () => router.push({ pathname: '/booking/[id]', params: { id: otherTeacherId, type: canShareContact ? 'lesson' : 'trial' } }),
+                  onLessons: () => router.push('/(tabs)/lessons'),
+                }
+              : null
+          }
+        />
         {loading && !messages.length ? (
-          <ActivityIndicator color={colors.red} style={{ marginTop: 40 }} />
+          <ActivityIndicator color={colors.petrol} style={{ marginTop: headerSpace + 28 }} />
         ) : loadError && !messages.length ? (
-          <View style={styles.errorBox}>
+          <View style={[styles.errorBox, { paddingTop: headerSpace + 36 }]}>
             <Text style={styles.errorText}>{t("Mesajlar yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.")}</Text>
             <Pressable onPress={() => loadRef.current()} style={styles.retryBtn} accessibilityRole="button">
               <Text style={styles.retryText}>{t("Tekrar dene")}</Text>
@@ -534,13 +564,15 @@ export default function Chat() {
             ref={listRef}
             data={messages}
             keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[styles.listContent, { paddingTop: headerSpace }]}
             onContentSizeChange={scrollToEnd}
             scrollEventThrottle={64}
-            onScroll={(e) => {
-              const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-              setScrolledUp(contentSize.height - layoutMeasurement.height - contentOffset.y > 80);
+            onScroll={trackScroll}
+            onScrollBeginDrag={() => {
+              autoScrollUntil.current = 0;
             }}
+            onScrollEndDrag={trackScroll}
+            onMomentumScrollEnd={trackScroll}
             renderItem={({ item }) => {
               const isMine = item.senderId === profile?.id;
               if (item.deletedAt) {
@@ -651,30 +683,9 @@ export default function Chat() {
             {sending ? (
               <ActivityIndicator color={colors.onRed} />
             ) : (
-              <>
-                <Animated.View
-                  style={[
-                    styles.roundIcon,
-                    {
-                      opacity: sendMode.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' }),
-                      transform: [{ translateY: sendMode.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }],
-                    },
-                  ]}
-                >
-                  <Ionicons name="mic" size={22} color={colors.onRed} />
-                </Animated.View>
-                <Animated.View
-                  style={[
-                    styles.roundIcon,
-                    {
-                      opacity: sendMode.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
-                      transform: [{ translateY: sendMode.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
-                    },
-                  ]}
-                >
-                  <Ionicons name={editingId ? 'checkmark' : 'arrow-up'} size={23} color={colors.onRed} />
-                </Animated.View>
-              </>
+              <Animated.View style={{ transform: [{ scale: iconPop }] }}>
+                <Ionicons name={sendIcon} size={sendIcon === 'mic' ? 22 : 23} color={colors.onRed} />
+              </Animated.View>
             )}
           </Pressable>
         </View>
@@ -687,16 +698,15 @@ export default function Chat() {
 }
 
 const styles = StyleSheet.create({
-  // the status bar and the header are red (design A); the conversation sits on the ground
+  // the status bar runs into the petrol header; the conversation sits on the ground
   screen: {
     flex: 1,
-    backgroundColor: colors.red,
+    backgroundColor: colors.petrol,
   },
   body: { flex: 1, backgroundColor: colors.bg },
   listContent: {
     paddingHorizontal: 16,
-    // the header's curve hangs over the top of the list
-    paddingTop: 32,
+    // paddingTop: the header's height, set where it's used
     paddingBottom: 14,
     flexGrow: 1,
   },
@@ -886,9 +896,6 @@ const styles = StyleSheet.create({
   },
   roundBtnPressed: {
     transform: [{ scale: 0.93 }],
-  },
-  roundIcon: {
-    position: 'absolute',
   },
   sendBtnDisabled: {
     opacity: 0.5,

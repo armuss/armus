@@ -6,7 +6,7 @@ import { useT } from '../lib/i18n';
 import { colors, fonts } from '../lib/theme';
 
 /**
- * The top of a chat (design 3, size B): a red band with a curved lower
+ * The top of a chat (design 3, size B, in petrol): a band with a curved lower
  * edge. With a student's teacher it shows the teacher's photo in two soft
  * rings, the name, their country and whether they're online, and three
  * white buttons - Profil, Ders al, Derslerim. The photo and name open the
@@ -19,6 +19,18 @@ const BIG = 122;
 const SMALL = 56;
 // how far the curve hangs below the band
 const SAG = 18;
+// the band's colour (the chosen option 5)
+const BAND = colors.petrol;
+
+/**
+ * The header lies over the message list (so folding it never resizes the
+ * list - resizing it moved the list, which folded / unfolded the header
+ * again, over and over): the space the list leaves free above its first
+ * message.
+ */
+export function chatHeaderSpace(big: boolean) {
+  return (big ? BIG : SMALL) + SAG;
+}
 
 let reduceMotion = false;
 AccessibilityInfo.isReduceMotionEnabled()
@@ -163,15 +175,15 @@ export default function ChatHeader({
 function Pill({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.pill, pressed && styles.pillPressed]} accessibilityRole="button">
-      <Ionicons name={icon} size={16} color={colors.red} />
+      <Ionicons name={icon} size={16} color={BAND} />
       <Text style={styles.pillText}>{label}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { zIndex: 4, backgroundColor: colors.red },
-  arc: { position: 'absolute', backgroundColor: colors.red },
+  wrap: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 4, backgroundColor: BAND },
+  arc: { position: 'absolute', backgroundColor: BAND },
   back: {
     position: 'absolute',
     left: 12,
@@ -196,11 +208,11 @@ const styles = StyleSheet.create({
   pills: { position: 'absolute', left: 16, right: 16, top: 72, flexDirection: 'row', gap: 8 },
   pill: { flex: 1, height: 36, borderRadius: 18, backgroundColor: '#ffffff', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   pillPressed: { transform: [{ scale: 0.96 }], backgroundColor: colors.champagne },
-  pillText: { fontFamily: fonts.tightSemibold, fontSize: 13.5, color: colors.red },
+  pillText: { fontFamily: fonts.tightSemibold, fontSize: 13.5, color: BAND },
   mini: { position: 'absolute', left: 60, right: 16, top: 8, height: 40, justifyContent: 'center' },
   miniWho: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'flex-start', maxWidth: '100%' },
   miniName: { fontFamily: fonts.tight, fontSize: 17, letterSpacing: -0.3, color: '#ffffff' },
   miniSub: { fontFamily: fonts.body, fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 1 },
   fallback: { backgroundColor: colors.champagne, alignItems: 'center', justifyContent: 'center' },
-  initial: { fontFamily: fonts.tight, color: colors.red },
+  initial: { fontFamily: fonts.tight, color: BAND },
 });
