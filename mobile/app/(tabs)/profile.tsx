@@ -214,7 +214,7 @@ export default function Profile() {
                 tone="petrol"
                 title={t("Ücretsiz seviye testi")}
                 sub={t("20 soru · yaklaşık 10 dk")}
-                onPress={() => open('/seviye-testi')}
+                onPress={() => router.push('/level-test')}
               />
             </View>
           </>
