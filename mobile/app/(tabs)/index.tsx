@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
@@ -29,6 +29,15 @@ function StudentBrowse() {
   const [refreshing, setRefreshing] = useState(false);
   // search + filters (design A): the website's filters, one chip each
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  // from the level test's result (app/level-test.tsx): Keşfet opens with
+  // that level picked, then the link's level is dropped so it isn't
+  // picked again over the student's own changes
+  const { level: levelParam } = useLocalSearchParams<{ level?: string }>();
+  useEffect(() => {
+    if (!levelParam || !['Başlangıç', 'Orta', 'İleri'].includes(levelParam)) return;
+    setFilters((f) => ({ ...f, levels: [levelParam] }));
+    router.setParams({ level: undefined });
+  }, [levelParam]);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   // the real teachers couldn't be read (no connection) - only the demo
   // teachers are in the list, so it says so instead of passing for all
