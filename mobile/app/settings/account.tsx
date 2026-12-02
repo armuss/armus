@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScrollBand } from '../../components/Band';
@@ -9,7 +9,6 @@ import Button from '../../components/Button';
 import { SettingsGroup, SettingsRow } from '../../components/SettingsRow';
 import SimpleHeader from '../../components/SimpleHeader';
 import { useAuth } from '../../lib/auth';
-import { SITE_URL } from '../../lib/referrals';
 import { colors, fonts, radius } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
 
@@ -36,7 +35,6 @@ export default function AccountSecurity() {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
 
-  const open = (path: string) => Linking.openURL(`${SITE_URL}${path}`);
 
   function explainEmailLock() {
     Alert.alert(
@@ -44,7 +42,7 @@ export default function AccountSecurity() {
       t("E-posta adresin hesabına bağlıdır. Yanlış bir adresle kaydolduysan ya da bu adrese artık erişemiyorsan bize ulaş."),
       [
         { text: t("Tamam"), style: 'cancel' },
-        { text: t("Bize ulaş"), onPress: () => open('/iletisim') },
+        { text: t("Bize ulaş"), onPress: () => router.push('/help/contact') },
       ]
     );
   }

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import {
   ATTENDANCE_RULES_TEXT,
@@ -165,7 +166,7 @@ function Details({
   onClose: () => void;
 }) {
   const t = useT();
-  const contact = <Button label={t("Bize Ulaş")} variant="gold" onPress={() => Linking.openURL('https://armus.com.tr/iletisim')} />;
+  const contact = <Button label={t("Bize Ulaş")} variant="gold" onPress={() => router.push('/help/contact')} />;
   const close = <Button label={t("Kapat")} variant="outline" onPress={onClose} />;
 
   // fills "Bir öğrenci {0} bildirdi", like dashboard.html: "derse gelmedin"

@@ -1,4 +1,5 @@
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, radius } from '../lib/theme';
 import { useT } from '../lib/i18n';
@@ -12,7 +13,7 @@ export default function PayerConsent({ checked, onChange }: { checked: boolean; 
       <View style={[styles.box, checked && styles.boxChecked]}>{checked && <Text style={styles.tick}>✓</Text>}</View>
       <Text style={styles.text}>
         {t("Telefon numaramın ve T.C. kimlik numaramın, bu rezervasyonu tamamlamak amacıyla ödeme sağlayıcımıza iletilmesini")}{' '}
-        <Text style={styles.link} onPress={() => Linking.openURL('https://armus.com.tr/gizlilik-politikasi')}>
+        <Text style={styles.link} onPress={() => router.push('/help/gizlilik')}>
           {t("Gizlilik Politikası")}</Text>
         {t("'na uygun şekilde kabul ediyorum.")}</Text>
     </Pressable>
