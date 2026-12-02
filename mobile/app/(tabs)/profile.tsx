@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScrollBand } from '../../components/Band';
@@ -13,7 +13,6 @@ import { getAvailableCredits } from '../../lib/credits';
 import { capitalizeName, capitalizeTurkish, shortDisplayName } from '../../lib/displayName';
 import { getFavorites } from '../../lib/favorites';
 import { getPushEnabled, setPushEnabled } from '../../lib/push';
-import { SITE_URL } from '../../lib/referrals';
 import { getMarketplaceTeachers } from '../../lib/teachers';
 import { colors, fonts, radius } from '../../lib/theme';
 import { getVocabEntries, type VocabEntry } from '../../lib/vocab';
@@ -80,7 +79,6 @@ export default function Profile() {
     await setPushEnabled(next);
   }
 
-  const open = (path: string) => Linking.openURL(`${SITE_URL}${path}`);
   const city = capitalizeTurkish(profile?.city);
   const roleLine = [isStudent ? t("Öğrenci", 1) : t("Öğretmen"), city].filter(Boolean).join(' · ');
 
@@ -223,7 +221,7 @@ export default function Profile() {
             <Text style={styles.sectionTitle}>{t("Kısayollar")}</Text>
             <View style={styles.tiles}>
               <Tile icon="wallet-outline" tone="champagne" title={t("Kazançlarım")} sub={t("Bakiye ve para çekme")} onPress={() => router.push('/earnings')} />
-              <Tile icon="shield-checkmark-outline" tone="petrol" title={t("Öğretmen etik kuralları")} sub={t("ARMUS'ta ders verirken")} onPress={() => open('/ogretmen-etik-kurallari')} />
+              <Tile icon="shield-checkmark-outline" tone="petrol" title={t("Öğretmen etik kuralları")} sub={t("ARMUS'ta ders verirken")} onPress={() => router.push('/help/etik')} />
             </View>
           </>
         )}
@@ -257,13 +255,13 @@ export default function Profile() {
         </SettingsGroup>
 
         <SettingsGroup label={t("DESTEK")}>
-          <Row icon="help-circle-outline" label={t("Sık sorulan sorular")} onPress={() => open('/sss')} />
-          <Row icon="chatbubble-ellipses-outline" label={t("Bize ulaş")} onPress={() => open('/iletisim')} last />
+          <Row icon="help-circle-outline" label={t("Sık sorulan sorular")} onPress={() => router.push('/help')} />
+          <Row icon="chatbubble-ellipses-outline" label={t("Bize ulaş")} onPress={() => router.push('/help/contact')} last />
         </SettingsGroup>
 
         <SettingsGroup label={t("YASAL")}>
-          <Row icon="shield-outline" label={t("Gizlilik Politikası")} onPress={() => open('/gizlilik-politikasi')} />
-          <Row icon="document-text-outline" label={t("Kullanım Şartları")} onPress={() => open('/kullanim-sartlari')} last />
+          <Row icon="shield-outline" label={t("Gizlilik Politikası")} onPress={() => router.push('/help/gizlilik')} />
+          <Row icon="document-text-outline" label={t("Kullanım Şartları")} onPress={() => router.push('/help/kullanim-sartlari')} last />
         </SettingsGroup>
 
         <SettingsGroup style={{ marginTop: 16 }}>

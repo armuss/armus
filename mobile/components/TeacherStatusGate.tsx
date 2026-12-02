@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -77,7 +77,7 @@ export default function TeacherStatusGate({ gate }: { gate: TeacherGate }) {
               icon: 'lock-closed-outline' as const,
               title: t("Hesabın kapatıldı"),
               text: t("Tekrarlanan, doğrulanmış devamsızlık nedeniyle hesabın kalıcı olarak kapatıldı. İtiraz etmek istersen bizimle iletişime geç."),
-              action: { label: t("Bize Ulaş"), onPress: () => open('/iletisim') },
+              action: { label: t("Bize Ulaş"), onPress: () => router.push('/help/contact') },
             };
 
   return (
