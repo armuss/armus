@@ -24,14 +24,47 @@ export const HELP_FAQ: HelpFaqGroup[] = [
     }
    },
    {
+    "key": "faq.q28",
+    "q": {
+     "tr": "Bana uygun öğretmeni nasıl bulurum?",
+     "en": "How do I find the right teacher for me?"
+    },
+    "a": {
+     "tr": "Sitede \"Öğretmenler\" sayfasında, uygulamada Keşfet sekmesinde tüm öğretmenleri görürsün. Kartlarda öğretmenin fotoğrafı, puanı ve değerlendirme sayısı, 50 dakikalık ders ücreti, konuştuğu diller ve kısa tanıtımı yer alır. Filtrelerle listeyi daraltabilirsin: ders ücreti aralığı, uygun olduğu gün ve saatler, ne öğrenmek istediğin (konuşma, iş İngilizcesi, sınav hazırlığı gibi), seviye ve konuştuğu diller. Uygulamada ayrıca öğretmenin ülkesine ve anadili İngilizce olanlara göre filtreleyebilir, sonuçları sıralayabilirsin. Uygulamada bir filtre başlığına dokununca tam ekran filtre sayfası o bölümden açılır. Seviye belirtmemiş öğretmenler her seviyedeki aramada görünür. Seviye testini çözdüysen sonuç ekranından seviyene göre süzülmüş listeye doğrudan geçebilirsin. Karar vermeden önce öğretmenin profilindeki tanıtım videosuna, değerlendirmelere ve uygun saatlerine bak; emin değilsen 25 dakikalık bir deneme dersiyle başla.",
+     "en": "You'll find every teacher on the website's \"Teachers\" page and on the app's Explore tab. Each card shows the teacher's photo, rating and number of reviews, their price for a 50-minute lesson, the languages they speak and a short intro. Filters narrow the list: price range, the days and times they're free, what you want to learn (speaking, business English, exam prep and so on), level, and the languages they speak. In the app you can also filter by the teacher's country and by native English speakers, and sort the results. Tapping a filter in the app opens the full-screen filter page at that section. Teachers who haven't set a level show up for every level. If you took the level test, its result screen takes you straight to a list filtered for your level. Before you decide, watch the intro video on the teacher's profile and look at their reviews and free times; if you're unsure, start with a 25-minute trial."
+    }
+   },
+   {
+    "key": "faq.q27",
+    "q": {
+     "tr": "Seviye testi nedir, nasıl çalışır?",
+     "en": "What is the level test and how does it work?"
+    },
+    "a": {
+     "tr": "Seviye testi, İngilizce seviyeni (A1'den C2'ye) ölçen ücretsiz bir testtir. Sitede \"Seviye Testi\" sayfasından, uygulamada Profil sekmesindeki \"Ücretsiz seviye testi\"nden çözebilirsin. Başlamadan önce bir hedef seçersin: YDS/YÖKDİL, IELTS, iş İngilizcesi, konuşma, seyahat ya da okul; istersen hepsinden karışık sorular da alabilirsin. Test 20 sorudan oluşur: 3 A1, 3 A2, 4 B1, 4 B2, 3 C1 ve 3 C2 sorusu. Sorular dil bilgisi, kelime ve okuma becerilerini ölçer. Her soru için 60 saniyen var, yani test en fazla 20 dakika sürer. Boş geçtiğin ya da süresi dolan soru yanlış sayılır. Bir seviyeye ulaşmış sayılmak için iki koşulu da sağlaman gerekir: o seviyedeki soruların en az %60'ını doğru cevaplamak ve o seviyeye kadarki tüm soruların toplamda en az %60'ını doğru cevaplamak. Sonuçta seviyeni, en zayıf olduğun beceriyi ve hedefine göre bir öneri görürsün. Buradan seviyene uygun öğretmenlere geçebilir ya da sonucunu paylaşabilirsin. Sorular her seferinde rastgele seçilir ve daha önce gördüğün sorular en sona bırakılır; testi tekrar çözdüğünde çoğunlukla yeni sorular gelir. Giriş yaptıysan sonucun hesabına kaydedilir. Sitede giriş yapmadan çözdüysen, aynı tarayıcıda 7 gün içinde kayıt olursan sonuç hesabına eklenir. Test konuşma ve dinlemeyi ölçmez; bunları en iyi deneme dersinde öğretmenin değerlendirir.",
+     "en": "The level test is a free test that measures your English level (A1 to C2). Take it on the website's \"Level Test\" page, or in the app under \"Free level test\" on the Profile tab. Before you start, you pick a goal: YDS/YÖKDİL, IELTS, business English, speaking, travel or school; you can also get a mix of all of them. The test has 20 questions: 3 at A1, 3 at A2, 4 at B1, 4 at B2, 3 at C1 and 3 at C2. They test grammar, vocabulary and reading. You get 60 seconds per question, so the test takes at most 20 minutes. A skipped question, or one whose time runs out, counts as wrong. To reach a level you need both: at least 60% of that level's questions right, and at least 60% right of all the questions up to that level. The result shows your level, your weakest skill and a tip for your goal. From there you can go to teachers who suit your level, or share your result. Questions are picked at random each time, and ones you've already seen come last, so a retake mostly brings new questions. If you're signed in, your result is saved to your account. If you took it on the website without signing in, it's added to your account when you sign up within 7 days on the same browser. The test doesn't measure speaking or listening; a teacher judges those best in a trial lesson."
+    }
+   },
+   {
+    "key": "faq.q29",
+    "q": {
+     "tr": "Bir öğretmeni favorilerime nasıl eklerim?",
+     "en": "How do I add a teacher to my favorites?"
+    },
+    "a": {
+     "tr": "Öğretmenin kartındaki ya da profilindeki kalp simgesine dokun. Favorilerin sitede \"Favori Öğretmenlerim\" sayfasında, uygulamada Profil sekmesindeki \"Favori öğretmenlerim\" bölümünde toplanır. Kalbe tekrar dokunursan öğretmen listeden çıkar. Favori listen yalnızca o cihazda saklanır: telefonundaki liste sitede, sitedeki liste telefonunda görünmez. Uygulamayı silersen ya da tarayıcı verilerini temizlersen liste de silinir. Aynı telefonda birden fazla hesap açılırsa her hesabın kendi listesi olur. Favorilerini öğretmenler dahil kimse göremez.",
+     "en": "Tap the heart on the teacher's card or profile. Your favorites gather on the website's \"My Favorite Teachers\" page and in the app under \"My favourite teachers\" on the Profile tab. Tap the heart again to take the teacher off the list. Your list is kept only on that device: the list on your phone doesn't show on the website, and the website's doesn't show on your phone. Deleting the app or clearing your browser data clears the list too. If more than one account is used on the same phone, each has its own list. No one, teachers included, can see your favorites."
+    }
+   },
+   {
     "key": "faq.q2",
     "q": {
      "tr": "Bir ders kaç dakika sürer?",
      "en": "How long does a lesson last?"
     },
     "a": {
-     "tr": "Standart bir ders 50 dakika sürer.",
-     "en": "A standard lesson lasts 50 minutes."
+     "tr": "Normal dersler ve paketten alınan dersler 50 dakika sürer. Deneme dersinde süreyi rezervasyon sırasında sen seçersin: 25 dakika ya da 50 dakika. 25 dakikalık deneme dersi öğretmenin ders ücretinin yarısıdır, 50 dakikalık deneme dersi ise tam ücrettir. Ders, rezerve ettiğin saatte başlar.",
+     "en": "Regular lessons and lessons from a package last 50 minutes. For a trial lesson you choose the length when you book: 25 or 50 minutes. A 25-minute trial costs half the teacher's lesson price; a 50-minute trial costs the full price. The lesson starts at the time you booked."
     }
    },
    {
@@ -41,8 +74,8 @@ export const HELP_FAQ: HelpFaqGroup[] = [
      "en": "What is a trial lesson?"
     },
     "a": {
-     "tr": "Deneme dersi, bir öğretmenle ilk kez tanışmak için aldığın ilk derstir; ücreti öğretmenin normal ders ücretiyle aynıdır. Deneme dersinden memnun kalırsan aynı öğretmenden düzenli ders almaya devam edebilirsin. Deneme dersi her öğretmenle bir kez alınabilir.",
-     "en": "A trial lesson is your first lesson with a teacher, for getting to know each other; it costs the same as that teacher's regular lesson. If you're happy with the trial, you can continue taking regular lessons with the same teacher. You can take one trial lesson with each teacher."
+     "tr": "Deneme dersi, bir öğretmenle tanışmak için aldığın ilk derstir: öğretmen seviyeni ve hedeflerini öğrenir, sen de anlatımını ve sana uyup uymadığını görürsün. Rezervasyon yaparken süresini seçersin. 25 dakikalık deneme dersi öğretmenin ders ücretinin yarısıdır ve tam liraya yuvarlanır (örneğin ders ücreti ₺350 ise ₺175, ₺345 ise ₺173). 50 dakikalık deneme dersi normal ders ücretiyle aynıdır. Her öğretmenle yalnızca bir deneme dersi alabilirsin; aynı öğretmenle sonraki dersler normal 50 dakikalık ders olarak rezerve edilir. Deneme dersini en az 12 saat önce iptal edersen deneme hakkın kullanılmamış sayılır ve tekrar alabilirsin. Daha geç iptal edersen deneme hakkın kullanılmış sayılır ve ücreti iade edilmez. Başka bir öğretmenden kalan bir ders hakkıyla da deneme dersi alabilirsin (bkz. \"Dersimi iptal edebilir miyim?\"). Deneme dersinden memnun kalırsan aynı öğretmenle tek tek ders ya da haftalık paket alarak devam edebilirsin.",
+     "en": "A trial lesson is your first lesson with a teacher, for getting to know each other: the teacher learns your level and goals, and you see how they teach and whether they suit you. You choose its length when you book. A 25-minute trial costs half the teacher's lesson price, rounded to the nearest lira (e.g. ₺175 if the lesson price is ₺350, ₺173 if it's ₺345). A 50-minute trial costs the same as a regular lesson. You can take only one trial with each teacher; later lessons with the same teacher are booked as regular 50-minute lessons. If you cancel the trial at least 12 hours before, it doesn't count as used and you can book it again. A later cancellation counts as using your trial, and it isn't refunded. You can also book a trial with a lesson credit left over from another teacher (see \"Can I cancel my lesson?\"). If you like the trial, you can carry on with that teacher lesson by lesson or with a weekly package."
     }
    },
    {
@@ -63,8 +96,30 @@ export const HELP_FAQ: HelpFaqGroup[] = [
      "en": "How do I review a lesson I took?"
     },
     "a": {
-     "tr": "Ders tarihi geçtikten sonra \"Derslerim\" sayfasında o dersin altında \"Bu dersi değerlendir\" butonunu görürsün; yıldız puanı verip yorum yazabilirsin.",
-     "en": "After the lesson date has passed, you'll see a \"Review this lesson\" button under that lesson on the \"My Lessons\" page - you can give a star rating and write a comment."
+     "tr": "Ders saati geçtikten sonra \"Derslerim\" sayfasında o dersin altında \"Bu dersi değerlendir\" butonunu görürsün; 1 ile 5 arasında yıldız verip istersen yorum yazabilirsin. Ders bittikten 10–40 dakika sonra sana dersin yapılıp yapılmadığını soran bir e-posta da gelir: \"Evet\" dersen değerlendirmeye, \"Hayır / bir sorun oldu\" dersen sorun bildirme ekranına gidersin. Her ders bir kez değerlendirilebilir ve iptal edilen dersler değerlendirilemez. Gönderdiğin değerlendirmeyi sonradan değiştiremezsin; yanlışlıkla gönderdiysen bize yaz.",
+     "en": "Once the lesson time has passed, you'll see a \"Review this lesson\" button under that lesson on the \"My Lessons\" page; give 1 to 5 stars and, if you like, write a comment. 10–40 minutes after the lesson ends we also email you to ask whether the lesson took place: \"Yes\" takes you to the review, \"No / there was a problem\" to reporting it. Each lesson can be reviewed once, and cancelled lessons can't be reviewed. You can't change a review after sending it; if you sent one by mistake, write to us."
+    }
+   },
+   {
+    "key": "faq.q32",
+    "q": {
+     "tr": "Değerlendirmemi kimler görür?",
+     "en": "Who can see my review?"
+    },
+    "a": {
+     "tr": "Değerlendirmen (yıldız ve yorum) öğretmenin profilinde herkese açık olarak yayınlanır. Öğretmen tam adını görür; diğer herkes yalnızca adını ve soyadının ilk harfini görür (örneğin \"Ayşe K.\"). Profiline ülkeni yazdıysan adının yanında ülkenin bayrağı çıkar. Uygulamada öğretmenin tüm yorumlarını gösteren sayfada, yorumunun yanında ayrıca şunlar görünebilir: o öğretmenle kaç ders yaptığın, 10 ve üzeri derste \"Uzun süreli öğrenci\" etiketi, son 30 gün içinde ders yaptıysan \"Aktif öğreniyor\" etiketi ve seviye testi çözdüysen seçtiğin hedef. Fotoğrafın, şehrin, e-posta adresin ve telefonun değerlendirmende gösterilmez.",
+     "en": "Your review (stars and comment) is published on the teacher's profile for everyone to see. The teacher sees your full name; everyone else sees only your first name and the first letter of your last name (e.g. \"Ayşe K.\"). If you added your country to your profile, its flag shows next to your name. On the app page listing all of a teacher's reviews, yours can also show: how many lessons you've had with that teacher, a \"Long-term student\" label from 10 lessons, an \"Actively learning\" label if you had a lesson in the last 30 days, and the goal you chose if you took the level test. Your photo, city, email and phone are not shown with your review."
+    }
+   },
+   {
+    "key": "faq.q33",
+    "q": {
+     "tr": "İlk dersten sonra sorulan evet/hayır soruları ne işe yarar?",
+     "en": "What are the yes/no questions after a first lesson for?"
+    },
+    "a": {
+     "tr": "Bir öğretmenle yaptığın ilk dersten sonra sana altı kısa evet/hayır sorusu sorulur: hatalarını düzeltti mi, hedeflerini sordu mu, yeni bir şey öğretti mi, sana konuşmak için yeterince fırsat verdi mi, ders seviyene uygun muydu ve açık anlattı mı. Bu sorular her öğretmen için yalnızca bir kez, ilk dersten sonra sorulur. Cevaplamak zorunlu değildir; gönderirsen en az bir soruyu cevaplaman yeterli. Öğretmenin profilinde cevaplar tek tek ya da isimle gösterilmez; yalnızca her soruya kaç öğrencinin \"evet\" dediğinin toplamı görünür. Bu toplamlar da ancak en az 3 öğrenci cevap verdikten sonra yayınlanır. Böylece yeni öğrenciler, deneme dersinden önce öğretmenin ilk derslerinin nasıl geçtiğine dair gerçek bir fikir edinir.",
+     "en": "After your first lesson with a teacher, you're asked six short yes/no questions: did they correct your mistakes, ask about your goals, teach you something new, give you enough time to speak, pitch the lesson at your level, and explain clearly. They're asked only once per teacher, after the first lesson. Answering is optional; if you send it, answering one question is enough. The teacher's profile never shows answers one by one or with names, only how many students said \"yes\" to each question. Even those totals appear only once at least 3 students have answered. This way new students get a real idea of how a teacher's first lessons go before booking a trial."
     }
    },
    {
@@ -165,6 +220,28 @@ export const HELP_FAQ: HelpFaqGroup[] = [
      "tr": "Öğretmenin hesabı kapatıldıysa ya da seni engellediyse, \"Derslerim\" sayfasında paketinden kalan dersleri görürsün. İki seçeneğin var: kalan derslerin ücretini ödeme yaptığın karta iade ettirmek ya da paketini başka bir öğretmene aktarmak. Aktarırsan her ders, paket için ödediğin tutar kadar değerinde kalır: yeni öğretmeninin ders ücreti daha yüksekse her derste aradaki farkı kartla ödersin, daha düşükse ders tamamen karşılanır.",
      "en": "If the teacher's account was closed or they blocked you, you'll see the lessons left in your package on the \"My Lessons\" page. You have two options: get the remaining lessons' fee refunded to the card you paid with, or move your package to another teacher. If you move it, each lesson stays worth what you paid for it in the package: if your new teacher's price is higher you pay the difference by card for each lesson, and if it's lower the lesson is fully covered."
     }
+   },
+   {
+    "key": "faq.q30",
+    "q": {
+     "tr": "Ders paketi nedir, nasıl alınır?",
+     "en": "What is a lesson package and how do I buy one?"
+    },
+    "a": {
+     "tr": "Paket, aynı öğretmenle düzenli ders almak için tek seferde aldığın ders haklarıdır. Paketler şu an ARMUS uygulamasından alınır: bir öğretmenle deneme dersini rezerve ettiğinde, hemen ardından o öğretmenle paket seçenekleri gösterilir. Paket 4 haftalıktır ve haftada 1, 2, 3, 4 ya da 5 ders seçebilirsin; yani toplam 4 ile 20 ders arası. Paketin fiyatı, ders sayısı ile öğretmenin 50 dakikalık ders ücretinin çarpımıdır; paket almak dersin fiyatını değiştirmez. Ödeme kartla, iyzico üzerinden yapılır ve ödeme için T.C. kimlik numaran ile cep telefonun istenir. Paket dersleri \"Derslerim\" sayfasında ders hakkı olarak görünür. Her ders 50 dakikadır, yalnızca o öğretmenle kullanılır ve alındıktan sonra 6 ay geçerlidir. Haftada kaç ders seçtiğin bir plan önerisidir: dersleri öğretmenin boş saatlerinden istediğin tarihlere kendin rezerve edersin. İade ve iptal için \"Aldığım paketi iptal edip paramı geri alabilir miyim?\" sorusuna bak.",
+     "en": "A package is a set of lesson credits you buy at once to take regular lessons with the same teacher. Packages are bought in the ARMUS app for now: right after you book a trial with a teacher, you're shown package options with that teacher. A package runs for 4 weeks, at 1, 2, 3, 4 or 5 lessons a week, so 4 to 20 lessons in all. Its price is the number of lessons times the teacher's price for a 50-minute lesson; a package doesn't change the price of a lesson. You pay by card through iyzico, which asks for your Turkish ID number and mobile number. The package's lessons show up as lesson credits on the \"My Lessons\" page. Each lesson is 50 minutes, can only be used with that teacher, and is valid for 6 months after you buy it. The lessons-per-week choice is a plan: you book each lesson yourself, on the dates you want, from the teacher's free times. For refunds and cancelling, see \"Can I cancel a package and get my money back?\"."
+    }
+   },
+   {
+    "key": "faq.q31",
+    "q": {
+     "tr": "Arkadaşımı davet edersem ne kazanırım?",
+     "en": "What do I get for inviting a friend?"
+    },
+    "a": {
+     "tr": "Her hesabın kendine ait bir davet linki vardır. Sitede \"Arkadaşını Davet Et\" sayfasında, uygulamada Profil sekmesindeki \"Arkadaşını davet et\"te bulursun. Arkadaşın bu linkle kayıt olur ve herhangi bir öğretmenle ilk normal dersini (deneme dersi değil) rezerve edip öderse, sana aynı öğretmenle 1 ücretsiz ders hakkı tanımlanır. Arkadaşının yalnızca deneme dersi alması ödül için yetmez. Kazandığın ders hakkı \"Derslerim\" sayfasında görünür ve o öğretmenle 50 dakikalık bir ders için kullanılır. Ödül her davet ettiğin arkadaş için bir kez verilir; davet edebileceğin arkadaş sayısında sınır yoktur.",
+     "en": "Every account has its own invite link. You'll find it on the website's \"Invite a Friend\" page, and in the app under \"Invite a friend\" on the Profile tab. When your friend signs up through that link and books and pays for their first regular lesson (not a trial) with any teacher, you get 1 free lesson credit with that same teacher. Your friend only taking a trial lesson isn't enough for the reward. The credit you earn shows up on the \"My Lessons\" page and covers one 50-minute lesson with that teacher. The reward is given once for each friend you invite; there's no limit on how many friends you can invite."
+    }
    }
   ]
  },
@@ -231,6 +308,17 @@ export const HELP_FAQ: HelpFaqGroup[] = [
     }
    },
    {
+    "key": "faq.q43",
+    "q": {
+     "tr": "25 dakikalık deneme dersi öğretmen olarak beni nasıl etkiler?",
+     "en": "How does the 25-minute trial lesson affect me as a teacher?"
+    },
+    "a": {
+     "tr": "Öğrenciler deneme dersini rezerve ederken 25 ya da 50 dakika seçebilir. 25 dakikalık deneme dersinin ücreti, profilindeki ders ücretinin yarısıdır ve tam liraya yuvarlanır. 50 dakikalık deneme dersi tam ücrettir. Normal dersler ve paket dersleri her zaman 50 dakikadır. 25 dakikalık bir deneme dersi programında yalnızca 25 dakika yer kaplar: örneğin 10:00'daki 25 dakikalık bir deneme dersinden sonra 10:30'a başka bir ders alınabilir. Deneme dersinin ücreti, ancak öğrenci seninle devam ederse kazancına eklenir. Devam etmek, seninle normal bir ders rezerve etmesi ya da paket alması demektir. Öğrenci devam etmezse ya da deneme dersini 12 saatten az kala iptal ederse ücret ARMUS'ta kalır. Her öğrenci seninle yalnızca bir deneme dersi alabilir.",
+     "en": "Students booking a trial can choose 25 or 50 minutes. A 25-minute trial costs half the lesson price on your profile, rounded to the nearest lira. A 50-minute trial costs the full price. Regular lessons and package lessons are always 50 minutes. A 25-minute trial takes up only 25 minutes of your schedule: for example, after a 25-minute trial at 10:00, another lesson can be booked at 10:30. The trial fee is added to your earnings only if the student continues with you. Continuing means booking a regular lesson with you or buying a package. If the student doesn't continue, or cancels the trial less than 12 hours before, the fee stays with ARMUS. Each student can take only one trial with you."
+    }
+   },
+   {
     "key": "faq.q12",
     "q": {
      "tr": "Uygunluk saatlerimi nasıl ayarlarım?",
@@ -239,6 +327,17 @@ export const HELP_FAQ: HelpFaqGroup[] = [
     "a": {
      "tr": "Öğretmen panelindeki \"Haftalık uygunluk\" bölümünden, ders vermek istediğin gün ve saatleri işaretleyip kaydedebilirsin. Öğrenciler rezervasyon yaparken sadece bu saatleri görür.",
      "en": "In the \"Weekly availability\" section of your teacher dashboard, mark and save the days and times you want to teach. Students only see these times when booking."
+    }
+   },
+   {
+    "key": "faq.q44",
+    "q": {
+     "tr": "Derslerimi Google ya da Apple Takvim'e ekleyebilir miyim?",
+     "en": "Can I add my lessons to Google or Apple Calendar?"
+    },
+    "a": {
+     "tr": "Evet. Sitede öğretmen panelinin Uygunluk sekmesindeki \"Takvim Senkronizasyonu\" bölümünde sana özel bir takvim bağlantısı bulursun. Bu bağlantıyı Google Takvim, Apple Takvim ya da Outlook'ta \"URL ile takvime abone ol\" seçeneğine bir kez yapıştırdığında, ARMUS derslerin takviminde kendiliğinden görünür. Takvim uygulaması bağlantıyı kendi aralıklarıyla yenilediği için yeni bir ders ya da iptal takviminde biraz gecikmeyle görünebilir; Google Takvim'de bu birkaç saati bulabilir. En güncel programın her zaman panelinde ve uygulamadadır. Bağlantı sana özeldir: bağlantıya sahip olan herkes ders programını görebilir, bu yüzden kimseyle paylaşma.",
+     "en": "Yes. On the website, the \"Calendar Sync\" section of your teacher dashboard's Availability tab has a calendar link of your own. Paste it once into Google Calendar, Apple Calendar or Outlook under \"subscribe to calendar by URL\", and your ARMUS lessons show up in your calendar on their own. Calendar apps refresh the link on their own schedule, so a new lesson or a cancellation can appear there with some delay; in Google Calendar this can take a few hours. Your dashboard and the app always have your latest schedule. The link is yours alone: anyone who has it can see your lesson schedule, so don't share it."
     }
    },
    {
@@ -306,6 +405,125 @@ export const HELP_FAQ: HelpFaqGroup[] = [
      "tr": "Ayda en fazla 3 iptal hakkın var; derse 12 saatten az kala yaptığın bir iptal 2 hak sayılır. Panelinde bu ay kaç iptal hakkın kaldığını görebilirsin; hakkını aşan iptal sistem tarafından engellenir. Bir dersin saatini değiştirmen gerekiyorsa iptal yerine \"Saat Öner\" ile öğrencine yeni bir saat öner - bu iptal hakkından düşmez (bir ders için en fazla 2 kez önerebilirsin). Engellediğin bir öğrencinin derslerinin iptali sayılmaz; ancak engeli 30 gün içinde kaldırırsan bu iptaller de sayılır. Gerçekten acil bir durumda destek ekibimize yaz.",
      "en": "You have up to 3 cancellations a month; a cancellation less than 12 hours before the lesson counts as 2. Your panel shows how many you have left this month; a cancellation over the limit is blocked. If you need to change a lesson's time, use \"Propose Time\" to suggest a new time instead - it doesn't use a cancellation (up to 2 proposals per lesson). Cancelling the lessons of a student you blocked doesn't count - unless you lift the block within 30 days. In a real emergency, write to our support team."
     }
+   },
+   {
+    "key": "faq.q45",
+    "q": {
+     "tr": "Değerlendirmeler ve ilk ders soruları profilimde nasıl görünür?",
+     "en": "How do reviews and first-lesson answers appear on my profile?"
+    },
+    "a": {
+     "tr": "Öğrencilerin her ders için 1–5 yıldız ve yorum bırakabilir; puan ortalaman ve değerlendirme sayın profilinde ve öğretmen kartında görünür. Diğer kullanıcılar öğrencinin yalnızca adını ve soyadının ilk harfini görür; öğrenci ülkesini yazdıysa yanında bayrağı çıkar. Uygulamada tüm yorumlarını gösteren sayfada, her yorumun yanında ayrıca şunlar görünebilir: o öğrencinin seninle kaç ders yaptığı, \"Uzun süreli öğrenci\" (10 ve üzeri ders) ya da \"Aktif öğreniyor\" (son 30 günde ders) etiketi ve seviye testinde seçtiği hedef. Ayrıca her öğrenciye seninle yaptığı ilk dersten sonra altı evet/hayır sorusu sorulur: hataları düzeltme, hedefleri sorma, yeni bir şey öğretme, konuşma fırsatı verme, seviyeye uygunluk ve açık anlatım. Profilinde bu cevaplar tek tek değil, yalnızca toplam olarak gösterilir; toplamlar da en az 3 öğrenci cevap verdikten sonra görünür. Değerlendirmeleri silemez ya da değiştiremezsin. Kurallara aykırı bir yorum olduğunu düşünüyorsan bize yaz.",
+     "en": "Your students can leave 1–5 stars and a comment for each lesson; your average rating and number of reviews show on your profile and your teacher card. Other users see only the student's first name and the first letter of their last name; if the student added their country, its flag shows next to it. On the app page listing all your reviews, each one can also show: how many lessons that student has had with you, a \"Long-term student\" (10+ lessons) or \"Actively learning\" (a lesson in the last 30 days) label, and the goal they chose in the level test. Each student is also asked six yes/no questions after their first lesson with you: correcting mistakes, asking about goals, teaching something new, giving time to speak, fitting their level, and explaining clearly. Your profile shows these only as totals, never one by one, and only once at least 3 students have answered. You can't delete or change reviews. If you think a review breaks the rules, write to us."
+    }
+   }
+  ]
+ },
+ {
+  "key": "faq.generalLabel",
+  "title": {
+   "tr": "Mesajlar, hesap ve uygulama",
+   "en": "Messages, account and the app"
+  },
+  "items": [
+   {
+    "key": "faq.q34",
+    "q": {
+     "tr": "Mesajlarda neler gönderebilirim?",
+     "en": "What can I send in messages?"
+    },
+    "a": {
+     "tr": "Mesajlaşırken yazının yanında şunları gönderebilirsin: en fazla 2 dakikalık (120 saniye) sesli mesaj; JPEG, PNG, GIF ya da WEBP biçiminde en fazla 8 MB fotoğraf; MP4, WEBM ya da MOV biçiminde en fazla 25 MB video; en fazla 10 MB PDF belge. Uygulamada mesaj kutusunun yanındaki ekle düğmesinden Kamera, Galeri ya da Belge'yi seçersin; sesli mesaj için mikrofon düğmesini kullanırsın. Sitede de aynı türleri ve sınırları kullanabilirsin. iPhone'un HEIC biçimindeki fotoğrafları sitede desteklenmez; fotoğrafı JPEG olarak kaydet ya da uygulamadan gönder. Sınırı aşan bir dosya gönderilmez ve sana kaç MB'a kadar olabileceği söylenir. İletişim bilgisi paylaşma kuralı dosyalar için de geçerlidir (bkz. \"Neden mesajda telefon numaramı ya da e-posta adresimi gönderemiyorum?\").",
+     "en": "Besides text, you can send: a voice message of up to 2 minutes (120 seconds); a photo of up to 8 MB in JPEG, PNG, GIF or WEBP; a video of up to 25 MB in MP4, WEBM or MOV; a PDF document of up to 10 MB. In the app, the add button next to the message box offers Camera, Gallery or Document; the microphone button records a voice message. The website takes the same kinds of files with the same limits. The website doesn't support iPhone's HEIC photos; save the photo as JPEG or send it from the app. A file over the limit isn't sent, and you're told how many MB it can be. The rule on sharing contact details applies to files too (see \"Why can't I send my phone number or email in a message?\")."
+    }
+   },
+   {
+    "key": "faq.q35",
+    "q": {
+     "tr": "Gönderdiğim bir mesajı düzenleyebilir ya da silebilir miyim?",
+     "en": "Can I edit or delete a message I sent?"
+    },
+    "a": {
+     "tr": "Evet. Kendi mesajını, gönderdikten sonraki 15 dakika içinde düzenleyebilirsin. Kendi mesajını istediğin zaman silebilirsin: mesaj sohbette iki taraf için de \"Bu mesaj silindi\" olarak kalır, yazısı ve eki kaldırılır. Uygulamada mesaja basılı tutup açılan menüden düzenler ya da silersin. Karşı tarafın mesajını düzenleyemez ya da silemezsin. Güvenlik için düzenlenen ve silinen mesajların önceki hâlinin bir kopyası saklanır; bu kopyayı yalnızca ARMUS ekibi, bir şikâyeti incelerken görebilir. Yani bir mesajı silmek, bildirilmiş bir taciz ya da kural ihlalini ortadan kaldırmaz.",
+     "en": "Yes. You can edit your own message within 15 minutes of sending it. You can delete your own message at any time: it stays in the chat as \"This message was deleted\" for both of you, and its text and attachment are removed. In the app, press and hold the message and pick edit or delete from the menu. You can't edit or delete the other person's messages. For safety, a copy of a message's earlier version is kept when it's edited or deleted; only the ARMUS team can see it, when looking into a complaint. So deleting a message doesn't erase reported harassment or a rule violation."
+    }
+   },
+   {
+    "key": "faq.q36",
+    "q": {
+     "tr": "Bir mesaja nasıl tepki verir ya da yanıt veririm?",
+     "en": "How do I react or reply to a message?"
+    },
+    "a": {
+     "tr": "Uygulamada bir mesaja basılı tut: üstte yedi tepki (👍 ❤️ 😂 😮 🙏 👏 🔥), altta Yanıtla gibi seçenekler çıkar. Her mesaja kişi başına bir tepki verebilirsin; başka bir tepki seçersen eskisinin yerine geçer, istersen tepkini kaldırabilirsin. \"Yanıtla\" ile yazdığın mesajın üstünde, cevap verdiğin mesajın kısa bir alıntısı görünür; böylece karşı taraf hangi mesaja cevap verdiğini anlar. Tepki vermek ve yanıtlamak şimdilik uygulamadan yapılır; verilen tepkiler ve alıntılar sitede de görünür.",
+     "en": "In the app, press and hold a message: seven reactions (👍 ❤️ 😂 😮 🙏 👏 🔥) appear on top, and options such as Reply below. You can give one reaction per message; picking another replaces it, and you can remove yours. With \"Reply\", a short quote of the message you're answering shows above yours, so the other person knows what you're replying to. Reacting and replying are done in the app for now; reactions and quotes show on the website too."
+    }
+   },
+   {
+    "key": "faq.q37",
+    "q": {
+     "tr": "Neden mesajda telefon numaramı ya da e-posta adresimi gönderemiyorum?",
+     "en": "Why can't I send my phone number or email in a message?"
+    },
+    "a": {
+     "tr": "Bir öğrenciyle öğretmen arasında henüz geçerli (iptal edilmemiş) bir ders rezervasyonu yokken, mesajlarda telefon numarası, e-posta adresi ve WhatsApp, Telegram, Instagram, Snapchat, Viber, Signal, imo gibi platform dışı uygulama adları engellenir. Böyle bir mesaj gönderilmez ve sana uyarı gösterilir; bu kural mesaj düzenlerken ve dosya gönderirken de geçerlidir. Bunun amacı, ödemelerin ve derslerin ARMUS üzerinden, iki tarafı da koruyan kurallarla yapılmasıdır. Aranızda bir ders rezervasyonu olduktan sonra bu engel kalkar. Ancak ödemeyi ARMUS dışında yapmak, istemek ya da teklif etmek her durumda yasaktır ve hesabın kapatılmasına yol açar. Dersler ARMUS'un ders odasında yapılır. Engel bazen sadece uzun bir rakam dizisi içeren masum bir mesajı da durdurabilir; böyle olursa rakamları farklı yaz.",
+     "en": "Until a student and a teacher have a valid (not cancelled) booking together, messages can't contain a phone number, an email address, or the name of an outside app such as WhatsApp, Telegram, Instagram, Snapchat, Viber, Signal or imo. Such a message isn't sent and you're shown a warning; this also applies when editing a message or sending a file. The point is that payments and lessons go through ARMUS, under rules that protect both sides. Once you have a booking together, the block lifts. But paying outside ARMUS, or asking for or offering it, is always forbidden and gets the account closed. Lessons take place in ARMUS's lesson room. The block can sometimes stop an innocent message that just contains a long run of digits; if that happens, write the numbers differently."
+    }
+   },
+   {
+    "key": "faq.q38",
+    "q": {
+     "tr": "Ders hatırlatmalarını ve bildirimleri nasıl alırım?",
+     "en": "How do I get lesson reminders and notifications?"
+    },
+    "a": {
+     "tr": "Her dersten yaklaşık 1 saat önce hem sana hem karşı tarafa \"Dersin birazdan başlıyor\" e-postası gönderilir. Uygulamada bildirimlere izin verdiysen aynı hatırlatma telefonuna da bildirim olarak gelir. Yeni bir mesaj aldığında e-postayla haber verilir; uygulamada da bildirim alırsın. Öğretmenler yeni bir rezervasyon aldığında bildirim alır ve sitede tarayıcı bildirimlerini de açabilir. Ders bittikten 10–40 dakika sonra dersin yapılıp yapılmadığını soran bir e-posta gelir. Ders haklarının süresi dolmadan 2 hafta önce de hatırlatma e-postası gönderilir. Telefon bildirimlerini açıp kapatmak için telefonunun Ayarlar → Bildirimler → ARMUS bölümünü kullan. E-postalarımız gelmiyorsa gereksiz (spam) klasörüne bak.",
+     "en": "About 1 hour before each lesson, both you and the other person get a \"Your lesson starts soon\" email. If you've allowed notifications in the app, the same reminder also comes to your phone. When you get a new message, we let you know by email, and the app sends a notification. Teachers get a notification for a new booking and can turn on browser notifications on the website too. 10–40 minutes after a lesson ends, an email asks whether it took place. An email also reminds you 2 weeks before your lesson credits expire. To turn phone notifications on or off, go to your phone's Settings → Notifications → ARMUS. If our emails don't arrive, check your spam folder."
+    }
+   },
+   {
+    "key": "faq.q39",
+    "q": {
+     "tr": "Sitenin ya da uygulamanın dilini nasıl değiştiririm?",
+     "en": "How do I change the language of the website or the app?"
+    },
+    "a": {
+     "tr": "ARMUS Türkçe ve İngilizce kullanılabilir. Sitede sayfanın üstündeki dil düğmesine (TR/EN), uygulamada Profil sekmesindeki \"Dil · Language\" satırına dokunarak değiştirirsin; uygulamayı ilk açtığında da dil seçebilirsin. Seçimin o cihazda hatırlanır. Öğretmenlerin profil yazıları, videoları ve mesajlar yazıldıkları dilde kalır, çevrilmez.",
+     "en": "ARMUS is available in Turkish and English. On the website, use the language button (TR/EN) at the top of the page; in the app, tap the \"Dil · Language\" row on the Profile tab. You can also choose when you first open the app. Your choice is remembered on that device. Teachers' profile texts, videos and messages stay in the language they were written in; they aren't translated."
+    }
+   },
+   {
+    "key": "faq.q40",
+    "q": {
+     "tr": "Hesabımı nasıl silerim, neler silinir?",
+     "en": "How do I delete my account, and what gets deleted?"
+    },
+    "a": {
+     "tr": "Hesabını kendin silebilirsin: sitede Ayarlar → Hesabı Sil'den, uygulamada Profil → Hesap ve güvenlik → Hesabımı sil'den. Uygulamada onaylamak için \"SİL\" yazman istenir. Silme kalıcıdır ve geri alınamaz. Profilin, rezervasyonların, ders hakların ve paketlerin, mesajların ve gönderdiğin dosyalar, değerlendirmelerin ve diğer tüm verilerin silinir. Kullanmadığın ders hakların ya da iade alabileceğin bir paketin varsa, silmeden önce onları kullan ya da iadeni iste; hesap silindikten sonra geri getirilemezler. Yaklaşan bir dersin varsa önce onu iptal et, böylece karşı taraf saatini boşuna ayırmaz. Öğretmensen, silmeden önce bekleyen kazancınla ilgili bize yaz.",
+     "en": "You can delete your account yourself: on the website under Settings → Delete Account, in the app under Profile → Account and security → Delete my account. The app asks you to type \"SİL\" to confirm. Deleting is permanent and can't be undone. Your profile, bookings, lesson credits and packages, messages and the files you sent, your reviews and all your other data are deleted. If you have unused lesson credits or a package you could get a refund for, use them or ask for the refund before deleting; they can't be brought back afterwards. If you have an upcoming lesson, cancel it first so the other person isn't left holding the time. If you're a teacher, write to us about your pending earnings before deleting."
+    }
+   },
+   {
+    "key": "faq.q41",
+    "q": {
+     "tr": "E-posta adresimi ya da şifremi değiştirebilir miyim?",
+     "en": "Can I change my email address or password?"
+    },
+    "a": {
+     "tr": "Şifreni değiştirebilirsin: sitede Ayarlar'dan, uygulamada Profil → Hesap ve güvenlik → Şifre değiştir'den. Şifreni unuttuysan giriş ekranındaki \"Şifremi unuttum\" bağlantısıyla e-postana sıfırlama bağlantısı gönderebilirsin. E-posta adresin ise hesabına bağlıdır ve değiştirilemez. Yanlış bir adresle kayıt olduysan ya da adrese artık erişemiyorsan bize ulaş.",
+     "en": "You can change your password: on the website in Settings, in the app under Profile → Account and security → Change password. If you've forgotten it, the \"Forgot my password\" link on the sign-in screen emails you a reset link. Your email address is tied to your account and can't be changed. If you signed up with the wrong address or can no longer reach it, contact us."
+    }
+   },
+   {
+    "key": "faq.q42",
+    "q": {
+     "tr": "Destek ekibine nasıl ulaşırım?",
+     "en": "How do I reach the support team?"
+    },
+    "a": {
+     "tr": "Uygulamada Profil sekmesindeki \"Sık sorulan sorular\"dan Yardım merkezi'ni açıp tüm bu soruları arayabilirsin. Cevabını bulamazsan \"Bize ulaş\"tan konuyu seçip mesajını yaz; yazarken ilgili sorular da önerilir. Sitede İletişim sayfasındaki formu kullanabilir ya da armus.support@gmail.com adresine yazabilirsin. Mesajlar hafta içi 09:00–18:00 arasında okunur ve sana e-postayla cevap verilir. Bir dersle ilgili sorunları (öğretmen gelmedi, teknik sorun) dersten sonraki 24 saat içinde \"Derslerim\" sayfasından bildirmen gerekir; bu süre geçerse ders yapılmış sayılır.",
+     "en": "In the app, open the Help center from \"FAQ\" on the Profile tab and search all of these questions. If you don't find your answer, pick a topic under \"Contact us\" and write your message; related questions are suggested as you type. On the website, use the form on the Contact page or write to armus.support@gmail.com. Messages are read on weekdays 09:00–18:00, and we answer by email. Problems with a lesson (the teacher didn't come, a technical problem) must be reported on the \"My Lessons\" page within 24 hours after the lesson; after that the lesson counts as held."
+    }
    }
   ]
  }
@@ -318,8 +536,8 @@ export const HELP_DOCS: Record<'terms' | 'privacy' | 'ethics', HelpDoc> = {
    "en": "Terms of Use"
   },
   "updated": {
-   "tr": "Son güncelleme: 17.09.2026",
-   "en": "Last updated: 17.09.2026"
+   "tr": "Son güncelleme: 03.12.2026",
+   "en": "Last updated: 03.12.2026"
   },
   "intro": [
    {
@@ -363,8 +581,8 @@ export const HELP_DOCS: Record<'terms' | 'privacy' | 'ethics', HelpDoc> = {
     "blocks": [
      {
       "type": "p",
-      "tr": "Öğrenciler, öğretmenin belirlediği uygun saatlerden birini seçerek ders rezervasyonu yapar. Bir ders 50 dakika sürer. Dersten en az 12 saat önce yapılan iptallerde ders bakiyene geri eklenir: kartla ödenmiş bir ders yeni bir ders hakkı olarak, bakiyedeki bir ders hakkıyla alınmış bir ders ise aynı ders hakkı olarak iade edilir. Bu ders hakkını aynı öğretmenle ya da başka bir öğretmenle deneme dersi için kullanabilirsin. Her ders hakkı, o ders için ödediğin tutar kadar değerlidir: aynı öğretmenle, öğretmen ücretini sonradan artırsa bile bir dersi tamamen karşılar; başka bir öğretmenle deneme dersinde ise deneme dersi daha pahalıysa aradaki farkı kartla ödersin, daha ucuzsa kalan tutar iade edilmez. Paketle aldığın derslerin öğretmeni artık sana ders veremiyorsa (hesabı kapatıldıysa ya da seni engellediyse), kalan derslerini \"Derslerim\" sayfasından kartına iade ettirebilir ya da başka bir öğretmene aktarabilirsin. Dersten 12 saatten daha az bir süre kala yapılan iptaller \"İptal edildi ve ücretlendirildi\" olarak işaretlenir: ders hakkı iade edilmez ve öğretmenin zamanı senin için ayrıldığı için normal bir dersin ücreti öğretmene ödenir. Deneme dersi son dakikada iptal edilirse deneme ücreti iade edilmez. Öğretmen veya ARMUS tarafından yapılan iptallerde ücret her zaman tam olarak iade edilir. Öğretmen derse gelmezse ve bu ARMUS ekibi tarafından doğrulanırsa, ders öğrenciye ders hakkı olarak iade edilir ve öğretmene ödenmez. Öğrenci, rezerve ettiği derse hiç katılmazsa, öğretmenin zamanı ayrıldığı için ders ücreti yine de tahsil edilir. Dersin saatini \"Derslerim\" sayfasındaki \"Saati Değiştir\" ile ücretsiz değiştirebilirsin: dersten en az 12 saat önce ders hemen yeni saate taşınır, daha geç ise değişiklik öğretmenin onayına gider. Öğretmen de yeni bir saat önerebilir; kabul etmezsen ders eski saatinde kalır. Öğretmenler bir ayda en fazla 3 dersi iptal edebilir.",
-      "en": "Students book a lesson by choosing one of the time slots the teacher has made available. A lesson lasts 50 minutes. Cancelling at least 12 hours before the lesson puts it back on your balance: a lesson paid by card comes back as a new lesson credit, and a lesson booked with a credit from your balance gets that same credit back. You can use it with the same teacher, or for a trial lesson with another teacher. Each lesson credit is worth what you paid for that lesson: with the same teacher it covers a whole lesson even if the teacher raises their price later; for a trial lesson with another teacher, you pay the difference by card if the trial costs more, and the rest isn't refunded if it costs less. If the teacher of lessons you bought in a package can no longer teach you (their account was closed or they blocked you), you can get the remaining lessons refunded to your card or move them to another teacher on the \"My Lessons\" page. Cancellations made less than 12 hours before the lesson are marked \"Cancelled and paid\": no credit is returned, and since the teacher's time was reserved for you, the fee for a regular lesson is paid to the teacher. If a trial lesson is cancelled at the last minute, the trial fee isn't refunded. A cancellation made by the teacher or by ARMUS is always refunded in full. If the teacher doesn't show up and the ARMUS team confirms it, the lesson goes back to the student as a lesson credit and isn't paid to the teacher. If a student doesn't show up for a booked lesson at all, the lesson fee is still charged, since the teacher's time was reserved. You can change a lesson's time for free with \"Change Time\" on the \"My Lessons\" page: at least 12 hours before the lesson it moves right away, later than that the change goes to the teacher for approval. The teacher can also propose a new time; if you don't accept, the lesson stays at its original time. Teachers can cancel at most 3 lessons a month."
+      "tr": "Öğrenciler, öğretmenin belirlediği uygun saatlerden birini seçerek ders rezervasyonu yapar. Normal dersler ve paket dersleri 50 dakika sürer; deneme dersi 25 ya da 50 dakika olabilir (bkz. 4. madde). Dersten en az 12 saat önce yapılan iptallerde ders bakiyene geri eklenir: kartla ödenmiş bir ders yeni bir ders hakkı olarak, bakiyedeki bir ders hakkıyla alınmış bir ders ise aynı ders hakkı olarak iade edilir. Bu ders hakkını aynı öğretmenle ya da başka bir öğretmenle deneme dersi için kullanabilirsin. Her ders hakkı, o ders için ödediğin tutar kadar değerlidir: aynı öğretmenle, öğretmen ücretini sonradan artırsa bile bir dersi tamamen karşılar; başka bir öğretmenle deneme dersinde ise deneme dersi daha pahalıysa aradaki farkı kartla ödersin, daha ucuzsa kalan tutar iade edilmez. Paketle aldığın derslerin öğretmeni artık sana ders veremiyorsa (hesabı kapatıldıysa ya da seni engellediyse), kalan derslerini \"Derslerim\" sayfasından kartına iade ettirebilir ya da başka bir öğretmene aktarabilirsin. Dersten 12 saatten daha az bir süre kala yapılan iptaller \"İptal edildi ve ücretlendirildi\" olarak işaretlenir: ders hakkı iade edilmez ve öğretmenin zamanı senin için ayrıldığı için normal bir dersin ücreti öğretmene ödenir. Deneme dersi son dakikada iptal edilirse deneme ücreti iade edilmez. Öğretmen veya ARMUS tarafından yapılan iptallerde ücret her zaman tam olarak iade edilir. Öğretmen derse gelmezse ve bu ARMUS ekibi tarafından doğrulanırsa, ders öğrenciye ders hakkı olarak iade edilir ve öğretmene ödenmez. Öğrenci, rezerve ettiği derse hiç katılmazsa, öğretmenin zamanı ayrıldığı için ders ücreti yine de tahsil edilir. Dersin saatini \"Derslerim\" sayfasındaki \"Saati Değiştir\" ile ücretsiz değiştirebilirsin: dersten en az 12 saat önce ders hemen yeni saate taşınır, daha geç ise değişiklik öğretmenin onayına gider. Öğretmen de yeni bir saat önerebilir; kabul etmezsen ders eski saatinde kalır. Öğretmenler bir ayda en fazla 3 dersi iptal edebilir.",
+      "en": "Students book a lesson by choosing one of the time slots the teacher has made available. Regular lessons and package lessons last 50 minutes; a trial lesson can be 25 or 50 minutes (see section 4). Cancelling at least 12 hours before the lesson puts it back on your balance: a lesson paid by card comes back as a new lesson credit, and a lesson booked with a credit from your balance gets that same credit back. You can use it with the same teacher, or for a trial lesson with another teacher. Each lesson credit is worth what you paid for that lesson: with the same teacher it covers a whole lesson even if the teacher raises their price later; for a trial lesson with another teacher, you pay the difference by card if the trial costs more, and the rest isn't refunded if it costs less. If the teacher of lessons you bought in a package can no longer teach you (their account was closed or they blocked you), you can get the remaining lessons refunded to your card or move them to another teacher on the \"My Lessons\" page. Cancellations made less than 12 hours before the lesson are marked \"Cancelled and paid\": no credit is returned, and since the teacher's time was reserved for you, the fee for a regular lesson is paid to the teacher. If a trial lesson is cancelled at the last minute, the trial fee isn't refunded. A cancellation made by the teacher or by ARMUS is always refunded in full. If the teacher doesn't show up and the ARMUS team confirms it, the lesson goes back to the student as a lesson credit and isn't paid to the teacher. If a student doesn't show up for a booked lesson at all, the lesson fee is still charged, since the teacher's time was reserved. You can change a lesson's time for free with \"Change Time\" on the \"My Lessons\" page: at least 12 hours before the lesson it moves right away, later than that the change goes to the teacher for approval. The teacher can also propose a new time; if you don't accept, the lesson stays at its original time. Teachers can cancel at most 3 lessons a month."
      },
      {
       "type": "p",
@@ -394,8 +612,8 @@ export const HELP_DOCS: Record<'terms' | 'privacy' | 'ethics', HelpDoc> = {
     "blocks": [
      {
       "type": "p",
-      "tr": "Deneme dersi, bir öğrencinin bir öğretmenle ilk kez tanışması için tasarlanmıştır; ücreti öğretmenin normal ders ücretiyle aynıdır. Deneme dersi her öğretmenle bir kez alınabilir; aynı öğretmenle sonraki dersler normal ders olarak rezerve edilir. Öğrenci deneme dersi sonrasında o öğretmenden düzenli ders almaya devam ederse, deneme dersi ücreti öğretmene aktarılır. Öğrenci devam etmezse, deneme dersi ücreti ARMUS'ta kalır. Öğretmenlerin öğrencileri sadece deneme dersi almaya yönlendirmesi ve ardından platform dışında anlaşması, bu şartların ihlalidir ve hesabın askıya alınmasına yol açabilir.",
-      "en": "The trial lesson is designed for a student to meet a teacher for the first time. It costs the same as the teacher's regular lesson. A trial lesson can be taken once with each teacher; later lessons with the same teacher are booked as regular lessons. If the student continues taking regular lessons with that teacher after the trial, the trial lesson fee is passed on to the teacher. If the student doesn't continue, the trial lesson fee stays with ARMUS. A teacher directing students to only book a trial lesson and then arranging things off-platform afterward is a violation of these terms and can lead to account suspension."
+      "tr": "Deneme dersi, bir öğrencinin bir öğretmenle ilk kez tanışması için tasarlanmıştır. Öğrenci deneme dersinin süresini rezervasyon sırasında seçer: 50 dakikalık deneme dersinin ücreti öğretmenin normal ders ücretiyle aynıdır; 25 dakikalık deneme dersinin ücreti ise bunun yarısıdır ve tam liraya yuvarlanır. Normal dersler ve paket dersleri her zaman 50 dakikadır. Deneme dersi her öğretmenle bir kez alınabilir; dersten en az 12 saat önce iptal edilen bir deneme dersi bu hakkı kullanmış saymaz, daha geç iptal edilen bir deneme dersi ise sayar ve ücreti iade edilmez. Aynı öğretmenle sonraki dersler normal ders olarak rezerve edilir. Öğrenci deneme dersi sonrasında o öğretmenden düzenli ders almaya devam ederse (o öğretmenle normal bir ders rezerve eder ya da paket alırsa), deneme dersi ücreti öğretmene aktarılır. Öğrenci devam etmezse, deneme dersi ücreti ARMUS'ta kalır. Öğretmenlerin öğrencileri sadece deneme dersi almaya yönlendirmesi ve ardından platform dışında anlaşması, bu şartların ihlalidir ve hesabın askıya alınmasına yol açabilir.",
+      "en": "The trial lesson is designed for a student to meet a teacher for the first time. The student chooses its length when booking: a 50-minute trial costs the same as the teacher's regular lesson; a 25-minute trial costs half that, rounded to the nearest lira. Regular lessons and package lessons are always 50 minutes. A trial lesson can be taken once with each teacher; a trial cancelled at least 12 hours before the lesson doesn't use it up, while one cancelled later does and isn't refunded. Later lessons with the same teacher are booked as regular lessons. If the student continues taking regular lessons with that teacher after the trial (books a regular lesson or buys a package with them), the trial lesson fee is passed on to the teacher. If the student doesn't continue, the trial lesson fee stays with ARMUS. A teacher directing students to only book a trial lesson and then arranging things off-platform afterward is a violation of these terms and can lead to account suspension."
      }
     ]
    },

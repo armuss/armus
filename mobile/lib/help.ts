@@ -32,28 +32,41 @@ export const pick = (p: Pair | null | undefined, lang: 'tr' | 'en') => (p ? (lan
 
 export type Topic = { key: string; label: string; icon: string };
 
+// the questions for everyone (sss.html's third group) are under these two,
+// for students and teachers alike
+const GENERAL_TOPICS: Topic[] = [
+  { key: 'mesaj', label: 'Mesajlar', icon: 'chatbubbles-outline' },
+  { key: 'hesap', label: 'Hesap ve uygulama', icon: 'phone-portrait-outline' },
+];
 export const STUDENT_TOPICS: Topic[] = [
   { key: 'ders', label: 'Dersler', icon: 'book-outline' },
+  { key: 'kesfet', label: 'Öğretmen ve seviye', icon: 'compass-outline' },
   { key: 'iptal', label: 'İptal ve saat', icon: 'time-outline' },
   { key: 'odeme', label: 'Ödeme ve paketler', icon: 'card-outline' },
+  ...GENERAL_TOPICS,
 ];
 export const TEACHER_TOPICS: Topic[] = [
   { key: 'basvuru', label: 'Başvuru ve profil', icon: 'person-add-outline' },
   { key: 'tdersler', label: 'Dersler ve program', icon: 'calendar-outline' },
   { key: 'kazanc', label: 'Kazanç ve komisyon', icon: 'wallet-outline' },
   { key: 'kurallar', label: 'Kurallar ve güvenlik', icon: 'shield-checkmark-outline' },
+  ...GENERAL_TOPICS,
 ];
 
 // each question by its i18n key (sss.html's data-i18n); a question the
 // site adds later falls under its group's first topic until it's placed
 const TOPIC_OF: Record<string, string> = {
   'faq.q1': 'ders', 'faq.q2': 'ders', 'faq.q3': 'ders', 'faq.q4': 'ders', 'faq.q5': 'ders', 'faq.q24': 'ders',
+  'faq.q32': 'ders', 'faq.q33': 'ders',
+  'faq.q27': 'kesfet', 'faq.q28': 'kesfet', 'faq.q29': 'kesfet',
   'faq.q6': 'iptal', 'faq.q17': 'iptal', 'faq.q19': 'iptal', 'faq.q20': 'iptal', 'faq.q21': 'iptal',
-  'faq.q25': 'odeme', 'faq.q26': 'odeme', 'faq.q23': 'odeme',
-  'faq.q7': 'basvuru', 'faq.q8': 'basvuru', 'faq.q9': 'basvuru', 'faq.q10': 'basvuru',
-  'faq.q12': 'tdersler', 'faq.q13': 'tdersler', 'faq.q18': 'tdersler', 'faq.q22': 'tdersler',
-  'faq.q11': 'kazanc',
+  'faq.q25': 'odeme', 'faq.q26': 'odeme', 'faq.q23': 'odeme', 'faq.q30': 'odeme', 'faq.q31': 'odeme',
+  'faq.q7': 'basvuru', 'faq.q8': 'basvuru', 'faq.q9': 'basvuru', 'faq.q10': 'basvuru', 'faq.q45': 'basvuru',
+  'faq.q12': 'tdersler', 'faq.q13': 'tdersler', 'faq.q18': 'tdersler', 'faq.q22': 'tdersler', 'faq.q44': 'tdersler',
+  'faq.q11': 'kazanc', 'faq.q43': 'kazanc',
   'faq.q14': 'kurallar', 'faq.q15': 'kurallar', 'faq.q16': 'kurallar',
+  'faq.q34': 'mesaj', 'faq.q35': 'mesaj', 'faq.q36': 'mesaj', 'faq.q37': 'mesaj',
+  'faq.q38': 'hesap', 'faq.q39': 'hesap', 'faq.q40': 'hesap', 'faq.q41': 'hesap', 'faq.q42': 'hesap',
 };
 
 export const POPULAR = {
@@ -77,15 +90,38 @@ const ACTIONS: Record<string, HelpAction> = {
   'faq.q12': { label: 'Programım', href: '/(tabs)/availability' },
   'faq.q14': { label: 'Öğrencilerim', href: '/(tabs)/students' },
   'faq.q15': { label: 'Etik kuralları', href: '/help/etik' },
+  'faq.q27': { label: 'Seviye testi', href: '/level-test' },
+  'faq.q28': { label: 'Keşfet', href: '/(tabs)' },
+  'faq.q29': { label: 'Favori öğretmenlerim', href: '/favorites' },
+  'faq.q30': { label: 'Derslerim', href: '/(tabs)/lessons' },
+  'faq.q31': { label: 'Arkadaşını davet et', href: '/referral' },
+  'faq.q32': { label: 'Derslerim', href: '/(tabs)/lessons' },
+  'faq.q33': { label: 'Derslerim', href: '/(tabs)/lessons' },
+  'faq.q34': { label: 'Mesajlar', href: '/(tabs)/messages' },
+  'faq.q35': { label: 'Mesajlar', href: '/(tabs)/messages' },
+  'faq.q36': { label: 'Mesajlar', href: '/(tabs)/messages' },
+  'faq.q37': { label: 'Mesajlar', href: '/(tabs)/messages' },
+  'faq.q40': { label: 'Hesap ve güvenlik', href: '/settings/account' },
+  'faq.q41': { label: 'Hesap ve güvenlik', href: '/settings/account' },
+  'faq.q42': { label: 'Bize ulaş', href: '/help/contact' },
+  'faq.q43': { label: 'Kazançlarım', href: '/earnings' },
 };
 
-export type FaqEntry = HelpFaqItem & { id: string; group: 'student' | 'teacher'; topic: string; action: HelpAction | null };
+/** who a question is for: sss.html's groups (the third is for everyone) */
+export type FaqGroup = 'student' | 'teacher' | 'general';
+export type FaqEntry = HelpFaqItem & { id: string; group: FaqGroup; topic: string; action: HelpAction | null };
+
+const GROUP_OF: Record<string, FaqGroup> = { 'faq.studentsLabel': 'student', 'faq.teachersLabel': 'teacher', 'faq.generalLabel': 'general' };
+const FALLBACK_TOPIC: Record<FaqGroup, string> = { student: STUDENT_TOPICS[0].key, teacher: TEACHER_TOPICS[0].key, general: GENERAL_TOPICS[1].key };
+
+/** a question this person sees under their own topics */
+export const isFor = (e: FaqEntry, role: 'student' | 'teacher') => e.group === role || e.group === 'general';
 
 export function faqEntries(groups: HelpFaqGroup[]): FaqEntry[] {
   const out: FaqEntry[] = [];
   groups.forEach((g, gi) => {
-    const group = g.key === 'faq.teachersLabel' || gi === 1 ? 'teacher' : 'student';
-    const fallback = group === 'teacher' ? TEACHER_TOPICS[0].key : STUDENT_TOPICS[0].key;
+    const group: FaqGroup = (g.key && GROUP_OF[g.key]) || (gi === 1 ? 'teacher' : gi === 2 ? 'general' : 'student');
+    const fallback = FALLBACK_TOPIC[group];
     g.items.forEach((item, i) => {
       const id = item.key || `${group}-${i}`;
       out.push({ ...item, id, group, topic: (item.key && TOPIC_OF[item.key]) || fallback, action: (item.key && ACTIONS[item.key]) || null });
@@ -139,7 +175,8 @@ export function suggestFaq(entries: FaqEntry[], text: string, lang: 'tr' | 'en')
 
 export const SUMMARIES: Record<DocId, Pair[]> = {
   terms: [
-    { tr: 'Bir ders 50 dakika sürer; dersten en az 12 saat önce iptal edersen ders hakkın geri gelir.', en: 'A lesson lasts 50 minutes; cancel at least 12 hours before and you get the lesson back.' },
+    { tr: 'Dersler 50 dakika sürer, deneme dersi 25 ya da 50 dakika olabilir; dersten en az 12 saat önce iptal edersen ders hakkın geri gelir.', en: 'Lessons last 50 minutes, a trial can be 25 or 50; cancel at least 12 hours before and you get the lesson back.' },
+    { tr: '25 dakikalık deneme dersi, öğretmenin ders ücretinin yarısıdır; her öğretmenle bir deneme dersi alınabilir.', en: "A 25-minute trial costs half the teacher's lesson price; you can take one trial with each teacher." },
     { tr: 'Ders hakları alındıktan sonra 6 ay geçerlidir.', en: 'Lesson credits are valid for 6 months after purchase.' },
     { tr: 'Platform dışında ödeme istemek, teklif etmek ya da yapmak hesabın kapatılmasına yol açar.', en: 'Asking for, offering or making payments outside the platform gets the account closed.' },
     { tr: 'ARMUS öğretmenle öğrenciyi buluşturan platformdur; dersin bizzat tarafı değildir.', en: "ARMUS brings teachers and students together; it isn't a party to the lesson itself." },

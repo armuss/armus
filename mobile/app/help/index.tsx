@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLightStatusBar } from '../../components/Band';
 import { motionReduced } from '../../components/SlotPicker';
 import { useAuth } from '../../lib/auth';
-import { POPULAR, STUDENT_TOPICS, TEACHER_TOPICS, faqEntries, pick, searchFaq, type FaqEntry } from '../../lib/help';
+import { POPULAR, STUDENT_TOPICS, TEACHER_TOPICS, faqEntries, isFor, pick, searchFaq, type FaqEntry } from '../../lib/help';
 import { HELP_FAQ } from '../../lib/helpContent';
 import { useLang, useT } from '../../lib/i18n';
 import { colors, fonts } from '../../lib/theme';
@@ -33,7 +33,8 @@ export default function HelpCenter() {
   useLightStatusBar();
   const role: 'student' | 'teacher' = profile?.role === 'teacher' ? 'teacher' : 'student';
   const entries = useMemo(() => faqEntries(HELP_FAQ), []);
-  const mine = useMemo(() => entries.filter((e) => e.group === role), [entries, role]);
+  // this person's questions: their own group's and the ones for everyone
+  const mine = useMemo(() => entries.filter((e) => isFor(e, role)), [entries, role]);
   const topics = role === 'teacher' ? TEACHER_TOPICS : STUDENT_TOPICS;
   const [query, setQuery] = useState('');
   const [topic, setTopic] = useState<string | null>(null);
@@ -42,7 +43,7 @@ export default function HelpCenter() {
   // a search looks through every question, this person's own first
   const results = useMemo(() => {
     const found = searchFaq(entries, query, lang);
-    return [...found.filter((e) => e.group === role), ...found.filter((e) => e.group !== role)];
+    return [...found.filter((e) => isFor(e, role)), ...found.filter((e) => !isFor(e, role))];
   }, [entries, query, lang, role]);
   const firstName = (profile?.name || '').trim().split(/\s+/)[0];
 
@@ -167,7 +168,7 @@ function QuestionList({
           accessibilityRole="button"
         >
           <View style={styles.rowText}>
-            {showGroup && e.group !== role && <Text style={styles.rowGroup}>{e.group === 'teacher' ? t('Öğretmenler için') : t('Öğrenciler için')}</Text>}
+            {showGroup && !isFor(e, role) && <Text style={styles.rowGroup}>{e.group === 'teacher' ? t('Öğretmenler için') : t('Öğrenciler için')}</Text>}
             <Text style={styles.rowQ}>{pick(e.q, lang)}</Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color="#c7c7cc" />
@@ -235,7 +236,7 @@ function AnswerSheet({ entry, lang, onClose }: { entry: FaqEntry | null; lang: '
       >
         <View style={styles.grab} />
         <ScrollView contentContainerStyle={styles.sheetIn} showsVerticalScrollIndicator={false}>
-          <Text style={styles.sheetGroup}>{shown.group === 'teacher' ? t('ÖĞRETMENLER İÇİN') : t('ÖĞRENCİLER İÇİN')}</Text>
+          <Text style={styles.sheetGroup}>{shown.group === 'teacher' ? t('ÖĞRETMENLER İÇİN') : shown.group === 'general' ? t('HERKES İÇİN') : t('ÖĞRENCİLER İÇİN')}</Text>
           <Text style={styles.sheetQ} accessibilityRole="header">
             {pick(shown.q, lang)}
           </Text>
