@@ -114,7 +114,8 @@ export default function AccountSecurity() {
             <View style={styles.grab} />
             <Text style={styles.sheetTitle}>{t("Hesabını silmek istediğine emin misin?")}</Text>
             <Text style={styles.sheetText}>
-              {t("Profilin, rezervasyonların, mesajların ve tüm verilerin kalıcı olarak silinir. Bu işlem geri alınamaz.")}</Text>
+              {t("Profilin, rezervasyonların, mesajların ve tüm verilerin kalıcı olarak silinir. Bu işlem geri alınamaz.")}{' '}
+              {t("Henüz yapılmamış derslerin iptal olur ve öğretmenlerine haber verilir.")}</Text>
             <Text style={styles.sheetLabel}>
               {t("Onaylamak için ")}<Text style={styles.word}>{CONFIRM_WORD}</Text> {t(" yaz")}</Text>
             <TextInput

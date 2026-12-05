@@ -26,7 +26,7 @@ import AttendanceFlow from '../../components/AttendanceFlow';
 import Button from '../../components/Button';
 import FirstLessonQuestions from '../../components/FirstLessonQuestions';
 import { CHECKIN_OK_KEY } from '../../components/LessonAftercare';
-import { NO_SHOW_GRACE_MINUTES, getAttendanceReportForBooking, type AttendanceReport } from '../../lib/attendance';
+import { attendanceLimits, getAttendanceReportForBooking, type AttendanceReport } from '../../lib/attendance';
 import { useAuth } from '../../lib/auth';
 import {
   formatLessonWhenForViewer,
@@ -331,8 +331,11 @@ export default function Class() {
     return windowRef.current ? new Date() >= windowRef.current.start : false;
   }
 
+  // a fifth of the lesson: 10 minutes of a 50-minute lesson, 5 of a
+  // 25-minute trial (migration_140.sql)
   function noShowReady() {
-    return windowRef.current ? new Date() >= new Date(windowRef.current.start.getTime() + NO_SHOW_GRACE_MINUTES * 60000) : false;
+    const grace = attendanceLimits(booking?.durationMinutes).noShowGrace;
+    return windowRef.current ? new Date() >= new Date(windowRef.current.start.getTime() + grace * 60000) : false;
   }
 
   async function openReport() {

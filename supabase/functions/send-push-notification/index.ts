@@ -10,9 +10,12 @@
 //
 // Fired by two triggers (migration_98.sql): bookings_notify_push (a new
 // booking) and notify_new_message (a new message, alongside the
-// existing email trigger), and by send-lesson-reminder ("lesson_reminder",
-// both sides of a lesson starting within the hour) - never called
-// directly by the site.
+// existing email trigger), by send-lesson-reminder ("lesson_reminder",
+// both sides of a lesson starting within the hour) and by delete-account
+// ("student_account_deleted": a student deleted their account, which
+// took their upcoming lessons with this teacher with it - the bookings
+// are gone by then, so the caller passes the name and the count) - never
+// called directly by the site.
 //
 // Also reaches the ARMUS phone app: every phone signed in to the
 // recipient's account (expo_push_tokens, migration_111.sql) gets the
@@ -356,6 +359,22 @@ Deno.serve(async (req) => {
           path: "/",
         });
       }
+
+    } else if (body.type === "student_account_deleted") {
+      // only delete-account sends this (the trigger secret above), after
+      // the student's account and bookings are already gone
+      const count = Math.max(1, Math.min(500, Number(body.count) || 1));
+      const studentName = String(body.student_name || "Bir öğrencin").slice(0, 80);
+      if (!isUuid(body.teacher_id)) return new Response("skip", { status: 200 });
+      notices.push({
+        userId: body.teacher_id,
+        title: "Bir öğrencin hesabını sildi",
+        body: count === 1
+          ? `${studentName} hesabını sildi; seninle olan bir dersi iptal oldu.`
+          : `${studentName} hesabını sildi; seninle olan ${count} dersi iptal oldu.`,
+        url: `${SITE_URL}/dashboard.html?panel=bookings`,
+        path: "/",
+      });
 
     } else {
       return new Response("unknown type", { status: 200 });

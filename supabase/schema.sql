@@ -2493,6 +2493,8 @@ create policy "attendance_reports_select_participant_or_admin"
 -- no_show needs the extra 10 minutes here.
 -- migration_112.sql: and only until 24 hours after the lesson ends; a
 -- report always arrives "open" (an admin decides the rest).
+-- migration_140.sql: the grace is a fifth of the lesson - 10 minutes of
+-- a 50-minute lesson, 5 of a 25-minute trial.
 create policy "attendance_reports_insert_own_student"
   on attendance_reports for insert
   with check (
@@ -2506,7 +2508,7 @@ create policy "attendance_reports_insert_own_student"
         and b.status = 'confirmed'
         and b.teacher_id = attendance_reports.teacher_id
         and ((b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone)
-            <= now() - (case when attendance_reports.type = 'no_show' then interval '10 minutes' else interval '0' end)
+            <= now() - (case when attendance_reports.type = 'no_show' then make_interval(mins => b.duration_minutes / 5) else interval '0' end)
         and ((b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone)
             + make_interval(mins => b.duration_minutes) + interval '24 hours' >= now()
     )
@@ -2969,9 +2971,12 @@ begin
 
     elsif new.type = 'technical' then
 
-      -- migration_112.sql: the teacher's side, under 25 minutes held - the
-      -- lesson goes back to the student, no penalty
-      if new.tech_side = 'teacher' and coalesce(new.minutes_held, 0) < 25 then
+      -- migration_112.sql: the teacher's side, under half the lesson held -
+      -- the lesson goes back to the student, no penalty. migration_140.sql:
+      -- half of the lesson's own length (under 25 of 50 minutes, under 13
+      -- of a 25-minute trial)
+      if new.tech_side = 'teacher'
+         and coalesce(new.minutes_held, 0) * 2 < coalesce((select b.duration_minutes from bookings b where b.id = new.booking_id), 50) then
         if public.refund_technical_issue_lesson(new.booking_id) then
           perform public.notify_policy(jsonb_build_object('type', 'technical_refund', 'booking_id', new.booking_id));
         end if;
