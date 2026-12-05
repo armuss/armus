@@ -436,7 +436,7 @@ export const EN_APP: Record<string, string | [string, string]> = {
   'HESABI SİL': 'DELETE ACCOUNT',
   'Hesabını kalıcı olarak sil': 'Delete your account permanently',
   'Profilin, rezervasyonların, mesajların ve tüm verilerin kalıcı olarak silinir. Bu işlem geri alınamaz.': 'Your profile, bookings, messages and all your data are deleted permanently. This cannot be undone.',
-  'Henüz yapılmamış derslerin iptal olur ve öğretmenlerine haber verilir.': "Lessons that haven't happened yet are cancelled, and your teachers are told.",
+  'Henüz yapılmamış derslerin iptal olur ve ders yaptığın kişilere haber verilir.': "Lessons that haven't happened yet are cancelled, and the people you have them with are told.",
   'Hesabımı sil': 'Delete my account',
   'Hesabımı Sil': 'Delete My Account',
   'Hesabını silmek istediğine emin misin?': 'Are you sure you want to delete your account?',

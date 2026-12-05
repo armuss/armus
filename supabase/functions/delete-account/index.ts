@@ -17,18 +17,24 @@
 // deleted user's photo, certificate, intro video, or chat attachments
 // stay world-readable forever with no owner left to ever take them down.
 //
-// Note: this is a hard delete, on purpose - a teacher's past bookings
-// with a student who deletes their account disappear along with them,
-// same as the student's own history does. That's the expected shape of
-// "delete my account", not a bug to work around here.
-//
-// The student's UPCOMING lessons go too, so their teachers are told: once
-// the account is gone, every teacher who had a lesson still to come with
-// this student gets an email listing those lessons (in the teacher's own
-// time zone) and a push on their phone/browser (send-push-notification's
-// "student_account_deleted"). The lessons are found before the delete,
-// and the notices go out only after it worked. Best-effort: a failed
-// email or push never stops the deletion.
+// The other side of the account's lessons (migration_141.sql), before
+// the delete:
+//   - a student: their lessons stay with their teachers as "Silinmiş
+//     hesap" (a teacher's earnings are worked out from their bookings).
+//     One still to come is the student's own cancellation - under 12
+//     hours to go a late one, so a regular lesson is paid to the teacher
+//     as with any late cancellation; otherwise a plain one, the slot free
+//     again (close_deleted_student_lessons). Once the account is gone,
+//     every teacher who had a lesson still to come with this student gets
+//     an email listing them (in the teacher's own time zone, the paid ones
+//     marked) and a push (send-push-notification "student_account_deleted").
+//   - a teacher: their students' lessons still to come are cancelled with
+//     a lesson credit back, like a banned teacher's
+//     (cancel_deleted_teacher_lessons); once the account is gone the
+//     students are emailed (notify-lessons-cancelled "teacher_deleted"),
+//     including those who only hold credits or package lessons with them.
+// If that step fails the account isn't deleted (a lesson must never stay
+// booked with someone who's gone); the notices are best-effort.
 //
 // Secrets: the auto-injected SUPABASE_* ones, plus the ones the other
 // email functions already use (all optional here - without them the
@@ -92,13 +98,14 @@ function teacherWhenLabel(dateStr: string, timeStr: string) {
   return `${d} ${MONTH_NAMES[m - 1]} ${DAY_NAMES[weekday]}, ${String(timeStr).slice(0, 5)}`;
 }
 
-type UpcomingLesson = { teacher_id: string; student_name: string; lesson_date: string; lesson_time: string; duration_minutes: number; type: string };
+type UpcomingLesson = { teacher_id: string; student_name: string; lesson_date: string; lesson_time: string; duration_minutes: number; type: string; late?: boolean };
 
 function teacherEmailHtml(teacherName: string, studentName: string, lessons: UpcomingLesson[]) {
   const rows = lessons
     .map((l) => {
       const kind = l.type === "trial" ? "deneme dersi" : "ders";
-      return `<li style="margin:0 0 6px;">${escapeHtml(teacherWhenLabel(l.lesson_date, l.lesson_time))} &middot; ${Number(l.duration_minutes) || 50} dk ${kind}</li>`;
+      const paid = l.late && l.type === "lesson" ? ` &middot; <span style="color:#f4f4f2;">ücreti sana ödenir</span>` : "";
+      return `<li style="margin:0 0 6px;">${escapeHtml(teacherWhenLabel(l.lesson_date, l.lesson_time))} &middot; ${Number(l.duration_minutes) || 50} dk ${kind}${paid}</li>`;
     })
     .join("");
   return `
@@ -112,8 +119,9 @@ function teacherEmailHtml(teacherName: string, studentName: string, lessons: Upc
       </p>
       <ul style="color:#e8c777;font-size:13px;line-height:1.5;margin:0 0 14px;padding-left:18px;">${rows}</ul>
       <p style="color:#a3a3a6;font-size:12.5px;line-height:1.6;margin:0 0 22px;">
-        Saatler senin saat diliminle. Bu saatler programında yeniden boş görünür ve başka öğrenciler rezerve edebilir.
-        Bu iptaller senin aylık iptal hakkından düşmez.
+        Saatler senin saat diliminle. Derse 12 saatten az kalmışsa bu, öğrencinin geç iptali sayılır: normal dersin ücreti,
+        ders saati geçince kazancına eklenir. Diğer saatler programında yeniden boş görünür ve başka öğrenciler rezerve edebilir.
+        Bu iptaller senin aylık iptal hakkından düşmez; daha önce yaptığın dersler de kazancında kalır.
       </p>
       <div style="text-align:center;">
         <a href="${SITE_URL}/dashboard.html?panel=bookings" style="display:inline-block;background:linear-gradient(90deg,#e8c777,#b8860b);color:#1c1c1e;font-size:14px;font-weight:700;padding:13px 26px;border-radius:12px;text-decoration:none;">Programımı Gör</a>
@@ -170,13 +178,30 @@ async function upcomingLessonsByTeacher(supabaseAdmin: any, studentId: string) {
     const end = start.getTime() + (Number(b.duration_minutes) || 50) * 60000;
     if (end <= now) continue;
     const list = byTeacher.get(b.teacher_id) || [];
-    list.push(b);
+    // close_deleted_student_lessons' line: under 12 hours to go is late
+    list.push({ ...b, late: start.getTime() <= now + 12 * 3600000 });
     byTeacher.set(b.teacher_id, list);
   }
   for (const list of byTeacher.values()) {
     list.sort((a, b) => `${a.lesson_date} ${a.lesson_time}`.localeCompare(`${b.lesson_date} ${b.lesson_time}`));
   }
   return byTeacher;
+}
+
+// a teacher's account: tell their students (notify-lessons-cancelled reads
+// the cancelled lessons and the credits left with this teacher)
+async function notifyStudentsOfDeletedTeacher(teacherId: string, bookingIds: string[]) {
+  if (!TRIGGER_SECRET) return;
+  try {
+    const resp = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/notify-lessons-cancelled`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-armus-trigger-secret": TRIGGER_SECRET },
+      body: JSON.stringify({ booking_ids: bookingIds, reason: "teacher_deleted", teacher_id: teacherId }),
+    });
+    if (!resp.ok) console.error("deleted-teacher notice failed", resp.status, await resp.text());
+  } catch (err) {
+    console.error("deleted-teacher notice threw", err);
+  }
 }
 
 async function notifyTeachers(supabaseAdmin: any, byTeacher: Map<string, UpcomingLesson[]>) {
@@ -257,8 +282,27 @@ Deno.serve(async (req) => {
       }
     }
 
-    // before the delete: the cascade takes the bookings with it
-    const upcoming = await upcomingLessonsByTeacher(supabaseAdmin, user.id);
+    const { data: me } = await supabaseAdmin.from("profiles").select("role").eq("id", user.id).maybeSingle();
+    const isTeacher = me?.role === "teacher";
+
+    // before the delete (migration_141.sql): the other side of the lessons
+    let upcoming = new Map<string, UpcomingLesson[]>();
+    let cancelledForStudents: string[] = [];
+    if (isTeacher) {
+      const { data: ids, error } = await supabaseAdmin.rpc("cancel_deleted_teacher_lessons", { p_teacher_id: user.id });
+      if (error) {
+        console.error("cancelling a deleted teacher's lessons failed", error);
+        return jsonResponse({ error: "Hesap silinemedi. Lütfen tekrar dene." }, 500);
+      }
+      cancelledForStudents = Array.isArray(ids) ? ids : [];
+    } else {
+      upcoming = await upcomingLessonsByTeacher(supabaseAdmin, user.id);
+      const { error } = await supabaseAdmin.rpc("close_deleted_student_lessons", { p_student_id: user.id });
+      if (error) {
+        console.error("closing a deleted student's lessons failed", error);
+        return jsonResponse({ error: "Hesap silinemedi. Lütfen tekrar dene." }, 500);
+      }
+    }
 
     const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(user.id);
     if (deleteError) {
@@ -266,11 +310,12 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Hesap silinemedi. Lütfen tekrar dene." }, 500);
     }
 
-    // after it worked: tell each teacher which lessons are off
+    // after it worked: tell the other side
     try {
-      await notifyTeachers(supabaseAdmin, upcoming);
+      if (isTeacher) await notifyStudentsOfDeletedTeacher(user.id, cancelledForStudents);
+      else await notifyTeachers(supabaseAdmin, upcoming);
     } catch (err) {
-      console.error("notifying teachers about a deleted account failed", err);
+      console.error("notifying about a deleted account failed", err);
     }
 
     return jsonResponse({ ok: true });
