@@ -633,6 +633,70 @@
     .duration-head { display: flex; align-items: baseline; gap: 10px; font-size: 16px; }
     .duration-price { font-weight: 700; color: var(--armus-red, #8c1c24); }
     .duration-text { font-size: 14px; line-height: 1.5; color: var(--armus-muted); }
+
+    /* after a trial: carry on with the same teacher, a 4-week package
+       (design 3 - the app's package screen; create-payment "package") */
+    .success.trial-done { text-align: left; padding: 40px 0 70px; }
+    .success.trial-done .success-icon,
+    .success.trial-done > h1,
+    .success.trial-done > p,
+    .success.trial-done .success-details,
+    .success.trial-done .success-actions { display: none; }
+    .success.trial-done.skipped .success-actions { display: flex; margin-top: 18px; }
+    .trial-band {
+      display: flex; gap: 12px; align-items: center;
+      padding: 14px 16px; border-radius: 14px;
+      background: #e6f0ef;
+      background: color-mix(in srgb, var(--armus-petrol, #1f5f5b) 13%, var(--armus-panel));
+      color: var(--armus-ink); font-size: 14px; line-height: 1.5;
+    }
+    .trial-band[hidden] { display: none; }
+    .trial-band .tick {
+      flex: none; width: 34px; height: 34px; border-radius: 50%;
+      background: var(--armus-petrol, #1f5f5b); color: #fff;
+      display: grid; place-items: center; font-weight: 800;
+    }
+    .pkg-offer h2 { font-size: 22px; letter-spacing: -.5px; margin: 26px 0 4px; text-wrap: balance; }
+    .success .pkg-offer .pkg-sub { margin: 0; font-size: 13px; color: var(--armus-muted); }
+    .pkg-cards {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px; margin: 18px 0 16px;
+    }
+    .pkg-card {
+      position: relative; display: grid; gap: 2px; justify-items: center;
+      padding: 18px 8px 14px; border: 2px solid var(--armus-border); border-radius: 16px;
+      background: var(--armus-panel); color: var(--armus-ink); font: inherit; cursor: pointer;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .pkg-card:hover { border-color: var(--armus-muted); }
+    .pkg-card[aria-checked="true"] {
+      border-color: var(--armus-red, #8c1c24);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--armus-red, #8c1c24) 14%, transparent);
+    }
+    .pkg-card:focus-visible { outline: 3px solid var(--armus-red, #8c1c24); outline-offset: 2px; }
+    .pkg-card .n { font-size: 34px; font-weight: 800; line-height: 1; letter-spacing: -1px; }
+    .pkg-card .u { font-size: 12px; color: var(--armus-muted); line-height: 1.4; text-align: center; }
+    .pkg-card .p { margin-top: 8px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .pkg-pop {
+      position: absolute; top: -11px; left: 50%; transform: translateX(-50%);
+      background: var(--armus-gold-gradient); color: var(--armus-on-gold);
+      font-size: 11px; font-weight: 700; border-radius: 99px; padding: 2px 9px; white-space: nowrap;
+    }
+    .pkg-pay { margin: 0 0 6px; }
+    .pkg-pay[hidden] { display: none; }
+    .pkg-actions { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; margin-top: 14px; }
+    .pkg-actions .btn { width: 100%; text-align: center; padding: 14px 16px; font-size: 14px; }
+    .pkg-actions .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .success .pkg-offer .pkg-error { display: none; margin: 10px 0 0; font-size: 13px; color: #b3261e; }
+    .success .pkg-offer .pkg-note { margin: 14px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--armus-muted); }
+    @media (max-width: 600px) {
+      .pkg-cards { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .pkg-card { grid-template-columns: 3.2ch minmax(0, 1fr) auto; justify-items: start; align-items: center; gap: 12px; padding: 12px 14px; }
+      .pkg-card .u { text-align: left; }
+      .pkg-card .p { margin: 0; }
+      .pkg-pop { top: 50%; left: auto; right: 104px; transform: translateY(-50%); }
+      .pkg-actions { grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
 </head>
 
@@ -811,6 +875,46 @@
         </div>
       </div>
 
+      <!-- after a trial: carry on with the same teacher (design 3) -->
+      <div class="trial-band" id="trialBand" hidden>
+        <span class="tick" aria-hidden="true">✓</span>
+        <span><strong data-i18n="booking.pkgTrialBooked">Deneme dersin ayrıldı.</strong> <span id="trialBandText"></span></span>
+      </div>
+      <section class="pkg-offer" id="pkgOffer" hidden aria-labelledby="pkgTitle">
+        <h2 id="pkgTitle"></h2>
+        <p class="pkg-sub" data-i18n="booking.pkgSub">4 haftalık paket · her ders 50 dakika · 6 ay geçerli · ders saatlerini sen seçersin</p>
+        <div class="pkg-cards" id="pkgCards" role="radiogroup" aria-labelledby="pkgTitle"></div>
+        <div class="payer-fields pkg-pay" id="pkgPay" hidden>
+          <label for="pkgPhone" data-i18n="booking.payerPhoneLabel">Telefon numarası</label>
+          <input type="text" id="pkgPhone" placeholder="+90 5xx xxx xx xx" autocomplete="tel">
+          <label for="pkgIdentity" data-i18n="booking.payerIdentityLabel">T.C. kimlik numarası</label>
+          <input type="text" id="pkgIdentity" placeholder="11 haneli" maxlength="11" inputmode="numeric">
+          <label class="consent-check">
+            <input type="checkbox" id="pkgPayerConsent">
+            <span data-i18n="booking.payerConsent">
+              Telefon numaramın ve T.C. kimlik numaramın, bu rezervasyonu
+              tamamlamak amacıyla ödeme sağlayıcımıza iletilmesini
+              <a href="gizlilik-politikasi" target="_blank" rel="noopener">Gizlilik Politikası</a>'na
+              uygun şekilde kabul ediyorum.
+            </span>
+          </label>
+          <label class="consent-check">
+            <input type="checkbox" id="pkgWithdrawalConsent">
+            <span data-i18n="booking.withdrawalConsent">
+              Dersin, 14 günlük cayma süresi dolmadan benim onayımla başlayacağını
+              ve ders başladığında cayma hakkımın sona ereceğini kabul ediyorum.
+              İptal ve iade kuralları <a href="kullanim-sartlari#iptal" target="_blank" rel="noopener">Kullanım Şartları</a>'nda.
+            </span>
+          </label>
+        </div>
+        <p class="pkg-error" id="pkgError" role="alert"></p>
+        <div class="pkg-actions">
+          <button type="button" class="btn btn-light" id="pkgContinue"></button>
+          <button type="button" class="btn" id="pkgSkip" data-i18n="booking.pkgSkip">Şimdilik değil</button>
+        </div>
+        <p class="pkg-note" data-i18n="booking.pkgNote">Paketin fiyatı, ders sayısı × öğretmenin 50 dakikalık ders ücretidir; paket indirimi yoktur. Ödeme iyzico ile yapılır. Paketi aldıktan sonraki 14 gün içinde ve paketten hiç ders kullanmadıysan, "Derslerim" sayfasından iptal edip tamamını kartına geri alabilirsin.</p>
+      </section>
+
       <div class="success-actions">
         <a class="btn" href="my-lessons" data-i18n="booking.successMyLessons">Derslerimi gör</a>
         <a class="btn btn-light" href="teachers" data-i18n="booking.successOtherTeachers">Diğer öğretmenlere bak</a>
@@ -818,7 +922,7 @@
     </div>
   </main>
 
-  <script src="i18n.js?v=56"></script>
+  <script src="i18n.js?v=57"></script>
   <script src="teachers-data.js?v=4"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js?v=4"></script>
@@ -868,7 +972,7 @@
 
       bookingRoot.style.display = "none";
 
-      const returnUrl = `booking?teacher=${encodeURIComponent(teacher.id)}&type=${bookingType}` +
+      const returnUrl = `booking?teacher=${encodeURIComponent(teacher.id)}&type=${params.get("type") === "package" ? "package" : bookingType}` +
         (bookingType === "trial" && params.get("duration") === "25" ? "&duration=25" : "") +
         (preselectedDate ? `&date=${encodeURIComponent(preselectedDate)}` : "") +
         (preselectedTime ? `&time=${encodeURIComponent(preselectedTime)}` : "");
@@ -967,6 +1071,137 @@
       // set further down, once the times and the credit are known
       let onDurationChange = () => {};
 
+      // ---- after a trial: a 4-week package with the same teacher (design
+      // 3, the app's package screen). 1-5 lessons a week, each at the
+      // teacher's 50-minute price - create-payment "package" works the
+      // price out again itself; payment-callback brings the student back
+      // to teacher.html?payment=...&type=package. ?type=package opens the
+      // offer on its own (teacher.html's "try again").
+      const PKG_WEEKS = 4;
+      const pkgPricePerLesson = Number(teacher.price);
+      const tl = (n) => "₺" + Number(n).toLocaleString("tr-TR");
+      let pkgPerWeek = 3;
+      let pkgTrial = false;
+
+      function renderPackageOffer() {
+        const name = armusShortDisplayName(teacher.name);
+        document.getElementById("pkgTitle").textContent = pkgTrial
+          ? armusT("booking.pkgTitle", "Beğenirsen {name} ile düzenli devam et").replace("{name}", name)
+          : armusT("booking.pkgTitlePlain", "{name} ile düzenli devam et").replace("{name}", name);
+        const cards = document.getElementById("pkgCards");
+        cards.innerHTML = [1, 2, 3, 4, 5].map((n) => {
+          const lessons = n * PKG_WEEKS;
+          return `<button type="button" class="pkg-card" role="radio" aria-checked="${n === pkgPerWeek}" data-n="${n}">` +
+            (n === 3 ? `<span class="pkg-pop">${armusEscapeHtml(armusT("booking.pkgPopular", "Popüler"))}</span>` : "") +
+            `<span class="n">${n}</span>` +
+            `<span class="u">${armusEscapeHtml(armusT("booking.pkgPerWeek", "ders / hafta"))}<br>${armusEscapeHtml(armusT("booking.pkgLessons", "{n} ders").replace("{n}", lessons))}</span>` +
+            `<span class="p">${tl(lessons * pkgPricePerLesson)}</span></button>`;
+        }).join("");
+        cards.querySelectorAll(".pkg-card").forEach((b) => b.addEventListener("click", () => {
+          pkgPerWeek = Number(b.dataset.n);
+          renderPackageOffer();
+          cards.querySelector(`[data-n="${pkgPerWeek}"]`).focus();
+        }));
+        renderPackageButton();
+      }
+
+      function renderPackageButton() {
+        const total = tl(pkgPerWeek * PKG_WEEKS * pkgPricePerLesson);
+        document.getElementById("pkgContinue").textContent = document.getElementById("pkgPay").hidden
+          ? armusT("booking.pkgContinue", "{n} ders / hafta ile devam et · {total}").replace("{n}", pkgPerWeek).replace("{total}", total)
+          : armusT("booking.pkgPay", "Güvenli ödemeye geç · {total}").replace("{total}", total);
+      }
+
+      function showPackageOffer({ trial }) {
+        pkgTrial = trial;
+        const asked = Number(params.get("quantity")) / PKG_WEEKS;
+        if (Number.isInteger(asked) && asked >= 1 && asked <= 5) pkgPerWeek = asked;
+        const view = document.getElementById("successView");
+        view.classList.add("trial-done");
+        if (trial) {
+          const parts = [
+            document.getElementById("successTeacher").textContent,
+            [document.getElementById("successDate").textContent, document.getElementById("successTime").textContent].filter(Boolean).join(", "),
+          ].filter(Boolean);
+          document.getElementById("trialBandText").textContent = parts.join(" · ");
+          document.getElementById("trialBand").hidden = false;
+        }
+        // what the student typed for the trial, when it's still here
+        document.getElementById("pkgPhone").value = document.getElementById("payerPhone").value;
+        document.getElementById("pkgIdentity").value = document.getElementById("payerIdentity").value;
+        document.getElementById("pkgOffer").hidden = false;
+        renderPackageOffer();
+        document.addEventListener("armus:langchange", renderPackageOffer);
+        view.style.display = "block";
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      document.getElementById("pkgSkip").addEventListener("click", () => {
+        if (!pkgTrial) {
+          window.location.href = `teacher?teacher=${encodeURIComponent(teacher.id)}`;
+          return;
+        }
+        document.getElementById("pkgOffer").hidden = true;
+        document.getElementById("successView").classList.add("skipped");
+      });
+
+      let pkgPaying = false;
+      document.getElementById("pkgContinue").addEventListener("click", async () => {
+        const pay = document.getElementById("pkgPay");
+        const errorBox = document.getElementById("pkgError");
+        const fail = (text) => { errorBox.textContent = text; errorBox.style.display = "block"; };
+        errorBox.style.display = "none";
+        if (pay.hidden) {
+          pay.hidden = false;
+          renderPackageButton();
+          document.getElementById(document.getElementById("pkgPhone").value ? "pkgIdentity" : "pkgPhone").focus();
+          return;
+        }
+        if (pkgPaying) return;
+        const phone = armusNormalizeTurkishPhone(document.getElementById("pkgPhone").value);
+        const identityNumber = document.getElementById("pkgIdentity").value.trim();
+        if (!phone) return fail(armusT("booking.invalidPhone", "Lütfen geçerli bir cep telefonu numarası gir."));
+        if (!armusIsValidTurkishIdentityNumber(identityNumber)) return fail(armusT("booking.invalidIdentity", "Lütfen geçerli bir T.C. kimlik numarası gir (11 haneli)."));
+        if (!document.getElementById("pkgPayerConsent").checked) return fail(armusT("booking.consentRequired", "Devam etmek için kimlik ve ödeme bilgilerinin işlenmesini kabul etmelisin."));
+        if (!document.getElementById("pkgWithdrawalConsent").checked) return fail(armusT("booking.withdrawalConsentRequired", "Ödemeye geçmek için cayma hakkıyla ilgili onay kutusunu işaretlemelisin."));
+
+        const btn = document.getElementById("pkgContinue");
+        const quantity = pkgPerWeek * PKG_WEEKS;
+        pkgPaying = true;
+        btn.disabled = true;
+        btn.textContent = armusT("booking.redirecting", "Yönlendiriliyor...");
+        let data, error;
+        try {
+          ({ data, error } = await armusSupabase.functions.invoke("create-payment", {
+            body: {
+              teacherId: teacher.id,
+              teacherName: teacher.name,
+              type: "package",
+              quantity,
+              price: quantity * pkgPricePerLesson,
+              phone,
+              identityNumber,
+              withdrawalConsent: true,
+            },
+          }));
+        } catch (err) {
+          error = err;
+        }
+        if (error || !data || !data.paymentPageUrl) {
+          pkgPaying = false;
+          btn.disabled = false;
+          renderPackageButton();
+          return fail((await armusEdgeErrorMessage(error)) || (data && data.error) || armusT("booking.genericError", "İşlem başlatılamadı. Lütfen tekrar dene."));
+        }
+        window.location.href = data.paymentPageUrl;
+      });
+
+      if (params.get("type") === "package") {
+        bookingRoot.style.display = "none";
+        showPackageOffer({ trial: false });
+        return;
+      }
+
       const confirmBtn = document.getElementById("confirmBtn");
       function renderConfirmBtn() {
         confirmBtn.textContent = armusT(
@@ -994,7 +1229,8 @@
         if (paidDate && paidTime) {
           // shown in the viewer's own current local time, not the
           // teacher's - see armusFormatLessonWhen (migration_37.sql)
-          const when = armusFormatLessonWhen({ date: paidDate, time: paidTime, teacherTimezone: teacher.timezone });
+          // payment-callback passes duration=25 for a 25-minute trial
+          const when = armusFormatLessonWhen({ date: paidDate, time: paidTime, teacherTimezone: teacher.timezone, durationMinutes: params.get("duration") === "25" ? 25 : 50 });
           document.getElementById("successDate").textContent = when.dateLabel;
           document.getElementById("successTime").textContent = when.timeRange;
         } else if (paidDate) {
@@ -1003,6 +1239,7 @@
 
         bookingRoot.style.display = "none";
         document.getElementById("successView").style.display = "block";
+        if (bookingType === "trial") showPackageOffer({ trial: true });
         return;
       }
 
@@ -1461,6 +1698,7 @@
           document.getElementById("successTime").textContent = armusFormatSlotTimeRangeForViewer(selectedDate, selectedTime, teacher.timezone, lessonMinutes());
           bookingRoot.style.display = "none";
           document.getElementById("successView").style.display = "block";
+          if (bookingType === "trial") showPackageOffer({ trial: true });
           window.scrollTo({ top: 0, behavior: "smooth" });
           return;
         }

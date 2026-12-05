@@ -84,7 +84,10 @@ create index profiles_referral_code_idx on profiles (referral_code);
 
 create table bookings (
   id uuid primary key default gen_random_uuid(),
-  student_id uuid not null references profiles(id) on delete cascade,
+  -- migration_141.sql: no foreign key - a student who deletes their
+  -- account leaves their lessons behind (as "Silinmiş hesap") so the
+  -- teacher's earnings keep them; see close_deleted_student_lessons
+  student_id uuid not null,
   student_name text not null,
   teacher_id text not null,
   teacher_name text not null,
@@ -2493,6 +2496,8 @@ create policy "attendance_reports_select_participant_or_admin"
 -- no_show needs the extra 10 minutes here.
 -- migration_112.sql: and only until 24 hours after the lesson ends; a
 -- report always arrives "open" (an admin decides the rest).
+-- migration_140.sql: the grace is a fifth of the lesson - 10 minutes of
+-- a 50-minute lesson, 5 of a 25-minute trial.
 create policy "attendance_reports_insert_own_student"
   on attendance_reports for insert
   with check (
@@ -2506,7 +2511,7 @@ create policy "attendance_reports_insert_own_student"
         and b.status = 'confirmed'
         and b.teacher_id = attendance_reports.teacher_id
         and ((b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone)
-            <= now() - (case when attendance_reports.type = 'no_show' then interval '10 minutes' else interval '0' end)
+            <= now() - (case when attendance_reports.type = 'no_show' then make_interval(mins => b.duration_minutes / 5) else interval '0' end)
         and ((b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone)
             + make_interval(mins => b.duration_minutes) + interval '24 hours' >= now()
     )
@@ -2969,9 +2974,12 @@ begin
 
     elsif new.type = 'technical' then
 
-      -- migration_112.sql: the teacher's side, under 25 minutes held - the
-      -- lesson goes back to the student, no penalty
-      if new.tech_side = 'teacher' and coalesce(new.minutes_held, 0) < 25 then
+      -- migration_112.sql: the teacher's side, under half the lesson held -
+      -- the lesson goes back to the student, no penalty. migration_140.sql:
+      -- half of the lesson's own length (under 25 of 50 minutes, under 13
+      -- of a 25-minute trial)
+      if new.tech_side = 'teacher'
+         and coalesce(new.minutes_held, 0) * 2 < coalesce((select b.duration_minutes from bookings b where b.id = new.booking_id), 50) then
         if public.refund_technical_issue_lesson(new.booking_id) then
           perform public.notify_policy(jsonb_build_object('type', 'technical_refund', 'booking_id', new.booking_id));
         end if;
@@ -4315,6 +4323,73 @@ create trigger profiles_cancel_lessons_on_ban
   for each row
   when (coalesce(old.is_banned, false) = false and new.is_banned = true)
   execute procedure public.cancel_banned_teacher_future_lessons();
+
+-- === DELETING AN ACCOUNT (migration_141.sql) ===========================
+-- delete-account calls these (service role) before the account goes.
+-- A student: their lessons stay as "Silinmiş hesap"; one still to come is
+-- their own cancellation - under 12 hours to go a late one (a regular
+-- lesson paid to the teacher), otherwise a plain one. A teacher: their
+-- students' lessons still to come are cancelled with a credit back, like
+-- a ban above, and the students are emailed (notify-lessons-cancelled
+-- "teacher_deleted").
+create or replace function public.close_deleted_student_lessons(p_student_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  -- under 12 hours to go, or running now: a late cancellation
+  update bookings
+  set status = 'cancelled', cancelled_at = now(), cancelled_by = 'student', late_cancel = true, refunded = false
+  where student_id = p_student_id
+    and status = 'confirmed'
+    and ((lesson_date + lesson_time::time) at time zone teacher_timezone) <= now() + interval '12 hours'
+    and ((lesson_date + lesson_time::time) at time zone teacher_timezone) + make_interval(mins => duration_minutes) > now();
+
+  -- 12 hours or more to go: cancelled, the slot is free again
+  update bookings
+  set status = 'cancelled', cancelled_at = now(), cancelled_by = 'student', refunded = false
+  where student_id = p_student_id
+    and status = 'confirmed'
+    and ((lesson_date + lesson_time::time) at time zone teacher_timezone) > now() + interval '12 hours';
+
+  -- the name is the only thing about the student on a lesson
+  update bookings
+  set student_name = 'Silinmiş hesap'
+  where student_id = p_student_id;
+end;
+$$;
+
+revoke all on function public.close_deleted_student_lessons(uuid) from public, anon, authenticated;
+
+create or replace function public.cancel_deleted_teacher_lessons(p_teacher_id uuid)
+returns uuid[]
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  b record;
+  cancelled_ids uuid[] := '{}';
+begin
+  for b in
+    update bookings
+    set status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin'
+    where teacher_id = p_teacher_id::text
+      and status = 'confirmed'
+      and ((lesson_date + lesson_time::time) at time zone teacher_timezone) > now()
+    returning id
+  loop
+    perform public.refund_booking_to_credit(b.id);
+    cancelled_ids := cancelled_ids || b.id;
+  end loop;
+  return cancelled_ids;
+end;
+$$;
+
+revoke all on function public.cancel_deleted_teacher_lessons(uuid) from public, anon, authenticated;
+
 
 -- a checkout that started before the ban and finishes after it would
 -- otherwise still create a booking nothing ever cancels - payment-callback

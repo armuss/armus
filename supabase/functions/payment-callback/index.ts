@@ -654,7 +654,9 @@ Deno.serve(async (req) => {
   const queryFor = (type: string) => isPackage
     ? `teacher=${encodeURIComponent(pending.teacher_id)}&type=package&quantity=${encodeURIComponent(pending.quantity)}`
     : `teacher=${encodeURIComponent(pending.teacher_id)}&type=${encodeURIComponent(type)}` +
-      `&date=${encodeURIComponent(pending.lesson_date)}&time=${encodeURIComponent(pending.lesson_time)}`;
+      `&date=${encodeURIComponent(pending.lesson_date)}&time=${encodeURIComponent(pending.lesson_time)}` +
+      // a 25-minute trial (migration_137.sql): booking.html shows its real end
+      (type === "trial" && Number(pending.duration_minutes) === 25 ? "&duration=25" : "");
   const query = queryFor(pending.type);
 
   const successPathFor = (type: string) => isPackage

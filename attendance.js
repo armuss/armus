@@ -9,14 +9,25 @@
  */
 
 // migration_112.sql's lesson rules, mirrored for the UI (the database is
-// the real gate): a report can be filed until 24 hours after the lesson;
-// up to 15 minutes late is a warning, more and the student picks between
-// "held with the time left" and "count it as not held"; a technical
-// problem on the teacher's side with under 25 minutes held gives the
+// the real gate): a report can be filed until 24 hours after the lesson.
+// The rest are at the lesson's own length (migration_140.sql) - for a
+// 50-minute lesson / a 25-minute trial: "the teacher never came" opens
+// 10 / 5 minutes after the start; a late start up to 15 / 7 minutes is a
+// warning, more and the student picks between "held with the time left"
+// and "count it as not held"; a technical problem on the teacher's side
+// with under 25 / 13 minutes held (under half the lesson) gives the
 // lesson back.
 const ARMUS_REPORT_WINDOW_HOURS = 24;
-const ARMUS_LATE_WARNING_MINUTES = 15;
-const ARMUS_TECH_REFUND_MINUTES = 25;
+
+function armusAttendanceLimits(booking) {
+  const lesson = booking && Number(booking.durationMinutes) === 25 ? 25 : 50;
+  return {
+    lesson,
+    noShowGrace: lesson / 5,
+    lateWarning: Math.floor(lesson * 0.3),
+    techRefundBelow: Math.ceil(lesson / 2),
+  };
+}
 
 // type: "no_show", "late" or "technical". lateMinutes: how many minutes
 // past the scheduled start the teacher joined (optional, also kept on a
@@ -370,6 +381,7 @@ function armusRenderAttendanceFlow(container, opts) {
   const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>';
   const PLUG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l22 22"></path><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path><path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>';
   const t = armusT;
+  const limits = armusAttendanceLimits(booking);
 
   const actions = (...buttons) => `<div class="${ui.actions}">${buttons.join("")}</div>`;
   const backBtn = `<button type="button" class="${ui.secondary}" data-back>${t("attendance.back", "← Geri")}</button>`;
@@ -436,9 +448,9 @@ function armusRenderAttendanceFlow(container, opts) {
     wire("[data-next]", () => {
       const minutes = readNumber(input, 1, 50);
       if (!minutes) { input.focus(); return; }
-      if (minutes <= ARMUS_LATE_WARNING_MINUTES) {
+      if (minutes <= limits.lateWarning) {
         submit({ type: "late", lateMinutes: minutes },
-          t("attendance.lateWarnSent", "Bildirimin alındı. 15 dakikaya kadar gecikmeler öğretmene uyarı olarak iletilir."));
+          t("attendance.lateWarnSent", "Bildirimin alındı. {max} dakikaya kadar gecikmeler öğretmene uyarı olarak iletilir.").replace("{max}", limits.lateWarning));
       } else {
         lateChoice(minutes);
       }
@@ -447,7 +459,7 @@ function armusRenderAttendanceFlow(container, opts) {
 
   function lateChoice(minutes) {
     container.innerHTML = `
-      <p>${t("attendance.lateChoiceText", "Öğretmen {n} dakika geç geldi. 15 dakikadan uzun gecikmelerde ne olacağına sen karar verirsin:").replace("{n}", minutes)}</p>
+      <p>${t("attendance.lateChoiceText", "Öğretmen {n} dakika geç geldi. {max} dakikadan uzun gecikmelerde ne olacağına sen karar verirsin:").replace("{n}", minutes).replace("{max}", limits.lateWarning)}</p>
       <div class="${ui.options}">
         <button type="button" class="${ui.choice}" data-choice="held"><span>${t("attendance.lateHeld", "Ders kalan sürede yapıldı")}</span></button>
         <button type="button" class="${ui.choice}" data-choice="not_held"><span>${t("attendance.lateNotHeld", "Ders yapılmamış sayılsın (ders hakkım iade edilsin)")}</span></button>
@@ -490,22 +502,22 @@ function armusRenderAttendanceFlow(container, opts) {
   function techMinutes(side) {
     container.innerHTML = `
       <p>${t("attendance.techMinutes", "Ders kaç dakika yapılabildi?")}</p>
-      <input type="number" min="0" max="50" class="${ui.input}" data-minutes placeholder="${t("attendance.techMinutesPlaceholder", "Örn. 20")}">
+      <input type="number" min="0" max="${limits.lesson}" class="${ui.input}" data-minutes placeholder="${t("attendance.techMinutesPlaceholder", "Örn. 20")}">
       <p>${side === "teacher"
-        ? t("attendance.techTeacherRule", "Öğretmen tarafındaki bir sorun yüzünden ders 25 dakikadan az yapılabildiyse, inceleme sonunda ders hakkın iade edilir.")
+        ? t("attendance.techTeacherRule", "Öğretmen tarafındaki bir sorun yüzünden ders {max} dakikadan az yapılabildiyse, inceleme sonunda ders hakkın iade edilir.").replace("{max}", limits.techRefundBelow)
         : t("attendance.techStudentRule", "Senin tarafındaki teknik sorunlarda ders iadesi yapılmaz, ama bildirimin kayda geçer.")}</p>
       ${actions(backBtn, `<button type="button" class="${ui.primary}" data-send>${t("class.reportSend", "Gönder")}</button>`)}
     `;
     wireCommon();
     const input = container.querySelector("[data-minutes]");
     wire("[data-send]", () => {
-      const minutes = readNumber(input, 0, 50);
+      const minutes = readNumber(input, 0, limits.lesson);
       if (minutes === null) { input.focus(); return; }
       const message = side === "student"
         ? t("attendance.techStudentSent", "Bildirimin kayda geçti. Senin tarafındaki teknik sorunlarda ders iadesi yapılmaz.")
-        : (minutes < ARMUS_TECH_REFUND_MINUTES
+        : (minutes < limits.techRefundBelow
           ? t("attendance.techRefundSent", "Bildirimin alındı. İnceleme sonunda doğrulanırsa ders hakkın iade edilir.")
-          : t("attendance.techNoRefundSent", "Bildirimin alındı. Ders 25 dakika ya da daha uzun yapılabildiği için iade yapılmaz."));
+          : t("attendance.techNoRefundSent", "Bildirimin alındı. Ders {max} dakika ya da daha uzun yapılabildiği için iade yapılmaz.").replace("{max}", limits.techRefundBelow));
       submit({ type: "technical", techSide: side, minutesHeld: minutes }, message);
     });
   }

@@ -7,17 +7,25 @@ import { supabase } from './supabase';
 // migration_112.sql for the policy behind it (the database is the real
 // gate; these numbers only drive the screens).
 
-// A report can be filed until 24 hours after the lesson; up to 15 minutes
-// late is a warning, more and the student picks between "held with the
-// time left" and "count it as not held"; a technical problem on the
-// teacher's side with under 25 minutes held gives the lesson back.
+// A report can be filed until 24 hours after the lesson. The rest are at
+// the lesson's own length (migration_140.sql; attendance.js's
+// armusAttendanceLimits) - for a 50-minute lesson / a 25-minute trial:
+// "the teacher never came" opens 10 / 5 minutes after the start; a late
+// start up to 15 / 7 minutes is a warning, more and the student picks
+// between "held with the time left" and "count it as not held"; a
+// technical problem on the teacher's side with under 25 / 13 minutes held
+// (under half the lesson) gives the lesson back.
 export const REPORT_WINDOW_HOURS = 24;
-export const LATE_WARNING_MINUTES = 15;
-export const TECH_REFUND_MINUTES = 25;
 
-// how long after the lesson's real start a "the teacher never showed up"
-// report can be filed (class.html's ARMUS_NO_SHOW_GRACE_MINUTES)
-export const NO_SHOW_GRACE_MINUTES = 10;
+export function attendanceLimits(durationMinutes?: number | null) {
+  const lesson = durationMinutes === 25 ? 25 : 50;
+  return {
+    lesson,
+    noShowGrace: lesson / 5,
+    lateWarning: Math.floor(lesson * 0.3),
+    techRefundBelow: Math.ceil(lesson / 2),
+  };
+}
 
 export type AttendanceType = 'no_show' | 'late' | 'technical';
 
@@ -149,7 +157,7 @@ export async function selfUnhideFromNewStudents(ack: boolean): Promise<string> {
 
 // What the teacher reads next to a report (dashboard.html's ATTENDANCE_RULES_TEXT)
 export const ATTENDANCE_RULES_TEXT =
-  "ARMUS kuralları: bir öğrenci dersine gelmediğini bildirdiğinde, incelenene kadar profilin yeni öğrencilerin aramasından gizlenir. Ekibimiz ders kayıtlarına (kimin derse ne zaman girdiğine) bakarak değerlendirir. Gelmediğin doğrulanan bir dersin ücreti sana ödenmez, ders öğrenciye iade edilir; derse hiç girmediysen öğrenci de girmemiş olsa bile ders gelmedi sayılır. 15 dakikaya kadar geç kalmak uyarıdır; daha fazla geç kalırsan öğrenci dersi yapılmamış saydırabilir. Senin tarafındaki teknik bir sorun yüzünden ders 25 dakikadan az yapılabildiyse ders öğrenciye iade edilir (ceza değildir). Tekrarlanan, doğrulanmış ihlaller daha ağır sonuçlar doğurur - 30 günde 3 gelmeme profilinin 14 gün herkesten gizlenmesine ve hesabının incelenmesine, toplamda 10 gelmeme profilinin tamamen kapatılmasına, bir ayda derslerinin %5'inden fazlasında geç kalman ise profilinin bir ay boyunca herkesten gizlenmesine yol açar.";
+  "ARMUS kuralları: bir öğrenci dersine gelmediğini bildirdiğinde, incelenene kadar profilin yeni öğrencilerin aramasından gizlenir. Ekibimiz ders kayıtlarına (kimin derse ne zaman girdiğine) bakarak değerlendirir. Gelmediğin doğrulanan bir dersin ücreti sana ödenmez, ders öğrenciye iade edilir; derse hiç girmediysen öğrenci de girmemiş olsa bile ders gelmedi sayılır. 15 dakikaya kadar geç kalmak uyarıdır (25 dakikalık deneme dersinde 7 dakikaya kadar); daha fazla geç kalırsan öğrenci dersi yapılmamış saydırabilir. Senin tarafındaki teknik bir sorun yüzünden dersin yarısından azı yapılabildiyse (50 dakikalık derste 25, 25 dakikalık deneme dersinde 13 dakikadan az) ders öğrenciye iade edilir (ceza değildir). Tekrarlanan, doğrulanmış ihlaller daha ağır sonuçlar doğurur - 30 günde 3 gelmeme profilinin 14 gün herkesten gizlenmesine ve hesabının incelenmesine, toplamda 10 gelmeme profilinin tamamen kapatılmasına, bir ayda derslerinin %5'inden fazlasında geç kalman ise profilinin bir ay boyunca herkesten gizlenmesine yol açar.";
 
 // ---- a student reports a teacher to the admin (teacher_reports) ----
 
