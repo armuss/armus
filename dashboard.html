@@ -3137,7 +3137,7 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=56"></script>
+  <script src="i18n.js?v=57"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js?v=4"></script>
   <script src="site-settings.js?v=5"></script>
@@ -3151,7 +3151,7 @@
   <script src="support-tickets.js?v=1"></script>
   <script src="push-notifications.js?v=1"></script>
   <script src="withdrawal-receipt.js?v=4"></script>
-  <script src="attendance.js?v=9"></script>
+  <script src="attendance.js?v=10"></script>
   <script>
 
     // yyyy-mm-dd from a Date's own local year/month/day - never goes
@@ -3335,7 +3335,7 @@
 
     const ATTENDANCE_RULES_TEXT = () => armusT(
       "teacherDash.attendanceRulesText",
-      "ARMUS kuralları: bir öğrenci dersine gelmediğini bildirdiğinde, incelenene kadar profilin yeni öğrencilerin aramasından gizlenir. Ekibimiz ders kayıtlarına (kimin derse ne zaman girdiğine) bakarak değerlendirir. Gelmediğin doğrulanan bir dersin ücreti sana ödenmez, ders öğrenciye iade edilir; derse hiç girmediysen öğrenci de girmemiş olsa bile ders gelmedi sayılır. 15 dakikaya kadar geç kalmak uyarıdır; daha fazla geç kalırsan öğrenci dersi yapılmamış saydırabilir. Senin tarafındaki teknik bir sorun yüzünden ders 25 dakikadan az yapılabildiyse ders öğrenciye iade edilir (ceza değildir). Tekrarlanan, doğrulanmış ihlaller daha ağır sonuçlar doğurur - 30 günde 3 gelmeme profilinin 14 gün herkesten gizlenmesine ve hesabının incelenmesine, toplamda 10 gelmeme profilinin tamamen kapatılmasına, bir ayda derslerinin %5'inden fazlasında geç kalman ise profilinin bir ay boyunca herkesten gizlenmesine yol açar."
+      "ARMUS kuralları: bir öğrenci dersine gelmediğini bildirdiğinde, incelenene kadar profilin yeni öğrencilerin aramasından gizlenir. Ekibimiz ders kayıtlarına (kimin derse ne zaman girdiğine) bakarak değerlendirir. Gelmediğin doğrulanan bir dersin ücreti sana ödenmez, ders öğrenciye iade edilir; derse hiç girmediysen öğrenci de girmemiş olsa bile ders gelmedi sayılır. 15 dakikaya kadar geç kalmak uyarıdır (25 dakikalık deneme dersinde 7 dakikaya kadar); daha fazla geç kalırsan öğrenci dersi yapılmamış saydırabilir. Senin tarafındaki teknik bir sorun yüzünden dersin yarısından azı yapılabildiyse (50 dakikalık derste 25, 25 dakikalık deneme dersinde 13 dakikadan az) ders öğrenciye iade edilir (ceza değildir). Tekrarlanan, doğrulanmış ihlaller daha ağır sonuçlar doğurur - 30 günde 3 gelmeme profilinin 14 gün herkesten gizlenmesine ve hesabının incelenmesine, toplamda 10 gelmeme profilinin tamamen kapatılmasına, bir ayda derslerinin %5'inden fazlasında geç kalman ise profilinin bir ay boyunca herkesten gizlenmesine yol açar."
     );
 
     // Promise-based: resolves with { reason, note } once the teacher

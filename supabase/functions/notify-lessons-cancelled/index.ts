@@ -13,6 +13,12 @@
 //     teacher never showed up, which cancels that lesson and gives it
 //     back to the student (migration_106.sql's
 //     handle_attendance_report_resolution)
+//   - "teacher_deleted": a teacher deleted their own account
+//     (delete-account, migration_141.sql's cancel_deleted_teacher_lessons:
+//     their lessons still to come cancelled with a credit back). Passes
+//     teacher_id too: students who hold package lessons or other lesson
+//     credits with that teacher are told what they can do with them (in
+//     the lesson email, or in one of its own)
 //
 // IMPORTANT: after deploying this function, go to its Settings and turn
 // OFF "Verify JWT" (Enforce JWT Verification) - the trigger's HTTP call
@@ -111,6 +117,11 @@ function cancelledEmailHtml(recipientName: string, otherName: string, whenLabel:
 }
 
 function noteFor(reason: string, refunded: boolean) {
+  if (reason === "teacher_deleted") {
+    return refunded
+      ? "Öğretmen ARMUS'tan ayrıldı (hesabını sildi), bu yüzden bu öğretmenle derslerine devam edemezsin ve bu ders iptal edildi. Ders, ders hakkı olarak bakiyene geri eklendi: başka bir öğretmenle deneme dersi için kullanabilir ya da en geç 30 gün içinde \"Derslerim\" sayfasından kartına iade ettirebilirsin."
+      : "Öğretmen ARMUS'tan ayrıldı (hesabını sildi), bu yüzden bu öğretmenle derslerine devam edemezsin ve bu ders iptal edildi.";
+  }
   if (reason === "teacher_banned") {
     // the credit is tied to this teacher, and they can't be booked
     // anymore - so in practice it covers a trial lesson with someone
@@ -132,8 +143,16 @@ function noteFor(reason: string, refunded: boolean) {
 }
 
 const PACKAGE_NOTE = "Paketinden kalan dersler için \"Derslerim\" sayfasından para iadesi isteyebilir ya da paketini başka bir öğretmene aktarabilirsin.";
+// teacher_deleted: credits that aren't package lessons (from a cancelled
+// lesson, a payment issue) - stuck with a teacher who's gone
+const OTHER_CREDITS_NOTE = "Bu öğretmenle kalan diğer ders haklarını başka bir öğretmenle deneme dersi için kullanabilir ya da en geç 30 gün içinde \"Derslerim\" sayfasından kartına iade ettirebilirsin.";
 
-function packageEmailHtml(recipientName: string, teacherName: string, lessons: number) {
+function packageEmailHtml(recipientName: string, teacherName: string, lessons: number, otherCredits = 0) {
+  const left = [
+    lessons ? `paketinden <strong style="color:#e8c777;">${lessons} dersin</strong>` : "",
+    otherCredits ? `<strong style="color:#e8c777;">${otherCredits} ders hakkın</strong>` : "",
+  ].filter(Boolean).join(" ve ");
+  const notes = [lessons ? PACKAGE_NOTE : "", otherCredits ? OTHER_CREDITS_NOTE : ""].filter(Boolean).join(" ");
   return `
   <div style="background:#0d0d0f;padding:40px 20px;font-family:Arial,sans-serif;">
     <div style="max-width:440px;margin:0 auto;background:#1a1712;border:1px solid #2e2a22;border-radius:16px;padding:32px;text-align:center;">
@@ -141,15 +160,16 @@ function packageEmailHtml(recipientName: string, teacherName: string, lessons: n
       <p style="color:#f4f4f2;font-size:14px;margin:0 0 6px;">Merhaba ${escapeHtml(recipientName)},</p>
       <p style="color:#a3a3a6;font-size:13px;line-height:1.6;margin:0 0 10px;">
         <strong style="color:#f4f4f2;">${escapeHtml(teacherName)}</strong> artık ARMUS'ta ders vermiyor.
-        Paketinden <strong style="color:#e8c777;">${lessons} dersin</strong> kaldı.
+        Bu öğretmenle ${left} kaldı.
       </p>
-      <p style="color:#a3a3a6;font-size:12.5px;line-height:1.6;margin:0 0 22px;">${escapeHtml(PACKAGE_NOTE)}</p>
+      <p style="color:#a3a3a6;font-size:12.5px;line-height:1.6;margin:0 0 22px;">${escapeHtml(notes)}</p>
       <a href="${SITE_URL}/my-lessons.html" style="display:inline-block;background:linear-gradient(90deg,#e8c777,#b8860b);color:#1c1c1e;font-size:14px;font-weight:700;padding:13px 26px;border-radius:12px;text-decoration:none;">Derslerimi Gör</a>
     </div>
   </div>`;
 }
 
 function subjectFor(reason: string) {
+  if (reason === "teacher_deleted") return "Öğretmenin ARMUS'tan ayrıldı - ARMUS";
   return reason === "teacher_no_show"
     ? "Dersin iade edildi - ARMUS"
     : "Bir dersin iptal edildi - ARMUS";
@@ -177,8 +197,9 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const bookingIds = Array.isArray(body.booking_ids) ? body.booking_ids.filter(isUuid).slice(0, 500) : [];
     const reason = typeof body.reason === "string" ? body.reason : "";
-    const bannedTeacherId = reason === "teacher_banned" && isUuid(body.teacher_id) ? body.teacher_id : null;
-    if (!bookingIds.length && !bannedTeacherId) {
+    // a teacher who can't teach anymore: banned, or their account deleted
+    const departedTeacherId = (reason === "teacher_banned" || reason === "teacher_deleted") && isUuid(body.teacher_id) ? body.teacher_id : null;
+    if (!bookingIds.length && !departedTeacherId) {
       return new Response("missing booking_ids", { status: 400 });
     }
 
@@ -198,24 +219,31 @@ Deno.serve(async (req) => {
     // replayed call can never tell a student their still-live lesson is off
     const cancelled = (bookings || []).filter((b) => b.status === "cancelled");
 
-    // unused package lessons with a teacher who really is banned now
-    const packageLessonsByStudent = new Map<string, { lessons: number; teacherName: string }>();
-    if (bannedTeacherId) {
-      const { data: bannedTeacher } = await supabaseAdmin
+    // unused package lessons (and, for a deleted teacher, other credits)
+    // with a teacher who really is gone now: banned, or no account left
+    const packageLessonsByStudent = new Map<string, { lessons: number; other: number; teacherName: string }>();
+    if (departedTeacherId) {
+      const { data: teacher } = await supabaseAdmin
         .from("profiles")
         .select("is_banned")
-        .eq("id", bannedTeacherId)
+        .eq("id", departedTeacherId)
         .maybeSingle();
-      if (bannedTeacher?.is_banned) {
-        const { data: packageCredits } = await supabaseAdmin
+      const gone = reason === "teacher_deleted" ? !teacher : !!teacher?.is_banned;
+      if (gone) {
+        const cancelledIds = new Set(cancelled.map((b) => b.id));
+        let query = supabaseAdmin
           .from("lesson_credits")
-          .select("student_id, teacher_name")
-          .eq("teacher_id", bannedTeacherId)
-          .eq("source", "package")
+          .select("student_id, teacher_name, source, source_booking_id")
+          .eq("teacher_id", departedTeacherId)
           .eq("status", "available");
-        for (const c of packageCredits || []) {
-          const entry = packageLessonsByStudent.get(c.student_id) || { lessons: 0, teacherName: c.teacher_name };
-          entry.lessons += 1;
+        if (reason !== "teacher_deleted") query = query.eq("source", "package");
+        const { data: credits } = await query;
+        for (const c of credits || []) {
+          // a credit from a lesson cancelled just now is in that lesson's email
+          if (c.source !== "package" && cancelledIds.has(c.source_booking_id)) continue;
+          const entry = packageLessonsByStudent.get(c.student_id) || { lessons: 0, other: 0, teacherName: c.teacher_name };
+          if (c.source === "package") entry.lessons += 1;
+          else entry.other += 1;
           packageLessonsByStudent.set(c.student_id, entry);
         }
       }
@@ -236,8 +264,10 @@ Deno.serve(async (req) => {
       if (!student?.email) continue;
       const lessonStart = armusZonedTimeToUtc(b.lesson_date, b.lesson_time, b.teacher_timezone);
       let note = noteFor(reason, !!b.refunded);
-      if (packageLessonsByStudent.has(b.student_id)) {
-        note += " " + PACKAGE_NOTE;
+      const left = packageLessonsByStudent.get(b.student_id);
+      if (left) {
+        if (left.lessons) note += " " + PACKAGE_NOTE;
+        if (left.other) note += " " + OTHER_CREDITS_NOTE;
         toldAboutPackage.add(b.student_id);
       }
       await sendEmail(
@@ -258,8 +288,8 @@ Deno.serve(async (req) => {
       if (!student?.email) continue;
       await sendEmail(
         student.email,
-        "Paket derslerin hakkında - ARMUS",
-        packageEmailHtml(student.name, shortDisplayName(entry.teacherName), entry.lessons),
+        reason === "teacher_deleted" ? subjectFor(reason) : "Paket derslerin hakkında - ARMUS",
+        packageEmailHtml(student.name, shortDisplayName(entry.teacherName), entry.lessons, entry.other),
       );
     }
 

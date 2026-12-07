@@ -383,3 +383,14 @@ test("armusMapBookingRow - reads duration_minutes, anything but 25 is 50", () =>
   assert.equal(ctx.armusMapBookingRow({ duration_minutes: 50 }).durationMinutes, 50);
   assert.equal(ctx.armusMapBookingRow({}).durationMinutes, 50);
 });
+
+// migration_140.sql: the lesson rules at the lesson's own length - a
+// 50-minute lesson keeps the numbers it always had, a 25-minute trial gets
+// half of them (attendance.js, mirrored by the app's lib/attendance.ts)
+test("armusAttendanceLimits - 50-minute lesson unchanged, 25-minute trial at half", () => {
+  const att = loadScripts(["bookings.js", "attendance.js"]);
+  assert.deepEqual(plain(att.armusAttendanceLimits({ durationMinutes: 50 })), { lesson: 50, noShowGrace: 10, lateWarning: 15, techRefundBelow: 25 });
+  assert.deepEqual(plain(att.armusAttendanceLimits({ durationMinutes: 25 })), { lesson: 25, noShowGrace: 5, lateWarning: 7, techRefundBelow: 13 });
+  // a booking from before migration_137.sql has no length: 50
+  assert.deepEqual(plain(att.armusAttendanceLimits({})), { lesson: 50, noShowGrace: 10, lateWarning: 15, techRefundBelow: 25 });
+});
