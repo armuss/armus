@@ -3,8 +3,7 @@ import { useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import {
-  LATE_WARNING_MINUTES,
-  TECH_REFUND_MINUTES,
+  attendanceLimits,
   reportAttendanceIssue,
   type AttendanceReport,
   type AttendanceType,
@@ -32,7 +31,7 @@ type Fields = {
 };
 
 type Props = {
-  booking: { id: string; teacherId: string };
+  booking: { id: string; teacherId: string; durationMinutes?: number };
   studentId: string;
   /**
    * false before the lesson's start time: the database takes no report
@@ -40,7 +39,7 @@ type Props = {
    * "technical" only ended on a refused send
    */
   lessonStarted?: boolean;
-  /** a "didn't show up" report opens 10 minutes after the start */
+  /** a "didn't show up" report opens a fifth of the lesson after the start */
   noShowReady?: boolean;
   /** also offer "yes, it happened" */
   askHappened?: boolean;
@@ -55,10 +54,12 @@ type Props = {
  * many minutes - up to 15 is a warning, more and the student picks
  * "held" or "not held"), the teacher never came, or a technical problem
  * (whose side, how many minutes were held - under 25 on the teacher's
- * side gives the lesson back).
+ * side gives the lesson back). A 25-minute trial has these at half
+ * (attendanceLimits: 7 and 13).
  */
 export default function AttendanceFlow({ booking, studentId, lessonStarted = true, noShowReady = true, askHappened, onHappened, onFiled, onCancel }: Props) {
   const t = useT();
+  const limits = attendanceLimits(booking.durationMinutes);
   const [step, setStep] = useState<Step>({ kind: 'main' });
   const [minutesText, setMinutesText] = useState('');
   const [inputError, setInputError] = useState(false);
@@ -128,10 +129,10 @@ export default function AttendanceFlow({ booking, studentId, lessonStarted = tru
                   setInputError(true);
                   return;
                 }
-                if (minutes <= LATE_WARNING_MINUTES) {
+                if (minutes <= limits.lateWarning) {
                   submit(
                     { type: 'late', lateMinutes: minutes },
-                    t("Bildirimin alındı. 15 dakikaya kadar gecikmeler öğretmene uyarı olarak iletilir.")
+                    t("Bildirimin alındı. {0} dakikaya kadar gecikmeler öğretmene uyarı olarak iletilir.", limits.lateWarning)
                   );
                 } else {
                   go({ kind: 'lateChoice', minutes });
@@ -149,7 +150,7 @@ export default function AttendanceFlow({ booking, studentId, lessonStarted = tru
     return (
       <View style={styles.wrap}>
         <Text style={styles.text}>
-          {t("Öğretmen {0} dakika geç geldi. 15 dakikadan uzun gecikmelerde ne olacağına sen karar verirsin:", minutes)}</Text>
+          {t("Öğretmen {0} dakika geç geldi. {1} dakikadan uzun gecikmelerde ne olacağına sen karar verirsin:", minutes, limits.lateWarning)}</Text>
         <Choice
           label={t("Ders kalan sürede yapıldı")}
           onPress={() => submit({ type: 'late', lateMinutes: minutes }, t("Bildirimin alındı ve öğretmene uyarı olarak iletildi."))}
@@ -218,7 +219,7 @@ export default function AttendanceFlow({ booking, studentId, lessonStarted = tru
         <MinutesInput value={minutesText} onChange={setMinutesText} placeholder={t("Örn. 20")} error={inputError} />
         <Text style={styles.rule}>
           {side === 'teacher'
-            ? t("Öğretmen tarafındaki bir sorun yüzünden ders 25 dakikadan az yapılabildiyse, inceleme sonunda ders hakkın iade edilir.")
+            ? t("Öğretmen tarafındaki bir sorun yüzünden ders {0} dakikadan az yapılabildiyse, inceleme sonunda ders hakkın iade edilir.", limits.techRefundBelow)
             : t("Senin tarafındaki teknik sorunlarda ders iadesi yapılmaz, ama bildirimin kayda geçer.")}
         </Text>
         <View style={styles.actions}>
@@ -227,7 +228,7 @@ export default function AttendanceFlow({ booking, studentId, lessonStarted = tru
             <Button
               label={t("Gönder")}
               onPress={() => {
-                const minutes = readMinutes(0, 50);
+                const minutes = readMinutes(0, limits.lesson);
                 if (minutes === null) {
                   setInputError(true);
                   return;
@@ -235,9 +236,9 @@ export default function AttendanceFlow({ booking, studentId, lessonStarted = tru
                 const message =
                   side === 'student'
                     ? t("Bildirimin kayda geçti. Senin tarafındaki teknik sorunlarda ders iadesi yapılmaz.")
-                    : minutes < TECH_REFUND_MINUTES
+                    : minutes < limits.techRefundBelow
                       ? t("Bildirimin alındı. İnceleme sonunda doğrulanırsa ders hakkın iade edilir.")
-                      : t("Bildirimin alındı. Ders 25 dakika ya da daha uzun yapılabildiği için iade yapılmaz.");
+                      : t("Bildirimin alındı. Ders {0} dakika ya da daha uzun yapılabildiği için iade yapılmaz.", limits.techRefundBelow);
                 submit({ type: 'technical', techSide: side, minutesHeld: minutes }, message);
               }}
             />
