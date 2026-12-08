@@ -526,8 +526,8 @@ async function settlePaidCheckout(supabaseAdmin: any, pending: any, result: any)
       teacherProfile.email,
       "Yeni bir dersin var - ARMUS",
       bookingConfirmedEmailHtml(
-        teacherProfile.name, pending.student_name,
-        formatDateTimeLabel(lessonStart, teacherProfile.timezone), typeLabel, joinUrl,
+        teacherProfile.name || "", pending.student_name,
+        formatDateTimeLabel(lessonStart, teacherProfile.timezone || teacherTimezone), typeLabel, joinUrl,
       ),
     );
   }

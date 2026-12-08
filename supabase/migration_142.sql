@@ -1,4 +1,61 @@
--- === the public views are read-only (RLS-1, critical) ======================
+-- ARMUS migration 142: security review fixes.
+--
+-- A review of the database, the Edge Functions, the website and the app
+-- found ways to read, change or misuse data that the pages never offer.
+-- This file closes the database side of them. Each section below says
+-- what was possible and what holds now. In short:
+--
+--   - the public teacher/review views can no longer be written through
+--     (anyone could delete or change approved teachers' public rows);
+--   - profiles can't be inserted or deleted by a client, and a profile's
+--     photo/video/certificate must be a file in the person's own ARMUS
+--     upload folder; an approved teacher's name is locked; "last active"
+--     can't be set in the future; malformed languages/schedule are refused;
+--   - messages: the database stamps the time, "read" and "edited" marks;
+--     the contact-sharing filter catches more ways of writing a phone
+--     number, link or handle (and the attachment's file name) while letting
+--     dates and prices through; chat files can't be overwritten, and can
+--     only be uploaded into the sender's own conversations;
+--   - teacher upload files can't be overwritten in place, nor deleted once
+--     the teacher is approved;
+--   - reports, disputes and withdrawal requests can't be filed with the
+--     admin's answer already filled in; contact-form rows only come from
+--     the contact form's function; a teacher can only be reported by
+--     someone they actually wrote to; a block's date is set by the
+--     database;
+--   - reviews only after a lesson has ended (and not over an open
+--     "teacher didn't come" report); a review goes if its lesson is
+--     cancelled without the late fee; banned/locked accounts can't review
+--     or report;
+--   - the helper functions that tell whether two people are connected
+--     answer only for the people themselves;
+--   - two overlapping lessons can't be booked at the same moment;
+--   - the level test, the error log and sign-in attempts are rate-limited
+--     per address; a signed-out level test can be claimed for a day;
+--   - first-lesson feedback is shown only from 5 answers, a week old, so a
+--     single student's answers can't be picked out;
+--   - browser push endpoints must be a real browser push service; a
+--     browser moves to whoever turns notifications on there now;
+--   - lesson reminders are tracked per person, and reset when a lesson
+--     moves;
+--   - admin actions are logged by the database itself;
+--   - accounts from 2026-09-29 on need a confirmed email to message,
+--     review, report or dispute (as the pages already require);
+--   - the reviews view no longer gives everyone the exact time of each
+--     reviewer's last lesson;
+--   - referral rewards are paid only after the friend's first card-paid
+--     regular lesson has really been held (by an hourly job), and a
+--     referral can only be filed by a brand-new account;
+--   - a lesson credit remembers its length: a 25-minute trial's credit no
+--     longer pays for a 50-minute lesson;
+--   - a credit given because a charged payment couldn't be booked can be
+--     refunded to the card like any other.
+--
+-- Run this whole file once in Supabase Dashboard -> SQL Editor, BEFORE
+-- deploying the Edge Functions and the website from the same change.
+-- Safe to run again.
+
+-- === the public views are read-only (critical) ======================
 -- masked_profiles is a plain one-table view, so Postgres lets it be
 -- written through - and a view runs with its owner's rights, which skips
 -- the profiles table's row-level security. Only SELECT was ever granted
@@ -38,7 +95,7 @@ create trigger profiles_guard_delete
   before delete on public.profiles
   for each row execute procedure public.profiles_guard_insert_delete();
 
--- === profile fields a client could misuse (AUTH-1/2/3, XSS-2, LOGIC-13) ====
+-- === profile fields a client could misuse ====
 -- - photo, intro video and certificate must be files in the user's own
 --   folder of ARMUS's storage (not any https host: an approved teacher
 --   could swap what an outside URL serves, and every visitor's IP went to
@@ -101,7 +158,7 @@ create trigger profiles_guard_fields
   before update on public.profiles
   for each row execute procedure public.profiles_guard_fields();
 
--- === messages: the server sets the times (CHAT-1/4, RLS-4) =================
+-- === messages: the server sets the times =================
 -- created_at / read_at / edited_at came from the client: a backdated
 -- created_at slipped past the 120-an-hour limit (one email + push each),
 -- a future one kept a message editable forever, and the sender could
@@ -124,7 +181,7 @@ begin
 end;
 $$;
 
--- === message edits: read_at, edited_at, reply_to_id (CHAT-4) ==============
+-- === message edits: read_at, edited_at, reply_to_id ==============
 -- migration_132.sql's rules, plus: the answered message never changes, only
 -- the other person marks a message read (once, never in the future), and
 -- edited_at only moves with a real edit.
@@ -213,7 +270,7 @@ begin
 end;
 $$;
 
--- === the contact-sharing filter (CHAT-5/6) =================================
+-- === the contact-sharing filter =================================
 -- Before a booking, a phone number, an email address or an outside app is
 -- refused. It was easy to get round (a PDF named "WhatsApp 0532 …", slashes
 -- between digits, fullwidth digits, "İnstagram", zero-width spaces) and it
@@ -326,7 +383,7 @@ end;
 $$;
 
 -- === storage: no swapping a file behind a reviewed or reported URL =========
--- (AUTH-1, CHAT-2/3/12) Every client writes a new timestamped path, so
+-- Every client writes a new timestamped path, so
 -- nobody needs to overwrite; an approved teacher's reviewed photo, video
 -- and certificate, and a sent (maybe reported) chat file, stay as they
 -- were. Chat files go only into a conversation of the uploader, named
@@ -371,7 +428,7 @@ as $$
 $$;
 revoke all on function public.list_owned_storage_objects(uuid) from public, anon, authenticated;
 
--- === reports and requests can't arrive pre-filled (RLS-6/9, CHAT-14, LOGIC-18)
+-- === reports and requests can't arrive pre-filled
 -- A student's attendance report carried a "teacher explanation" the admin
 -- read as the teacher's own words, and a backdated created_at; disputes,
 -- withdrawal requests and message reports could arrive with admin notes,
@@ -427,11 +484,11 @@ create trigger message_reports_reset_admin_fields before insert on public.messag
   for each row execute procedure public.reset_submitted_admin_fields();
 
 -- the contact form goes through send-contact-email (its own limits);
--- anon could insert straight into the table and skip them (RLS-8)
+-- anon could insert straight into the table and skip them
 drop policy if exists "contact_messages_insert_anyone" on public.contact_messages;
 
 -- reporting a teacher "from a conversation" needs a real one - with a
--- message from that teacher, not an empty one the reporter opened (CHAT-13)
+-- message from that teacher, not an empty one the reporter opened
 drop policy if exists "teacher_reports_insert_own" on public.teacher_reports;
 create policy "teacher_reports_insert_own"
   on public.teacher_reports for insert
@@ -458,7 +515,7 @@ create policy "teacher_reports_insert_own"
     )
   );
 
--- === blocks: no rewriting blocked_at (RLS-5, LOGIC-6) =======================
+-- === blocks: no rewriting blocked_at =======================
 -- A teacher could backdate blocked_at to skip the cancel-cap recount on
 -- unblock, or set it far ahead so the student's stuck credits never became
 -- refundable. Blocks are added and removed, never edited; blocked_at is
@@ -487,7 +544,7 @@ create trigger blocked_students_stamp
   before insert on public.blocked_students
   for each row execute procedure public.blocked_students_stamp();
 
--- === reviews only after the lesson really happened (LOGIC-1, AUTH-12) ======
+-- === reviews only after the lesson really happened ======
 -- The check was the lesson's date only: a lesson later today counted as
 -- past, and a review stayed after its lesson was cancelled - one credit,
 -- booked and cancelled again and again, wrote any number of reviews about
@@ -538,7 +595,7 @@ create trigger bookings_drop_reviews_on_cancel
   when (old.status is distinct from 'cancelled' and new.status = 'cancelled' and not new.late_cancel)
   execute procedure public.drop_reviews_of_cancelled_booking();
 
--- a banned or locked student files no attendance reports (AUTH-12):
+-- a banned or locked student files no attendance reports:
 -- migration_140.sql's policy plus that check
 drop policy if exists "attendance_reports_insert_own_student" on public.attendance_reports;
 create policy "attendance_reports_insert_own_student"
@@ -564,7 +621,7 @@ create policy "attendance_reports_insert_own_student"
     )
   );
 
--- === helpers that answered for anyone (RPC-4, LOGIC-7, CHAT-10) ============
+-- === helpers that answered for anyone ============
 -- "has student S booked teacher T", "has T blocked S" - for any two ids,
 -- signed in or not. They answer now only when the caller is one of the two
 -- (or an admin, or the server); every policy using them passes the caller.
@@ -609,7 +666,7 @@ $$;
 revoke execute on function public.resolve_referral_code(text) from public, anon;
 grant execute on function public.resolve_referral_code(text) to authenticated;
 
--- === one teacher, one slot at a time (RPC-5, PAY-6, LOGIC-8) ================
+-- === one teacher, one slot at a time ================
 -- Two bookings for overlapping (not identical) times could commit at the
 -- same moment. The check now takes a per-teacher lock, and looks two days
 -- either side (two bookings stored in far-apart time zones).
@@ -648,7 +705,7 @@ begin
 end;
 $$;
 
--- === level test and error log floods (RPC-6, LOGIC-11, INFRA-8) ============
+-- === level test and error log floods ============
 -- One shared 60-a-minute limit let one script stop everyone's results
 -- being saved; the error log's limit was per exact message, so changing
 -- one character gave unlimited anonymous rows (and a red status page).
@@ -748,7 +805,7 @@ create policy "client_errors_insert_anyone"
     and public.client_errors_recent_total() < 30
   );
 
--- === first-lesson answers can't be told apart (RPC-7, LOGIC-9) =============
+-- === first-lesson answers can't be told apart =============
 -- Live totals changed one answer at a time, so a teacher comparing before
 -- and after a new student's first lesson learned that student's answers.
 -- Totals now count only answers at least a week old, from 5 up.
@@ -781,7 +838,7 @@ as $$
   having count(*) >= 5;
 $$;
 
--- === web push endpoints (EDGE-4, INFRA-6, INFRA-1) =========================
+-- === web push endpoints =========================
 -- An endpoint is a real browser push service, at most 10 per person; and a
 -- browser that's already subscribed moves to whoever turns notifications
 -- on there now (claim_push_subscription), so the previous account's
@@ -828,7 +885,7 @@ revoke all on function public.claim_push_subscription(text, text, text) from pub
 grant execute on function public.claim_push_subscription(text, text, text) to authenticated;
 
 -- === reminders per person; a moved lesson gets its time-change notice ======
--- (EDGE-10, LOGIC-14) One "sent" flag covered both people, so a failed
+-- One "sent" flag covered both people, so a failed
 -- email to one re-sent to both; moving a lesson never reset the
 -- daylight-saving notice.
 alter table public.bookings add column if not exists reminder_student_sent boolean not null default false;
@@ -852,7 +909,7 @@ create trigger bookings_reset_notices_on_move
   when (old.lesson_date is distinct from new.lesson_date or old.lesson_time is distinct from new.lesson_time)
   execute procedure public.bookings_reset_notices_on_move();
 
--- === admin actions are logged by the database (AUTH-9) =====================
+-- === admin actions are logged by the database =====================
 -- The owners' log only had what admin.html chose to write after an action;
 -- the same actions made through the API left no trace.
 create or replace function public.log_admin_change()
@@ -898,7 +955,7 @@ begin
 end;
 $$;
 
--- === email verification, enforced by the database too (AUTH-5) =============
+-- === email verification, enforced by the database too =============
 -- The site and the app sent an unverified account to the code screen, but
 -- nothing on the server checked: a script could sign up with anyone's
 -- address and message teachers, open conversations or review. Accounts
@@ -946,7 +1003,7 @@ begin
 end;
 $$;
 
--- === masked_reviews: the reviewer's last lesson, coarsely (LOGIC-10) =======
+-- === masked_reviews: the reviewer's last lesson, coarsely =======
 -- Everyone saw each reviewer's exact last-lesson time (with busy times,
 -- when they study). Others now get only "within the last 30 days" (today's
 -- date) or nothing - what the app's "Aktif öğreniyor" label needs.
@@ -1001,3 +1058,594 @@ left join lateral (
 
 grant select on public.masked_reviews to anon, authenticated;
 revoke insert, update, delete, truncate, references, trigger on public.masked_reviews from public, anon, authenticated;
+
+create or replace function public.handle_new_attendance_report()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  -- migration_112.sql: only "the teacher never came" hides them while
+  -- it's reviewed - a late start is a warning, a technical problem isn't
+  -- misconduct
+  if new.type <> 'no_show' then
+    return new;
+  end if;
+
+  perform set_config('armus.attendance_system_update', 'on', true);
+
+  update profiles
+  set hidden_from_new_students = true,
+      hidden_reason = coalesce(penalty_hide_reason, new.type),
+      hidden_at = now()
+  where id::text = new.teacher_id
+    and coalesce(is_banned, false) = false;
+
+  -- migration_142.sql: the bypass ends with this one write - it lasts the
+  -- whole transaction otherwise, and the client's next statement in it
+  -- (a GraphQL request runs several) would skip the profile locks too
+  perform set_config('armus.attendance_system_update', 'off', true);
+
+  return new;
+end;
+$$;
+
+create or replace function public.self_unhide_from_new_students(p_ack boolean default false)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  t record;
+begin
+  select * into t from profiles where id = auth.uid();
+  if t is null then
+    return 'no_action';
+  end if;
+
+  if t.penalty_hide_reason is distinct from 'trial_no_show' or t.trial_hidden_tier = 0 then
+    return 'no_action';
+  end if;
+
+  if exists (
+    select 1 from attendance_reports
+    where teacher_id = auth.uid()::text and status in ('open', 'explained')
+      and type = 'no_show'
+  ) then
+    return 'not_eligible';
+  end if;
+
+  if t.trial_unhide_eligible_at is null or now() < t.trial_unhide_eligible_at then
+    return 'not_eligible';
+  end if;
+
+  if t.trial_unhide_requires_ack and not p_ack then
+    return 'ack_required';
+  end if;
+
+  perform set_config('armus.attendance_system_update', 'on', true);
+
+  update profiles
+  set hidden_from_new_students = false,
+      hidden_reason = null,
+      hidden_at = null,
+      penalty_hide_reason = null,
+      trial_hidden_tier = 0,
+      trial_unhide_eligible_at = null,
+      trial_unhide_requires_ack = false
+  where id = auth.uid();
+
+  -- migration_142.sql: the bypass ends with this write
+  perform set_config('armus.attendance_system_update', 'off', true);
+
+  return 'ok';
+end;
+$$;
+
+create or replace function public.handle_attendance_report_resolution()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  total_no_shows integer;
+  recent_no_shows integer;
+  report_teacher_tz text;
+  month_start_local timestamptz;
+  month_end_local timestamptz;
+  month_lesson_count integer;
+  month_late_count integer;
+  booking_type text;
+  new_trial_count integer;
+  new_tier integer;
+  unhide_at timestamptz;
+  requires_ack boolean;
+  false_count integer;
+begin
+  if new.status is not distinct from old.status then
+    return new;
+  end if;
+
+  -- migration_142.sql: only an admin's decision acts on profiles - the
+  -- reported teacher's own "explained" update never turns the bypass on
+  if new.status not in ('dismissed', 'upheld') then
+    return new;
+  end if;
+
+  perform set_config('armus.attendance_system_update', 'on', true);
+
+  if new.status = 'dismissed' then
+
+    -- migration_112.sql: a made-up report - warn the student twice, close
+    -- their account on the third
+    if new.false_report then
+      select count(*) into false_count
+      from attendance_reports
+      where student_id = new.student_id and false_report;
+
+      if false_count >= 3 then
+        update profiles set is_banned = true, banned_at = now()
+        where id = new.student_id and coalesce(is_banned, false) = false;
+      end if;
+
+      perform public.notify_policy(jsonb_build_object('type', 'false_report', 'report_id', new.id, 'count', false_count));
+    end if;
+
+    -- another no-show report still waiting for review keeps the hide in
+    -- place (only those hide - migration_112.sql)
+    if exists (
+      select 1 from attendance_reports
+      where teacher_id = new.teacher_id and status in ('open', 'explained') and id <> new.id
+        and type = 'no_show'
+    ) then
+      perform set_config('armus.attendance_system_update', 'off', true);
+      return new;
+    end if;
+
+    -- migration_104.sql: nothing else pending - back to whatever penalty
+    -- is actually in force (penalty_hide_reason), independent of this
+    -- false alarm. This used to refuse to unhide anyone with an upheld
+    -- report ANYWHERE in their history, including one long since served
+    -- (a tier-1 trial hide is cleared the same day) or already lifted by
+    -- an admin - so for any teacher with a past upheld report, a later
+    -- false alarm, once dismissed, left them hidden from new students
+    -- indefinitely. An active hidden_until (the hidden-from-everyone
+    -- escalation) is its own column with its own expiry and is left
+    -- alone; every path that sets it also sets a penalty, so the old
+    -- "coalesce(hidden_until, now()) <= now()" guard here is no longer
+    -- needed (and it's what stranded a teacher whose false alarm was
+    -- dismissed DURING an escalation - nothing ever came back to unhide
+    -- them after it expired).
+    update profiles
+    set hidden_from_new_students = (penalty_hide_reason is not null),
+        hidden_reason = penalty_hide_reason,
+        hidden_at = case when penalty_hide_reason is null then null else hidden_at end
+    where id::text = new.teacher_id;
+    perform set_config('armus.attendance_system_update', 'off', true);
+    return new;
+  end if;
+
+  if new.status = 'upheld' then
+
+    if new.type = 'no_show' then
+
+      -- migration_106.sql: the lesson never happened - back to the
+      -- student, out of the teacher's pay (it used to stay "confirmed"
+      -- and count as a completed, paid lesson)
+      if public.refund_teacher_no_show_lesson(new.booking_id) then
+        perform public.notify_teacher_no_show_refunds(array[new.booking_id]);
+      end if;
+
+      select count(*) into total_no_shows
+      from attendance_reports
+      where teacher_id = new.teacher_id and type = 'no_show' and status = 'upheld';
+
+      if total_no_shows >= 10 then
+        update profiles set is_banned = true, banned_at = now() where id::text = new.teacher_id;
+      else
+        select count(*) into recent_no_shows
+        from attendance_reports
+        where teacher_id = new.teacher_id and type = 'no_show' and status = 'upheld'
+          and created_at >= now() - interval '30 days';
+
+        if recent_no_shows >= 3 then
+          update profiles
+          set hidden_until = greatest(coalesce(hidden_until, now()), now() + interval '14 days')
+          where id::text = new.teacher_id;
+
+          -- migration_112.sql: and the admin is told to consider a ban
+          -- (once per 30 days)
+          update profiles
+          set ban_suggested_at = now()
+          where id::text = new.teacher_id
+            and coalesce(is_banned, false) = false
+            and (ban_suggested_at is null or ban_suggested_at < now() - interval '30 days');
+          if found then
+            perform public.notify_policy(jsonb_build_object('type', 'ban_suggestion', 'teacher_id', new.teacher_id, 'count', recent_no_shows));
+          end if;
+        end if;
+      end if;
+
+      -- migration_100.sql: a SEPARATE, finer-grained ladder for a missed
+      -- TRIAL specifically (a new student's first impression) - counts
+      -- LIFETIME upheld trial no-shows and escalates per occurrence,
+      -- independent of (and in addition to) the flat thresholds just
+      -- above. Only ever hides from NEW students (hidden_from_new_students),
+      -- never the harsher hidden-from-everyone tier, and is only ever
+      -- cleared by the teacher's own action (self_unhide_from_new_students
+      -- below) once eligible - never automatically.
+      select b.type into booking_type from bookings b where b.id = new.booking_id;
+
+      if booking_type = 'trial' then
+        update profiles
+        set trial_noshow_count = trial_noshow_count + 1
+        where id::text = new.teacher_id
+        returning trial_noshow_count into new_trial_count;
+
+        if new_trial_count is not null then
+          new_tier := least(new_trial_count, 5);
+
+          unhide_at := case new_tier
+            when 1 then now()
+            when 2 then now() + interval '7 days'
+            when 3 then now() + interval '14 days'
+            when 4 then now() + interval '30 days'
+            else now() + interval '730 days'
+          end;
+          requires_ack := new_tier <= 2;
+
+          -- migration_104.sql: records the penalty, but never downgrades
+          -- an admin-only regular penalty already in force into this
+          -- self-service one
+          update profiles
+          set hidden_from_new_students = true,
+              penalty_hide_reason = case when penalty_hide_reason in ('no_show', 'late') then penalty_hide_reason else 'trial_no_show' end,
+              hidden_reason = case when penalty_hide_reason in ('no_show', 'late') then penalty_hide_reason else 'trial_no_show' end,
+              hidden_at = now(),
+              trial_hidden_tier = new_tier,
+              trial_unhide_eligible_at = unhide_at,
+              trial_unhide_requires_ack = requires_ack
+          where id::text = new.teacher_id
+            and coalesce(is_banned, false) = false;
+        end if;
+      else
+        -- migration_104.sql: a regular (non-trial) upheld no-show keeps
+        -- the teacher hidden from new students until an admin clears it
+        -- - the existing behavior, now recorded as a penalty instead of
+        -- only implied by the report having been pending
+        update profiles
+        set hidden_from_new_students = true,
+            penalty_hide_reason = 'no_show',
+            hidden_reason = 'no_show'
+        where id::text = new.teacher_id;
+      end if;
+
+    elsif new.type = 'late' then
+
+      -- migration_112.sql: a confirmed late start is a warning - no hide.
+      -- Only a pattern (over 5% of a month's lessons) still hides the
+      -- teacher from everyone for 30 days.
+      select b.teacher_timezone into report_teacher_tz
+      from bookings b where b.id = new.booking_id;
+      report_teacher_tz := coalesce(report_teacher_tz, 'Europe/Istanbul');
+
+      month_start_local := date_trunc('month', new.created_at at time zone report_teacher_tz) at time zone report_teacher_tz;
+      month_end_local := month_start_local + interval '1 month';
+
+      select count(*) into month_lesson_count
+      from bookings b
+      where b.teacher_id = new.teacher_id
+        and b.status <> 'cancelled'
+        and ((b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone) >= month_start_local
+        and ((b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone) < month_end_local
+        and ((b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone) <= now();
+
+      select count(*) into month_late_count
+      from attendance_reports
+      where teacher_id = new.teacher_id and type = 'late' and status = 'upheld'
+        and created_at >= month_start_local and created_at < month_end_local;
+
+      if month_lesson_count > 0 and (month_late_count::numeric / month_lesson_count) > 0.05 then
+        update profiles
+        set hidden_until = greatest(coalesce(hidden_until, now()), now() + interval '30 days')
+        where id::text = new.teacher_id;
+      end if;
+
+    elsif new.type = 'technical' then
+
+      -- migration_112.sql: the teacher's side, under half the lesson held -
+      -- the lesson goes back to the student, no penalty. migration_140.sql:
+      -- half of the lesson's own length (under 25 of 50 minutes, under 13
+      -- of a 25-minute trial)
+      if new.tech_side = 'teacher'
+         and coalesce(new.minutes_held, 0) * 2 < coalesce((select b.duration_minutes from bookings b where b.id = new.booking_id), 50) then
+        if public.refund_technical_issue_lesson(new.booking_id) then
+          perform public.notify_policy(jsonb_build_object('type', 'technical_refund', 'booking_id', new.booking_id));
+        end if;
+      end if;
+
+    end if;
+
+  end if;
+
+  perform set_config('armus.attendance_system_update', 'off', true);
+
+  return new;
+end;
+$$;
+
+-- === login throttle ========================================
+-- The two functions were never revoked: anyone could call
+-- reserve_login_attempt six times to lock any email out of sign-in, or
+-- reserve + resolve(…, true) to wipe the failures and guess forever. And
+-- the lock was on the email alone, so six wrong passwords from anywhere
+-- locked the real owner out too. Now the count is per email AND address:
+--   - 6 failures for this email from this address in 15 minutes
+--   - 30 failures from this address across all emails (password spraying)
+--   - 60 failures for this email from anywhere (many addresses guessing)
+-- so one stranger can't lock someone out, while guessing stays capped.
+alter table public.login_attempts add column if not exists ip text;
+create index if not exists login_attempts_ip_created_idx on public.login_attempts(ip, created_at);
+
+create or replace function public.reserve_login_attempt(p_email text, p_ip text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  normalized_email text := lower(trim(p_email));
+  address text := nullif(trim(coalesce(p_ip, '')), '');
+  new_id uuid;
+begin
+  perform pg_advisory_xact_lock(hashtext(normalized_email));
+
+  if address is null then
+    -- no address known: the old rule, on the email alone
+    if (select count(*) from login_attempts
+        where email = normalized_email and not succeeded
+          and created_at > now() - interval '15 minutes') >= 6 then
+      return null;
+    end if;
+  else
+    if (select count(*) from login_attempts
+        where email = normalized_email and ip = address and not succeeded
+          and created_at > now() - interval '15 minutes') >= 6
+       or (select count(*) from login_attempts
+           where ip = address and not succeeded
+             and created_at > now() - interval '15 minutes') >= 30
+       or (select count(*) from login_attempts
+           where email = normalized_email and not succeeded
+             and created_at > now() - interval '15 minutes') >= 60 then
+      return null;
+    end if;
+  end if;
+
+  insert into login_attempts (email, succeeded, ip) values (normalized_email, false, address)
+  returning id into new_id;
+  return new_id;
+end;
+$$;
+
+-- the old one-argument call (a login-with-throttle not redeployed yet)
+create or replace function public.reserve_login_attempt(p_email text)
+returns uuid
+language sql
+security definer
+set search_path = public
+as $$
+  select public.reserve_login_attempt(p_email, null);
+$$;
+
+revoke all on function public.reserve_login_attempt(text, text) from public, anon, authenticated;
+revoke all on function public.reserve_login_attempt(text) from public, anon, authenticated;
+revoke all on function public.resolve_login_attempt(uuid, boolean) from public, anon, authenticated;
+
+-- === referral rewards =======================================
+-- The reward was paid the moment the friend's first non-trial booking row
+-- appeared - also one covered by a lesson credit, and never taken back if
+-- that lesson was cancelled - and any account could name a referrer at
+-- any time. So second accounts (or a chain of them, each paying the next
+-- with its reward credit) farmed free lessons from one payment. Now:
+--   - a referral can only be filed by a new account (its first day, no
+--     lessons yet), as "pending", and never back to the person who
+--     referred you;
+--   - the reward waits until the friend's first regular lesson paid by
+--     card has actually been held: its end + 24 hours (the report window)
+--     passed, not cancelled, no teacher no-show / technical refund, no
+--     chargeback, nothing refunded. An hourly job pays it.
+
+drop policy if exists "referrals_insert_self" on public.referrals;
+create policy "referrals_insert_self"
+  on public.referrals for insert
+  with check (
+    auth.uid() = referred_id
+    and status = 'pending'
+    and rewarded_at is null
+    and rewarded_booking_id is null
+    and exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.created_at > now() - interval '1 day'
+    )
+    and not exists (select 1 from public.bookings b where b.student_id = auth.uid())
+    and not exists (
+      select 1 from public.referrals r
+      where r.referrer_id = auth.uid() and r.referred_id = referrals.referrer_id
+    )
+  );
+
+drop trigger if exists armus_reward_referral on public.bookings;
+
+create or replace function public.reward_due_referrals()
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r record;
+  paid integer := 0;
+begin
+  for r in
+    select distinct on (ref.id) ref.id as referral_id, ref.referrer_id,
+           b.id as booking_id, b.teacher_id, b.teacher_name, b.price
+    from referrals ref
+    join bookings b on b.student_id = ref.referred_id
+    join pending_payments p on p.booking_id = b.id
+    where ref.status = 'pending'
+      and b.type = 'lesson'
+      and b.status = 'confirmed'
+      and not coalesce(b.refunded, false)
+      and not coalesce(b.teacher_no_show, false)
+      and not coalesce(b.technical_issue, false)
+      and not coalesce(b.payout_hold, false)
+      and p.status = 'succeeded'
+      and p.credit_id is null
+      and p.chargeback_at is null
+      and ((b.lesson_date + b.lesson_time::time) at time zone b.teacher_timezone)
+          + make_interval(mins => b.duration_minutes) + interval '24 hours' < now()
+      and not exists (
+        select 1 from attendance_reports ar
+        where ar.booking_id = b.id and ar.status in ('open', 'explained', 'upheld')
+      )
+    order by ref.id, b.lesson_date, b.lesson_time
+  loop
+    update referrals
+    set status = 'rewarded', rewarded_at = now(), rewarded_booking_id = r.booking_id
+    where id = r.referral_id and status = 'pending';
+    if found then
+      -- the referrer never booked this teacher: their credit shows the
+      -- short name ("Ahmet Y."), as everywhere else for someone who isn't
+      -- the teacher's student yet
+      insert into lesson_credits (student_id, teacher_id, teacher_name, source_booking_id, value, source)
+      values (r.referrer_id, r.teacher_id, public.short_display_name(r.teacher_name), r.booking_id, r.price, 'referral');
+      paid := paid + 1;
+    end if;
+  end loop;
+  return paid;
+end;
+$$;
+
+revoke all on function public.reward_due_referrals() from public, anon, authenticated;
+
+select cron.schedule('armus-referral-rewards', '23 * * * *', $$ select public.reward_due_referrals(); $$);
+
+-- === a 25-minute trial's credit ===================================
+-- A credit with its own teacher covered any lesson at the price it was
+-- paid for - so a cancelled half-price 25-minute trial came back as a
+-- credit that paid for a whole 50-minute lesson (and the teacher was paid
+-- half). Credits now remember the length they paid for; a shorter one
+-- covers a longer lesson only for what it's worth, the card pays the rest
+-- (create-payment, bookings.js and the app's credits.ts read it).
+alter table public.lesson_credits add column if not exists duration_minutes smallint not null default 50;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'lesson_credits_duration_minutes_check') then
+    alter table public.lesson_credits add constraint lesson_credits_duration_minutes_check check (duration_minutes in (25, 50));
+  end if;
+end;
+$$;
+
+-- the ones already out there: from a 25-minute trial, by its booking or its payment
+update public.lesson_credits c set duration_minutes = 25
+from public.bookings b
+where c.source_booking_id = b.id and b.duration_minutes = 25
+  and c.source in ('refund', 'payment_issue') and c.duration_minutes <> 25;
+update public.lesson_credits c set duration_minutes = 25
+from public.pending_payments p
+where c.pending_payment_id = p.id and p.duration_minutes = 25 and p.type = 'trial'
+  and c.source in ('refund', 'payment_issue') and c.duration_minutes <> 25;
+
+create or replace function public.refund_booking_to_credit(p_booking_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  b record;
+  p record;
+  done boolean := false;
+begin
+  select id, student_id, teacher_id, teacher_name, price, duration_minutes into b from bookings where id = p_booking_id;
+  if not found then
+    return false;
+  end if;
+
+  select * into p from pending_payments
+  where booking_id = b.id and status = 'succeeded'
+  order by created_at desc
+  limit 1;
+
+  if p.id is not null and p.credit_id is not null then
+    update lesson_credits
+    set status = 'available', used_booking_id = null, used_at = null,
+        value = coalesce(value, 0) + p.price,
+        teacher_id = b.teacher_id, teacher_name = b.teacher_name,
+        transferred_at = null,
+        -- migration_142.sql: it now stands for this lesson, at its length
+        duration_minutes = coalesce(b.duration_minutes, 50),
+        -- migration_112.sql: at least 30 days left once it's back
+        expires_at = greatest(coalesce(expires_at, now()), now() + interval '30 days')
+    where id = p.credit_id and used_booking_id = b.id and status = 'used';
+    done := found;
+  elsif p.id is not null then
+    if not exists (
+      select 1 from lesson_credits
+      where source_booking_id = b.id and student_id = b.student_id and source = 'refund'
+    ) then
+      insert into lesson_credits (student_id, teacher_id, teacher_name, source_booking_id, value, source, pending_payment_id, duration_minutes)
+      values (b.student_id, b.teacher_id, b.teacher_name, b.id, p.price, 'refund', p.id, coalesce(b.duration_minutes, 50));
+      done := true;
+    end if;
+  else
+    update lesson_credits
+    set status = 'available', used_booking_id = null, used_at = null,
+        expires_at = greatest(coalesce(expires_at, now()), now() + interval '30 days')
+    where used_booking_id = b.id and status = 'used';
+    done := found;
+  end if;
+
+  if done then
+    update bookings set refunded = true where id = b.id;
+  end if;
+
+  return done;
+end;
+$$;
+
+
+-- === a credit from a charged payment that couldn't be booked ========
+-- A payment_issue credit (the teacher was banned or had blocked the student
+-- while the student was paying, the slot was taken, the time had passed)
+-- points at a payment in 'slot_taken' / 'time_passed' - the card WAS
+-- charged. package-credits now refunds those like any other lesson credit;
+-- the page's "refundable" flag says the same. A charged-back payment is
+-- never refundable (the bank already returned it).
+create or replace function public.my_stranded_lesson_credits()
+returns table (teacher_id text, teacher_name text, lessons integer, total_value numeric, refundable_from timestamptz, refundable boolean)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select c.teacher_id,
+         max(c.teacher_name),
+         count(*)::integer,
+         coalesce(sum(c.value), 0),
+         min(c.stuck_since) + interval '30 days',
+         bool_and(c.value is not null
+                  and p.iyzico_payment_transaction_id is not null
+                  and p.type in ('lesson', 'trial')
+                  and p.status in ('succeeded', 'slot_taken', 'time_passed')
+                  and p.chargeback_at is null)
+  from public.stranded_lesson_credits(auth.uid()) c
+  left join pending_payments p on p.id = c.pending_payment_id
+  group by c.teacher_id;
+$$;
+revoke all on function public.my_stranded_lesson_credits() from public, anon;
+grant execute on function public.my_stranded_lesson_credits() to authenticated;
+

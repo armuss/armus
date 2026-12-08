@@ -140,7 +140,7 @@ async function refundCredits(
         .select("id, price, refunded_amount, iyzico_payment_transaction_id, status, type, chargeback_at")
         .in("id", [...groups.keys()])
     : { data: [] };
-  const paymentById = new Map((payments || []).map((p: any) => [p.id, p]));
+  const paymentById = new Map<string, any>((payments || []).map((p: any) => [p.id, p]));
 
   let refundedLessons = 0;
   let refundedAmount = 0;
