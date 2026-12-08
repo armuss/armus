@@ -937,7 +937,7 @@
 
   <script src="i18n.js?v=57"></script>
   <script src="teachers-data.js?v=4"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
+  <script src="/vendor/supabase-js-2.112.3.js"></script>
   <script src="supabase-config.js?v=4"></script>
   <script src="site-settings.js?v=5"></script>
   <script src="auth.js?v=16"></script>
@@ -1714,7 +1714,7 @@
                     <span class="lesson-type">${booking.type === "trial" ? armusT("myLessons.trial", "Deneme Dersi") : armusT("myLessons.lesson", "Ders")}</span>
                     ${teacher ? `<span class="go-arrow">→</span>` : ""}
                   </div>
-                  <div class="lesson-meta">₺${booking.price} ${armusT("booking.perLesson", "/ 50 dakika")}${(isPast && !canJoinNow) ? armusT("myLessons.pastSuffix", " · geçti") : ""}</div>
+                  <div class="lesson-meta">₺${booking.price} ${Number(booking.durationMinutes) === 25 ? armusT("booking.per25", "/ 25 dakika") : armusT("booking.perLesson", "/ 50 dakika")}${(isPast && !canJoinNow) ? armusT("myLessons.pastSuffix", " · geçti") : ""}</div>
                 </div>
                 <div class="lesson-when">
                   <div class="lesson-date">${when.dateLabel}</div>

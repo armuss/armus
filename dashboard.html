@@ -3138,7 +3138,7 @@
   </div>
 
   <script src="i18n.js?v=57"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
+  <script src="/vendor/supabase-js-2.112.3.js"></script>
   <script src="supabase-config.js?v=4"></script>
   <script src="site-settings.js?v=5"></script>
   <script src="auth.js?v=16"></script>
@@ -5907,7 +5907,9 @@
         } else if (state === "denied") {
           btn.textContent = armusT("teacherDash.pushDenied", "Bildirimler engellendi (tarayıcı ayarlarından aç)");
           btn.disabled = true;
-        } else if (state === "subscribed") {
+        } else if (state === "subscribed" && await armusPushSubscribedForUser(user.id)) {
+          // (a browser subscribed under another account that signed in
+          // here before shows "Aç" - turning it on moves it to this one)
           btn.textContent = armusT("teacherDash.pushDisable", "Bildirimleri Kapat");
           btn.disabled = false;
           btn.dataset.pushState = "subscribed";

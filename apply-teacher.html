@@ -959,7 +959,7 @@
   </main>
 
   <script src="i18n.js?v=57"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
+  <script src="/vendor/supabase-js-2.112.3.js"></script>
 
   <script src="supabase-config.js?v=4"></script>
   <script src="site-settings.js?v=5"></script>
@@ -1306,10 +1306,13 @@
         // key built below.
         const rawExt = file.name.includes(".") ? file.name.split(".").pop() : "";
         const ext = /^[a-zA-Z0-9]{1,10}$/.test(rawExt) ? rawExt.toLowerCase() : "bin";
-        const path = `${session.id}/${folder}-${Date.now()}.${ext}`;
+        // a random name: a certificate (full legal name) isn't public,
+        // and a timestamp between the public photo's and video's let
+        // anyone find it by trying every millisecond in between
+        const path = `${session.id}/${folder}-${crypto.randomUUID()}.${ext}`;
         return armusSupabase.storage
           .from("teacher-uploads")
-          .upload(path, file, { upsert: true, contentType: file.type || undefined })
+          .upload(path, file, { upsert: false, contentType: file.type || undefined })
           .then(({ error }) => {
             if (error) throw new Error((error.message || armusT("applyTeacher.uploadFailed", "Dosya yüklenemedi.")) + ` [${path}]`);
             return armusSupabase.storage.from("teacher-uploads").getPublicUrl(path).data.publicUrl;

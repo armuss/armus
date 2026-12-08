@@ -7,9 +7,38 @@
 
 const ARMUS_FAVORITES_KEY = "armus_favorite_teachers";
 
+// One list per person signed in on this browser (as in the app,
+// mobile/lib/favorites.ts): with a single list, whoever signed in after
+// someone else on a shared computer saw - and changed - that person's
+// favourite teachers. The signed-in user is read straight from the
+// Supabase session this browser keeps (these calls are synchronous). The
+// list kept from before goes to the first account that uses it here.
+function armusFavoritesKey() {
+  let uid = null;
+  try {
+    const session = JSON.parse(localStorage.getItem("sb-rwdxubadjbwdsmrmgmkr-auth-token") || "null");
+    uid = session && session.user && typeof session.user.id === "string" ? session.user.id : null;
+  } catch {
+    uid = null;
+  }
+  if (!uid) return ARMUS_FAVORITES_KEY;
+  const own = `${ARMUS_FAVORITES_KEY}:${uid}`;
+  try {
+    const legacy = localStorage.getItem(ARMUS_FAVORITES_KEY);
+    if (legacy !== null) {
+      if (localStorage.getItem(own) === null) localStorage.setItem(own, legacy);
+      localStorage.removeItem(ARMUS_FAVORITES_KEY);
+    }
+  } catch {
+    // the old list just stays where it was
+  }
+  return own;
+}
+
 function armusGetFavorites() {
   try {
-    return JSON.parse(localStorage.getItem(ARMUS_FAVORITES_KEY)) || [];
+    const list = JSON.parse(localStorage.getItem(armusFavoritesKey())) || [];
+    return Array.isArray(list) ? list.filter(id => typeof id === "string") : [];
   } catch {
     return [];
   }
@@ -33,7 +62,7 @@ function armusToggleFavorite(teacherId) {
   }
 
   try {
-    localStorage.setItem(ARMUS_FAVORITES_KEY, JSON.stringify(favorites));
+    localStorage.setItem(armusFavoritesKey(), JSON.stringify(favorites));
   } catch {
     // localStorage full/unavailable - favoriting silently no-ops
   }

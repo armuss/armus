@@ -54,6 +54,7 @@ const ARMUS_I18N_EN = {
   "settings.nameLabel": "First and Last Name",
   "settings.saveChanges": "Save changes",
   "settings.savedSuccess": "Saved.",
+  "settings.nameLockedNote": "An approved teacher's name can't be changed here. Write to us to change it.",
   "settings.saveFailed": "Couldn't save. Please try again.",
   "settings.uploadFailed": "The file couldn't be uploaded.",
   "settings.photoTooBig": "File is too big (max 5MB).",
@@ -2728,6 +2729,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // Visitor-facing support bubble - doesn't belong on the internal
     // admin panel, where it would just float over admin's own tools.
     if (/(^|\/)admin(\.html)?\/?$/.test(location.pathname)) return;
+    // the blog articles and the 404 page don't load the Supabase client,
+    // so the bubble could only ever answer "not available" there
+    if (typeof armusSupabase === "undefined") return;
 
     const style = document.createElement("style");
     style.textContent = `

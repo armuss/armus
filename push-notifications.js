@@ -63,18 +63,39 @@ async function armusEnablePushNotifications(userId) {
     const p256dh = key ? btoa(String.fromCharCode(...new Uint8Array(key))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : "";
     const auth = authSecret ? btoa(String.fromCharCode(...new Uint8Array(authSecret))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : "";
 
-    const { error } = await armusSupabase
-      .from("push_subscriptions")
-      .upsert(
-        { user_id: userId, endpoint: subscription.endpoint, p256dh, auth },
-        { onConflict: "endpoint" },
-      );
+    // claim_push_subscription (migration_142.sql): a browser that was
+    // subscribed under another account moves to this one - a plain upsert
+    // couldn't touch the other account's row, so this browser kept
+    // getting that account's notifications
+    const { error } = await armusSupabase.rpc("claim_push_subscription", {
+      p_endpoint: subscription.endpoint, p_p256dh: p256dh, p_auth: auth,
+    });
 
     if (error) {
       await subscription.unsubscribe();
       return false;
     }
     return true;
+  } catch (_err) {
+    return false;
+  }
+}
+
+// "subscribed" above only says this BROWSER is subscribed - not to whom.
+// True only when the browser's subscription is stored under this user.
+async function armusPushSubscribedForUser(userId) {
+  if (!armusPushSupported()) return false;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = registration && await registration.pushManager.getSubscription();
+    if (!subscription) return false;
+    const { data } = await armusSupabase
+      .from("push_subscriptions")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("endpoint", subscription.endpoint)
+      .maybeSingle();
+    return !!data;
   } catch (_err) {
     return false;
   }

@@ -110,7 +110,29 @@ async function armusSignIn({ email, password }) {
   return { error: setSessionError || null };
 }
 
+// Signing out also stops this browser's push notifications for the
+// account (the app does the same, mobile/lib/auth.tsx) - on a shared
+// computer the next person kept getting the previous account's booking
+// notices and message previews - and drops a signed-out level test
+// waiting to be attached to whoever signs in next. Each clean-up step is
+// best-effort and time-boxed: signing out never waits on it for long.
 async function armusSignOut() {
+  const cleanup = (async () => {
+    try {
+      if (navigator.serviceWorker && "PushManager" in window) {
+        const registration = await navigator.serviceWorker.getRegistration();
+        const subscription = registration && await registration.pushManager.getSubscription();
+        if (subscription) {
+          await armusSupabase.from("push_subscriptions").delete().eq("endpoint", subscription.endpoint);
+          await subscription.unsubscribe();
+        }
+      }
+    } catch (e) {
+      // nothing to clean up, or the browser refused - sign out anyway
+    }
+  })();
+  await Promise.race([cleanup, new Promise(resolve => setTimeout(resolve, 3000))]);
+  try { localStorage.removeItem("armusPendingLevelTest"); } catch (e) {}
   await armusSupabase.auth.signOut();
 }
 
@@ -202,8 +224,8 @@ async function armusGetSession() {
 // claim token in this browser; once someone is signed in here, attach it
 // to their account (claim_level_test, migration_114.sql). Best-effort and
 // silent like the two refreshes above: the key goes once the server has
-// answered (yes or no) or after 7 days, and stays for a retry if the call
-// itself failed.
+// answered (yes or no) or after a day (the server's own claim window,
+// migration_142.sql), and stays for a retry if the call itself failed.
 function armusClaimPendingLevelTest() {
   let pending = null;
   try {
@@ -215,7 +237,7 @@ function armusClaimPendingLevelTest() {
   const drop = () => {
     try { localStorage.removeItem("armusPendingLevelTest"); } catch (e) {}
   };
-  if (!pending.at || Date.now() - pending.at > 7 * 24 * 3600 * 1000) {
+  if (!pending.at || Date.now() - pending.at > 24 * 3600 * 1000) {
     drop();
     return;
   }
@@ -373,6 +395,22 @@ async function armusAdminUpdateProfile(profileId, updates) {
 
   if (error) return false;
   return data;
+}
+
+// Approving a teacher application approves the version the admin looked
+// at: the update only goes through if the application's date, name,
+// photo, video and certificate are still what the admin's page loaded -
+// an applicant changing any of them in the meantime isn't approved
+// unseen. Returns the updated row, "changed" or false.
+async function armusAdminApproveViewedApplication(viewed) {
+  let query = armusSupabase.from("profiles").update({ status: "approved" }).eq("id", viewed.id);
+  for (const field of ["applied_at", "name", "photo_url", "video_url", "certificate_file_url"]) {
+    if (!(field in viewed)) continue;
+    query = viewed[field] === null ? query.is(field, null) : query.eq(field, viewed[field]);
+  }
+  const { data, error } = await query.select().maybeSingle();
+  if (error) return false;
+  return data || "changed";
 }
 
 // Collapsed-avatar / dropdown-head avatar markup shared by the global nav

@@ -3074,7 +3074,7 @@
   </div>
 
   <script src="i18n.js?v=57"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/dist/umd/supabase.min.js"></script>
+  <script src="/vendor/supabase-js-2.112.3.js"></script>
   <script src="supabase-config.js?v=4"></script>
   <script src="auth.js?v=16"></script>
   <script src="bookings.js?v=13"></script>
@@ -3382,7 +3382,14 @@
         button.addEventListener("click", async () => {
           button.disabled = true;
           const newStatus = button.dataset.action === "approve" ? "approved" : "rejected";
-          const updated = await armusAdminUpdateProfile(user.id, { status: newStatus });
+          const updated = newStatus === "approved"
+            ? await armusAdminApproveViewedApplication(user)
+            : await armusAdminUpdateProfile(user.id, { status: newStatus });
+          if (updated === "changed") {
+            alert(armusT("admin.applicationChanged", "Bu başvuru sen incelerken değişti. Sayfayı yenileyip yeni halini incele."));
+            button.disabled = false;
+            return;
+          }
           if (updated) {
             applyProfileUpdate(updated);
             armusLogAdminAction(
@@ -4691,10 +4698,19 @@
       document.getElementById("bulkApproveBtn").disabled = true;
       document.getElementById("bulkRejectBtn").disabled = true;
 
-      const results = await Promise.all(ids.map(id => armusAdminUpdateProfile(id, { status: newStatus })));
+      const results = await Promise.all(ids.map(id => {
+        const viewed = armusAdminProfiles.find(p => p.id === id);
+        return newStatus === "approved" && viewed
+          ? armusAdminApproveViewedApplication(viewed)
+          : armusAdminUpdateProfile(id, { status: newStatus });
+      }));
+      const changedCount = results.filter(r => r === "changed").length;
+      if (changedCount) {
+        alert(armusT("admin.applicationsChanged", "{n} başvuru sen incelerken değişti ve onaylanmadı. Sayfayı yenileyip yeni hallerini incele.").replace("{n}", changedCount));
+      }
 
       results.forEach((updated, i) => {
-        if (!updated) return;
+        if (!updated || updated === "changed") return;
         armusAdminProfiles = armusAdminProfiles.map(p => p.id === updated.id ? updated : p);
         armusLogAdminAction(
           newStatus === "approved" ? "profile_approve" : "profile_reject",
@@ -4884,7 +4900,11 @@
             return;
           }
           // migration_112.sql
-          if (newStatus === "upheld" && report && report.type === "technical" && report.techSide === "teacher" && (report.minutesHeld ?? 0) < 25
+          // the database refunds only when under half the lesson was held
+          // (migration_140.sql) - 13 minutes of a 25-minute trial, 25 of 50
+          const reportBooking = report ? armusAdminBookings.find(b => b.id === report.bookingId) : null;
+          if (newStatus === "upheld" && report && report.type === "technical" && report.techSide === "teacher"
+            && (report.minutesHeld ?? 0) < armusAttendanceLimits(reportBooking).techRefundBelow
             && !confirm(armusT("admin.attendanceUpholdTechConfirm", "Doğrularsan bu ders iptal edilir, öğrenciye ders hakkı olarak iade edilir ve öğretmene ödenmez (öğretmene ceza verilmez). Devam edilsin mi?"))) {
             return;
           }
@@ -4953,7 +4973,11 @@
         const rel = offset === null ? "" : offset <= 0 ? ` (${armusT("admin.presenceOnTime", "zamanında")})` : ` (+${offset} ${armusT("admin.minutesShort", "dk")})`;
         return `${label}: ${when}${rel} ${armusT("admin.presenceJoined", "girdi")} · ~${p.minutes} ${armusT("admin.minutesShort", "dk")} ${armusT("admin.presenceStayed", "kaldı")}`;
       };
-      return `${line(armusT("admin.colTeacher", "Öğretmen"), presence.teacher)}<br>${line(armusT("admin.colStudent", "Öğrenci"), presence.student)}`;
+      // sent by each person's own browser/app while the lesson page is
+      // open - not by the video call itself, so it can't prove anyone
+      // was actually in the call
+      return `${line(armusT("admin.colTeacher", "Öğretmen"), presence.teacher)}<br>${line(armusT("admin.colStudent", "Öğrenci"), presence.student)}`
+        + `<br><small style="opacity:.75;">${armusT("admin.presenceSelfReported", "Kişinin kendi cihazının bildirdiği sayfa açık kalma süresidir; görüntülü görüşmeye gerçekten katıldığını kanıtlamaz. Asılsız bildirim kararını yalnızca buna dayandırma.")}</small>`;
     }
 
     function teacherIdLabel(teacherId) {
@@ -6809,7 +6833,7 @@
         all("support_tickets", "updated_at", false),
         // same rows armusAdminGetAllMessageReports reads, with the message
         armusAdminFetchAll(() => armusSupabase.from("message_reports")
-          .select("*, message:messages(body, attachment_type, created_at)")
+          .select("*, message:messages(body, attachment_type, created_at, deleted_at)")
           .order("created_at", { ascending: false }).order("id", { ascending: true })),
         all("teacher_reports", "created_at", false),
       ]);
@@ -6835,6 +6859,15 @@
       armusAdminWithdrawalRequests = withdrawalsRes.data || [];
       armusAdminSupportTickets = supportTicketsRes.data || [];
       armusAdminMessageReports = messageReportsRes.data || [];
+      // a reported message the sender deleted afterwards: the report list
+      // shows what it said (as armusAdminGetAllMessageReports does)
+      const deletedReported = armusAdminMessageReports.filter(r => r.message && r.message.deleted_at).map(r => r.message_id);
+      if (deletedReported.length) {
+        const originals = await armusAdminGetDeletedOriginals([...new Set(deletedReported)]);
+        armusAdminMessageReports.forEach(r => {
+          if (r.message && originals[r.message_id]) r.message.deleted_original = originals[r.message_id];
+        });
+      }
 
       renderAllFromState();
     }
