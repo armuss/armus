@@ -353,20 +353,6 @@ export default function Booking() {
   }
 
   async function confirmBooking(teacher: Teacher, studentId: string, selectedDate: string, selectedTime: string) {
-    // the credit picture was read when the screen opened - if a credit got
-    // used somewhere else since (another device), the card fields may be
-    // hidden while the card is now needed. Re-check right before paying.
-    const fresh = await getAvailableCredits(studentId);
-    if (fresh) {
-      const freshCoverage = pickCreditForBooking(fresh, teacher.id, type, price, minutes);
-      const mode = (c: CreditCoverage | null) => (!c ? 'none' : c.topUp > 0 ? `topup-${c.topUp}` : 'full');
-      if (mode(freshCoverage) !== mode(coverage)) {
-        setCredits(fresh);
-        setError(t("Ders hakkın bu arada kullanıldı. Devam etmek için aşağıdaki bilgileri kontrol et."));
-        return;
-      }
-    }
-
     if (needsCard) {
       // the website checkout's own checks (lib/payer.ts)
       if (!normalizeTurkishPhone(phone)) {
@@ -400,10 +386,15 @@ export default function Booking() {
       phone: normalizeTurkishPhone(phone) || phone,
       identityNumber: identityNumber.replace(/\D/g, ''),
       withdrawalConsent: needsCard && withdrawalConsent,
+      // what the card page charges: a top-up page and a full-price page
+      // for the same lesson are different pages
+      charge: needsCard ? (coverage ? coverage.topUp : price) : 0,
     };
 
     // this lesson's checkout the student stepped back out of: opened again
-    // (create-payment refuses a second one while it's open)
+    // (create-payment refuses a second one while it's open). Checked before
+    // the credit re-check below: while that page is open its credit is
+    // held for it, which read as "your credit was used elsewhere"
     const reopen = needsCard ? openCheckoutFor(studentId, params) : null;
     if (reopen) {
       checkoutParams.current = params;
@@ -411,6 +402,20 @@ export default function Booking() {
       setCheckoutUrl(reopen);
       setPhase('checkout');
       return;
+    }
+
+    // the credit picture was read when the screen opened - if a credit got
+    // used somewhere else since (another device), the card fields may be
+    // hidden while the card is now needed. Re-check right before paying.
+    const fresh = await getAvailableCredits(studentId);
+    if (fresh) {
+      const freshCoverage = pickCreditForBooking(fresh, teacher.id, type, price, minutes);
+      const mode = (c: CreditCoverage | null) => (!c ? 'none' : c.topUp > 0 ? `topup-${c.topUp}` : 'full');
+      if (mode(freshCoverage) !== mode(coverage)) {
+        setCredits(fresh);
+        setError(t("Ders hakkın bu arada kullanıldı. Devam etmek için aşağıdaki bilgileri kontrol et."));
+        return;
+      }
     }
 
     const result = await createPayment(params);

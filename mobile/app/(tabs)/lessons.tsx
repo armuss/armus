@@ -503,7 +503,7 @@ export default function Lessons() {
             <View style={styles.requestBox}>
               <Text style={styles.requestText}>
                 {request.requestedBy === 'teacher' ? t("Öğretmenin yeni bir saat önerdi: ") : t("Saat değişikliği isteğin onay bekliyor: ")}
-                <Text style={styles.requestSlot}>{formatRescheduleSlot(request.newDate, request.newTime, item.teacherTimezone)}</Text>
+                <Text style={styles.requestSlot}>{formatRescheduleSlot(request.newDate, request.newTime, item.teacherTimezone, item.durationMinutes)}</Text>
               </Text>
               <View style={styles.actionRow}>
                 {request.requestedBy === 'teacher' ? (

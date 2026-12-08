@@ -110,7 +110,14 @@ function safeName(name: string) {
 
 /** "Unit-5-Worksheet.pdf" from a chat PDF's URL (the website does the same) */
 export function fileNameFromUrl(url: string) {
-  const last = decodeURIComponent(url.split('?')[0].split('/').pop() || '');
+  // a malformed % escape (anyone in the chat can write the URL) threw
+  // during render and crashed the chat for the other person
+  let last = '';
+  try {
+    last = decodeURIComponent(String(url || '').split('?')[0].split('/').pop() || '');
+  } catch {
+    last = '';
+  }
   const named = last.includes('--') ? last.slice(last.indexOf('--') + 2) : '';
   return named || 'Belge.pdf';
 }
