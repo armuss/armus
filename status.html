@@ -158,9 +158,9 @@
 
       if (data.db_ok) {
         setBadge(document.getElementById("dbBadge"), "ok", "Çalışıyor");
-        document.getElementById("dbDetail").textContent = data.bookings_last_24h === null
-          ? "Veritabanına erişim normal."
-          : `Veritabanına erişim normal · son 24 saatte ${data.bookings_last_24h} rezervasyon tamamlandı.`;
+        document.getElementById("dbDetail").textContent = data.checkout_ok
+          ? "Veritabanına erişim normal · son 24 saatte rezervasyon tamamlandı."
+          : "Veritabanına erişim normal.";
       } else {
         setBadge(document.getElementById("dbBadge"), "degraded", "Sorun var");
         document.getElementById("dbDetail").textContent = "Veritabanına erişimde bir sorun tespit edildi.";
@@ -171,10 +171,10 @@
         document.getElementById("errorDetail").textContent = "Şu an için ölçülemiyor.";
       } else if (data.errors_last_hour <= ERROR_RATE_THRESHOLD) {
         setBadge(document.getElementById("errorBadge"), "ok", "Normal");
-        document.getElementById("errorDetail").textContent = `Son 1 saatte ${data.errors_last_hour} hata kaydı.`;
+        document.getElementById("errorDetail").textContent = `Son 1 saatte ${data.errors_last_hour} farklı kaynaktan hata kaydı.`;
       } else {
         setBadge(document.getElementById("errorBadge"), "degraded", "Yüksek");
-        document.getElementById("errorDetail").textContent = `Son 1 saatte ${data.errors_last_hour} hata kaydı - normalin üzerinde.`;
+        document.getElementById("errorDetail").textContent = `Son 1 saatte ${data.errors_last_hour} farklı kaynaktan hata kaydı - normalin üzerinde.`;
       }
 
       const allOk = data.db_ok && (data.errors_last_hour === null || data.errors_last_hour <= ERROR_RATE_THRESHOLD);

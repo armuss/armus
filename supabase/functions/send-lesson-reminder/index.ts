@@ -213,9 +213,16 @@ Deno.serve(async (req) => {
       .eq("id", booking.student_id)
       .maybeSingle();
 
-    if (studentProfile?.email) {
+    // migration_142.sql: each side is marked once it got its email, so a
+    // retry after one failed email only goes to the one who missed it
+    // (it re-sent both; with the cron's window, 2-3 copies)
+    const firstRun = !booking.reminder_student_sent && !booking.reminder_teacher_sent;
+    if (booking.reminder_student_sent) {
+      // already had it in an earlier run
+    } else if (studentProfile?.email) {
       const studentWhenLabel = formatDateTimeLabel(lessonInstant, studentProfile.timezone);
       const ok = await sendEmail(studentProfile.email, subject, reminderEmailHtml(studentProfile.name, shortDisplayName(booking.teacher_name), studentWhenLabel, joinUrl));
+      if (ok) await supabaseAdmin.from("bookings").update({ reminder_student_sent: true }).eq("id", bookingId);
       allSent = allSent && ok;
     } else {
       allSent = false;
@@ -225,7 +232,7 @@ Deno.serve(async (req) => {
     // Supabase user/profile) - only look one up when it's a real UUID.
     // A demo teacher has no real account to email at all, so that case
     // deliberately never touches allSent - there's nothing missing.
-    if (isUuid(booking.teacher_id)) {
+    if (isUuid(booking.teacher_id) && !booking.reminder_teacher_sent) {
       const { data: teacherProfile } = await supabaseAdmin
         .from("profiles")
         .select("email, name, timezone")
@@ -235,10 +242,24 @@ Deno.serve(async (req) => {
       if (teacherProfile?.email) {
         const teacherWhenLabel = formatDateTimeLabel(lessonInstant, teacherProfile.timezone);
         const ok = await sendEmail(teacherProfile.email, subject, reminderEmailHtml(teacherProfile.name, booking.student_name, teacherWhenLabel, joinUrl));
+        if (ok) await supabaseAdmin.from("bookings").update({ reminder_teacher_sent: true }).eq("id", bookingId);
         allSent = allSent && ok;
       } else {
         allSent = false;
       }
+    }
+
+    // the phone/browser notification goes out once, with the first run
+    // (a retry only re-sends the email that failed)
+    if (firstRun) try {
+      const pushResp = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-push-notification`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-armus-trigger-secret": TRIGGER_SECRET },
+        body: JSON.stringify({ type: "lesson_reminder", booking_id: booking.id }),
+      });
+      if (!pushResp.ok) console.error("reminder push failed", pushResp.status, await pushResp.text());
+    } catch (err) {
+      console.error("reminder push threw", err);
     }
 
     // Resend actually failing (rate limit, outage, bad key) used to still
@@ -248,20 +269,6 @@ Deno.serve(async (req) => {
     if (!allSent) {
       await supabaseAdmin.from("bookings").update({ reminder_sent: false }).eq("id", bookingId);
       return new Response("partial failure, will retry", { status: 200 });
-    }
-
-    // the phone/browser notification goes out once, with the run that
-    // got every email through - a failed run above is retried by the
-    // next cron run, which would otherwise push a second time
-    try {
-      const pushResp = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-push-notification`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-armus-trigger-secret": TRIGGER_SECRET },
-        body: JSON.stringify({ type: "lesson_reminder", booking_id: booking.id }),
-      });
-      if (!pushResp.ok) console.error("reminder push failed", pushResp.status, await pushResp.text());
-    } catch (err) {
-      console.error("reminder push threw", err);
     }
 
     return new Response("sent", { status: 200 });

@@ -148,7 +148,10 @@ async function refundCredits(
 
   for (const [paymentId, group] of groups) {
     const payment = paymentById.get(paymentId);
-    if (!payment?.iyzico_payment_transaction_id || !paymentTypes.includes(payment.type) || payment.status !== "succeeded" || payment.chargeback_at) {
+    // slot_taken / time_passed: the card was charged but the lesson
+    // couldn't be booked, so a payment_issue credit was given instead -
+    // that money is refundable like any other (migration_142.sql)
+    if (!payment?.iyzico_payment_transaction_id || !paymentTypes.includes(payment.type) || !["succeeded", "slot_taken", "time_passed"].includes(payment.status) || payment.chargeback_at) {
       notRefundable += group.length;
       continue;
     }

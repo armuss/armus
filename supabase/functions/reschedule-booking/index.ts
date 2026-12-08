@@ -297,16 +297,19 @@ Deno.serve(async (req) => {
       // already taken (apply_booking_reschedule re-checks on accept)
       const { data: nearby } = await supabaseAdmin
         .from("bookings")
-        .select("id, lesson_date, lesson_time, teacher_timezone")
+        .select("id, lesson_date, lesson_time, teacher_timezone, duration_minutes")
         .eq("teacher_id", booking.teacher_id)
         .neq("status", "cancelled")
         .gte("lesson_date", new Date(newStart.getTime() - 2 * 86_400_000).toISOString().slice(0, 10))
         .lte("lesson_date", new Date(newStart.getTime() + 2 * 86_400_000).toISOString().slice(0, 10));
-      const lessonMs = LESSON_MINUTES * 60_000;
+      // each lesson at its own length (a 25-minute trial at 10:00 leaves
+      // 10:30 free - the database's own check agrees)
+      const lengthMs = (b: any) => (Number(b.duration_minutes) === 25 ? 25 : LESSON_MINUTES) * 60_000;
+      const movedMs = lengthMs(booking);
       const overlaps = (nearby || []).some((b: any) => {
         if (b.id === booking.id) return false;
         const start = zonedTimeToUtc(b.lesson_date, b.lesson_time, b.teacher_timezone).getTime();
-        return start < newStart.getTime() + lessonMs && start + lessonMs > newStart.getTime();
+        return start < newStart.getTime() + movedMs && start + lengthMs(b) > newStart.getTime();
       });
       if (overlaps) return jsonResponse({ error: MSG_SLOT_TAKEN }, 409);
 

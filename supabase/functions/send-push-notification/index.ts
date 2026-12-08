@@ -167,10 +167,27 @@ async function signVapidJwt(audience: string) {
   return `${signingInput}.${bytesToB64url(new Uint8Array(sig))}`;
 }
 
+// the browsers' own push services - the same list push_subscriptions
+// accepts (migration_142.sql); a stored endpoint anywhere else is never
+// called (the function would otherwise POST to any URL put in that table)
+const PUSH_HOST = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)$/;
+
+function isPushServiceUrl(endpoint: string): boolean {
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === "https:" && !u.port && PUSH_HOST.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 async function sendWebPush(
   subscription: { endpoint: string; p256dh: string; auth: string },
   payload: Record<string, unknown>,
 ) {
+  if (!isPushServiceUrl(subscription.endpoint)) {
+    return new Response(null, { status: 410 });
+  }
   const body = await encryptPushPayload(
     subscription.p256dh, subscription.auth, new TextEncoder().encode(JSON.stringify(payload)),
   );
@@ -186,6 +203,8 @@ async function sendWebPush(
       Authorization: `vapid t=${jwt}, k=${VAPID_PUBLIC_KEY}`,
     },
     body,
+    redirect: "manual",
+    signal: AbortSignal.timeout(10_000),
   });
 }
 
@@ -224,6 +243,7 @@ async function sendExpoPush(supabaseAdmin: any, notices: Notice[]) {
           ...(EXPO_ACCESS_TOKEN ? { Authorization: `Bearer ${EXPO_ACCESS_TOKEN}` } : {}),
         },
         body: JSON.stringify(batch),
+        signal: AbortSignal.timeout(15_000),
       });
       if (!resp.ok) {
         console.error("expo push failed", resp.status, await resp.text());

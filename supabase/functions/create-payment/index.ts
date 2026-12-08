@@ -383,11 +383,21 @@ Deno.serve(async (req) => {
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("name, email, city, timezone, is_banned, account_locked")
+      .select("name, email, city, timezone, is_banned, account_locked, role, email_verified, created_at")
       .eq("id", user.id)
       .single();
 
     if (!profile) return jsonResponse({ error: "Profil bulunamadı." }, 400);
+    // the booking screens already hide checkout for these (auth.js /
+    // mobile lib/auth.tsx, booking/[id].tsx) - the function didn't check
+    // either itself: lessons are booked from a student account, and an
+    // account from 2026-09-29 on confirms its email first
+    if (profile.role === "teacher") {
+      return jsonResponse({ error: "Ders almak için öğrenci hesabıyla giriş yapmalısın." }, 403);
+    }
+    if (!profile.email_verified && new Date(profile.created_at || 0).getTime() >= Date.parse("2026-09-29T00:00:00Z")) {
+      return jsonResponse({ error: "Önce e-posta adresini doğrulaman gerekiyor.", emailNotVerified: true }, 403);
+    }
     if (profile.is_banned) {
       return jsonResponse({ error: "Hesabın kapatıldığı için ders alamazsın." }, 403);
     }
