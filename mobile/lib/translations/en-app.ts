@@ -1115,5 +1115,8 @@ export const EN_APP: Record<string, string | [string, string]> = {
   'Bu mesaj artık yok': 'This message is gone',
   'Tepki gönderilemedi. Tekrar dene.': "The reaction couldn't be sent. Try again.",
   'Seçenekler için basılı tut': 'Touch and hold for options',
+  'Linkle yeni hesap açıp kartla ödediği ilk normal dersi yapılsın': 'They open a new account with your link and their first regular lesson, paid by card, takes place',
+  'Ders bittikten 24 saat sonra, sorun yoksa sen de aynı öğretmenle ücretsiz bir ders kazanırsın': '24 hours after that lesson ends, if all went well, you get a free lesson with the same teacher',
+  'Arkadaşının kartla ödediği ilk normal ders yapılınca, sen de aynı öğretmenle ücretsiz bir ders kazanırsın.': "When your friend's first regular lesson paid by card takes place, you get a free lesson with the same teacher.",
   'Onaylı öğretmenlerin adı değiştirilemez. Değişiklik için bize yaz.': "An approved teacher's name can't be changed here. Write to us to change it.",
 };

@@ -71,8 +71,11 @@ begin
     set status = 'rewarded', rewarded_at = now(), rewarded_booking_id = r.booking_id
     where id = r.referral_id and status = 'pending';
     if found then
+      -- the referrer never booked this teacher: their credit shows the
+      -- short name ("Ahmet Y."), as everywhere else for someone who isn't
+      -- the teacher's student yet (RLS-10)
       insert into lesson_credits (student_id, teacher_id, teacher_name, source_booking_id, value, source)
-      values (r.referrer_id, r.teacher_id, r.teacher_name, r.booking_id, r.price, 'referral');
+      values (r.referrer_id, r.teacher_id, public.short_display_name(r.teacher_name), r.booking_id, r.price, 'referral');
       paid := paid + 1;
     end if;
   end loop;
