@@ -28,20 +28,29 @@ const ARMUS_LESSON_MINUTES = 50;
 // this the same way a browser's does).
 function zonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string) {
   const guess = new Date(`${dateStr}T${timeStr}:00Z`);
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: timeZone || "Europe/Istanbul",
-      hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-    }).formatToParts(guess).map((p) => [p.type, p.value]),
-  ) as Record<string, string>;
-  const hour = parts.hour === "24" ? 0 : Number(parts.hour);
-  const asIfUtc = Date.UTC(
-    Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-    hour, Number(parts.minute), Number(parts.second),
-  );
-  return new Date(guess.getTime() + (guess.getTime() - asIfUtc));
+  // the zone's UTC offset (ms) at one instant
+  const offsetAt = (instant: Date) => {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: timeZone || "Europe/Istanbul",
+        hour12: false,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+      }).formatToParts(instant).map((p) => [p.type, p.value]),
+    );
+    const hour = parts.hour === "24" ? 0 : Number(parts.hour);
+    const asIfUtc = Date.UTC(
+      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      hour, Number(parts.minute), Number(parts.second),
+    );
+    return asIfUtc - instant.getTime();
+  };
+  // read the offset a second time at the first answer: the guess sits hours
+  // away from the real instant, so on a daylight-saving change day it can
+  // fall on the other side of the change (01:30 Berlin on the spring-forward
+  // day came out an hour early) - mobile/lib/bookings.ts does the same
+  const first = new Date(guess.getTime() - offsetAt(guess));
+  return new Date(guess.getTime() - offsetAt(first));
 }
 
 function icsDate(d: Date) {

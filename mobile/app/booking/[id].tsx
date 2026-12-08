@@ -187,8 +187,8 @@ export default function Booking() {
   // what this lesson costs: a 25-minute trial half the teacher's price
   const price = teacher ? (type === 'trial' ? trialPrice(Number(teacher.price), minutes) : Number(teacher.price)) : 0;
   const coverage: CreditCoverage | null = useMemo(
-    () => (teacher ? pickCreditForBooking(credits, teacher.id, type, price) : null),
-    [credits, teacher, type, price]
+    () => (teacher ? pickCreditForBooking(credits, teacher.id, type, price, minutes) : null),
+    [credits, teacher, type, price, minutes]
   );
   const coversAll = !!coverage && coverage.topUp === 0;
   const needsCard = !coversAll;
@@ -358,7 +358,7 @@ export default function Booking() {
     // hidden while the card is now needed. Re-check right before paying.
     const fresh = await getAvailableCredits(studentId);
     if (fresh) {
-      const freshCoverage = pickCreditForBooking(fresh, teacher.id, type, price);
+      const freshCoverage = pickCreditForBooking(fresh, teacher.id, type, price, minutes);
       const mode = (c: CreditCoverage | null) => (!c ? 'none' : c.topUp > 0 ? `topup-${c.topUp}` : 'full');
       if (mode(freshCoverage) !== mode(coverage)) {
         setCredits(fresh);

@@ -199,20 +199,29 @@ function isValidTurkishIdentityNumber(value: unknown): boolean {
 // against the actual lesson time, not a UTC misreading of it.
 function zonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string): Date {
   const guess = new Date(`${dateStr}T${timeStr}:00Z`);
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: timeZone || "Europe/Istanbul",
-      hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-    }).formatToParts(guess).map((p) => [p.type, p.value]),
-  );
-  const hour = parts.hour === "24" ? 0 : Number(parts.hour);
-  const asIfUtc = Date.UTC(
-    Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-    hour, Number(parts.minute), Number(parts.second),
-  );
-  return new Date(guess.getTime() + (guess.getTime() - asIfUtc));
+  // the zone's UTC offset (ms) at one instant
+  const offsetAt = (instant: Date) => {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: timeZone || "Europe/Istanbul",
+        hour12: false,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+      }).formatToParts(instant).map((p) => [p.type, p.value]),
+    );
+    const hour = parts.hour === "24" ? 0 : Number(parts.hour);
+    const asIfUtc = Date.UTC(
+      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      hour, Number(parts.minute), Number(parts.second),
+    );
+    return asIfUtc - instant.getTime();
+  };
+  // read the offset a second time at the first answer: the guess sits hours
+  // away from the real instant, so on a daylight-saving change day it can
+  // fall on the other side of the change (01:30 Berlin on the spring-forward
+  // day came out an hour early) - mobile/lib/bookings.ts does the same
+  const first = new Date(guess.getTime() - offsetAt(guess));
+  return new Date(guess.getTime() - offsetAt(first));
 }
 
 // booking.html only ever offers slots on the half-hour (bookings.js's
@@ -291,18 +300,25 @@ function isDemoSlotAvailable(teacherId: string, dateKey: string, time: string): 
 //     with its new teacher, for any lesson
 //   - value null (older credits that couldn't be matched to a payment):
 //     covers the lesson in full
+// how far ahead a lesson can be booked - the same as moving one
+// (reschedule-booking's MAX_DAYS_AHEAD)
+const MAX_DAYS_AHEAD = 60;
+
 const MIN_TOPUP = 1;
 
 type CreditCoverage = { credit: any; bookingPrice: number; topUp: number; leftover: number };
 
-function creditCoverage(credit: any, teacherId: string, type: string, price: number): CreditCoverage | null {
+function creditCoverage(credit: any, teacherId: string, type: string, price: number, minutes = 50): CreditCoverage | null {
   const sameTeacher = credit.teacher_id === teacherId;
   if (!sameTeacher && type !== "trial") return null;
   if (credit.value === null || credit.value === undefined) {
     return { credit, bookingPrice: price, topUp: 0, leftover: 0 };
   }
   const value = Number(credit.value);
-  if (sameTeacher && !credit.transferred_at) {
+  // migration_142.sql: a credit paid for a 25-minute trial covers a longer
+  // lesson only for what it's worth - the card pays the rest
+  const creditMinutes = Number(credit.duration_minutes) === 25 ? 25 : 50;
+  if (sameTeacher && !credit.transferred_at && creditMinutes >= minutes) {
     return { credit, bookingPrice: value, topUp: 0, leftover: 0 };
   }
   const topUp = Math.round((price - value) * 100) / 100;
@@ -312,7 +328,7 @@ function creditCoverage(credit: any, teacherId: string, type: string, price: num
 
 // one that needs nothing by card first, then the teacher's own, then the
 // closest fit, then the oldest
-function pickCreditForBooking(credits: any[], teacherId: string, type: string, price: number): CreditCoverage | null {
+function pickCreditForBooking(credits: any[], teacherId: string, type: string, price: number, minutes = 50): CreditCoverage | null {
   const rank = (o: CreditCoverage) => [
     o.topUp > 0 ? 1 : 0,
     o.credit.teacher_id === teacherId ? 0 : 1,
@@ -320,7 +336,7 @@ function pickCreditForBooking(credits: any[], teacherId: string, type: string, p
     new Date(o.credit.created_at || 0).getTime(),
   ];
   const options = (credits || [])
-    .map((c) => creditCoverage(c, teacherId, type, price))
+    .map((c) => creditCoverage(c, teacherId, type, price, minutes))
     .filter((o): o is CreditCoverage => o !== null)
     .sort((a, b) => {
       const ra = rank(a), rb = rank(b);
@@ -568,6 +584,12 @@ Deno.serve(async (req) => {
       if (Number.isNaN(lessonStart.getTime()) || lessonStart < new Date()) {
         return jsonResponse({ error: "Geçersiz ya da geçmiş bir tarih/saat seçildi." }, 400);
       }
+      // the same limit as moving a lesson (reschedule-booking): a lesson
+      // booked years ahead only parked a credit past its expiry - cancelled
+      // later, it came back with 30 more days, again and again
+      if (lessonStart.getTime() > Date.now() + MAX_DAYS_AHEAD * 86_400_000) {
+        return jsonResponse({ error: `Ders en fazla ${MAX_DAYS_AHEAD} gün sonrası için alınabilir.` }, 400);
+      }
     }
 
     // one trial per teacher (migration_110.sql's has_taken_trial - the
@@ -609,10 +631,13 @@ Deno.serve(async (req) => {
           .select("*")
           .eq("student_id", user.id)
           .eq("status", "available")
+          // the daily job expires them; until it runs an expired one must
+          // not pay for anything
+          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
           .order("created_at", { ascending: true })
       : { data: null };
 
-    const coverage = type !== "package" ? pickCreditForBooking(credits || [], teacherId, type, numericPrice) : null;
+    const coverage = type !== "package" ? pickCreditForBooking(credits || [], teacherId, type, numericPrice, durationMinutes) : null;
     const appliedCredit = coverage && coverage.topUp === 0 ? coverage.credit : null;
     // a credit worth less than this trial: it pays its part, the card the rest
     const topUpCredit = coverage && coverage.topUp > 0 ? coverage.credit : null;

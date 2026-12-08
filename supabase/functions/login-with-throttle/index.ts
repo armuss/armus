@@ -69,8 +69,14 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
+    // the last x-forwarded-for entry is the one our own edge network added
+    // (the first is whatever the caller claims) - same as create-payment
+    const ip = req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || null;
+
+    // migration_142.sql: failures are counted per email AND address, so a
+    // stranger's wrong passwords don't lock the real owner out
     const { data: attemptId, error: reserveError } = await supabaseAdmin
-      .rpc("reserve_login_attempt", { p_email: email });
+      .rpc("reserve_login_attempt", { p_email: email, p_ip: ip });
 
     // fail OPEN: if the attempt-throttling mechanism itself is broken
     // for any infra reason (a migration not yet applied, a transient
@@ -109,9 +115,6 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "E-posta veya şifre hatalı." }, 400);
     }
 
-    // the last x-forwarded-for entry is the one our own edge network added
-    // (the first is whatever the caller claims) - same as create-payment
-    const ip = req.headers.get("x-forwarded-for")?.split(",").pop()?.trim();
     const signedInUserId = tokenData?.user?.id;
     if (ip && signedInUserId) {
       const { error: signInLogError } = await supabaseAdmin.from("sign_in_events").insert({
