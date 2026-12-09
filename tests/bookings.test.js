@@ -394,3 +394,25 @@ test("armusAttendanceLimits - 50-minute lesson unchanged, 25-minute trial at hal
   // a booking from before migration_137.sql has no length: 50
   assert.deepEqual(plain(att.armusAttendanceLimits({})), { lesson: 50, noShowGrace: 10, lateWarning: 15, techRefundBelow: 25 });
 });
+
+// a daylight-saving change day: the offset has to be read at the real
+// instant, not at the naive guess (every copy of this conversion - edge
+// functions, the app - does it the same way)
+test("armusZonedTimeToUtc - correct on daylight-saving change days", () => {
+  assert.equal(ctx.armusZonedTimeToUtc("2027-03-28", "01:30", "Europe/Berlin").toISOString(), "2027-03-28T00:30:00.000Z");
+  assert.equal(ctx.armusZonedTimeToUtc("2027-03-28", "03:30", "Europe/Berlin").toISOString(), "2027-03-28T01:30:00.000Z");
+  assert.equal(ctx.armusZonedTimeToUtc("2027-03-14", "04:00", "America/New_York").toISOString(), "2027-03-14T08:00:00.000Z");
+  assert.equal(ctx.armusZonedTimeToUtc("2027-11-07", "12:00", "America/New_York").toISOString(), "2027-11-07T17:00:00.000Z");
+});
+
+// migration_142.sql: a credit paid for a 25-minute trial doesn't pay for a
+// whole 50-minute lesson with that teacher - only what it's worth
+test("armusCreditCoverage - a 25-minute trial's credit tops up for a 50-minute lesson", () => {
+  const short = { teacher_id: "A", value: 400, duration_minutes: 25, transferred_at: null };
+  assert.deepEqual(plain(ctx.armusCreditCoverage(short, "A", "lesson", 800, 50)), { credit: short, bookingPrice: 800, topUp: 400, leftover: 0 });
+  // another 25-minute trial with the same teacher: covered as before
+  assert.deepEqual(plain(ctx.armusCreditCoverage(short, "A", "trial", 400, 25)), { credit: short, bookingPrice: 400, topUp: 0, leftover: 0 });
+  // a normal (50-minute) credit is unchanged
+  const full = { teacher_id: "A", value: 700, duration_minutes: 50, transferred_at: null };
+  assert.deepEqual(plain(ctx.armusCreditCoverage(full, "A", "lesson", 800, 50)), { credit: full, bookingPrice: 700, topUp: 0, leftover: 0 });
+});

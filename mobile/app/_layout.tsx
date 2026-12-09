@@ -9,10 +9,10 @@ import { InterTight_600SemiBold, InterTight_700Bold, InterTight_800ExtraBold } f
 import { Unbounded_700Bold, Unbounded_800ExtraBold } from '@expo-google-fonts/unbounded';
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
-import { router, Stack, useRootNavigationState, useSegments } from 'expo-router';
+import { router, Stack, useRootNavigationState, useSegments, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import LaunchAnimation from '../components/LaunchAnimation';
@@ -98,6 +98,43 @@ function EmailVerificationGate() {
 }
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// Any screen that fails to render lands here instead of closing the app
+// (no route had one: a single bad message or link could crash it on every
+// open). It replaces the whole app, providers included, so it uses no
+// language or auth hooks - both languages, plain components.
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 14, backgroundColor: colors.bg }}>
+      <Text style={{ fontSize: 18, fontWeight: '700', color: colors.ink, textAlign: 'center' }}>Bir şeyler ters gitti</Text>
+      <Text style={{ fontSize: 14, color: colors.muted, textAlign: 'center' }}>Something went wrong</Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          retry().catch(() => {});
+        }}
+        style={{ marginTop: 8, backgroundColor: colors.red, paddingVertical: 12, paddingHorizontal: 22, borderRadius: 12 }}
+      >
+        <Text style={{ color: '#fff', fontWeight: '700' }}>Tekrar dene · Try again</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          try {
+            router.replace('/');
+          } catch {
+            retry().catch(() => {});
+          }
+        }}
+      >
+        <Text style={{ color: colors.muted, textDecorationLine: 'underline' }}>Ana sayfa · Home</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({

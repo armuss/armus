@@ -28,7 +28,9 @@ export default function HelpDocument() {
   const insets = useSafeAreaInsets();
   useLightStatusBar();
   const { doc: route } = useLocalSearchParams<{ doc: string }>();
-  const id = DOC_ROUTES[route ?? ''] ?? 'terms';
+  // an own key only: armus://help/constructor (or toString, __proto__)
+  // found Object.prototype's member, and the screen crashed the app
+  const id = route && Object.prototype.hasOwnProperty.call(DOC_ROUTES, route) ? DOC_ROUTES[route] : 'terms';
   const doc = HELP_DOCS[id];
   const [open, setOpen] = useState<Set<number>>(() => new Set());
   const allOpen = open.size === doc.sections.length;

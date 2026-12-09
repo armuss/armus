@@ -28,20 +28,29 @@ const ARMUS_LESSON_MINUTES = 50;
 // this the same way a browser's does).
 function zonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string) {
   const guess = new Date(`${dateStr}T${timeStr}:00Z`);
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: timeZone || "Europe/Istanbul",
-      hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-    }).formatToParts(guess).map((p) => [p.type, p.value]),
-  ) as Record<string, string>;
-  const hour = parts.hour === "24" ? 0 : Number(parts.hour);
-  const asIfUtc = Date.UTC(
-    Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-    hour, Number(parts.minute), Number(parts.second),
-  );
-  return new Date(guess.getTime() + (guess.getTime() - asIfUtc));
+  // the zone's UTC offset (ms) at one instant
+  const offsetAt = (instant: Date) => {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: timeZone || "Europe/Istanbul",
+        hour12: false,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+      }).formatToParts(instant).map((p) => [p.type, p.value]),
+    );
+    const hour = parts.hour === "24" ? 0 : Number(parts.hour);
+    const asIfUtc = Date.UTC(
+      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      hour, Number(parts.minute), Number(parts.second),
+    );
+    return asIfUtc - instant.getTime();
+  };
+  // read the offset a second time at the first answer: the guess sits hours
+  // away from the real instant, so on a daylight-saving change day it can
+  // fall on the other side of the change (01:30 Berlin on the spring-forward
+  // day came out an hour early) - mobile/lib/bookings.ts does the same
+  const first = new Date(guess.getTime() - offsetAt(guess));
+  return new Date(guess.getTime() - offsetAt(first));
 }
 
 function icsDate(d: Date) {
@@ -54,7 +63,7 @@ function icsEscape(str: string) {
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\n/g, "\\n");
+    .replace(/\r?\n|\r/g, "\\n");
 }
 
 function foldLine(line: string) {
@@ -95,17 +104,26 @@ Deno.serve(async (req) => {
       return new Response("unauthorized", { status: 401 });
     }
 
+    // from 60 days back, in order, with room for a busy teacher: without a
+    // date cut and an order the API's default 1000 rows were any 1000, and
+    // a long-standing teacher's next lessons could be left out
+    const since = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10);
     const { data: bookings } = await supabaseAdmin
       .from("bookings")
       .select("*")
       .eq("teacher_id", teacherId)
-      .neq("status", "cancelled");
+      .neq("status", "cancelled")
+      .gte("lesson_date", since)
+      .order("lesson_date", { ascending: true })
+      .order("lesson_time", { ascending: true })
+      .limit(2000);
 
     const now = icsDate(new Date());
 
     const events = (bookings || []).map((b) => {
       const start = zonedTimeToUtc(b.lesson_date, b.lesson_time, b.teacher_timezone || "Europe/Istanbul");
-      const end = new Date(start.getTime() + ARMUS_LESSON_MINUTES * 60000);
+      // a 25-minute trial at its own length
+      const end = new Date(start.getTime() + (Number(b.duration_minutes) === 25 ? 25 : ARMUS_LESSON_MINUTES) * 60000);
       const summary = b.type === "trial"
         ? `${b.student_name} ile deneme dersi`
         : `${b.student_name} ile ders`;

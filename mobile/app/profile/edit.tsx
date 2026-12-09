@@ -166,7 +166,7 @@ export default function EditProfile() {
     setStatus('');
     // the same rule as signup and the website's settings: a first and a
     // last name, not a single word or a nickname
-    if (!NAME_PATTERN.test(name.trim())) {
+    if (!approvedTeacher && !NAME_PATTERN.test(name.trim())) {
       setStatus(t("Lütfen adını ve soyadını yaz (tek bir kelime yeterli değil)."));
       return;
     }
@@ -185,9 +185,10 @@ export default function EditProfile() {
       nextPhotoUrl = uploaded;
     }
 
-    // a teacher's country is part of the application (locked once approved)
+    // a teacher's country is part of the application (locked once approved);
+    // so is an approved teacher's name (migration_142.sql) - it isn't sent
     const ok = await updateOwnProfile({
-      name: name.trim(),
+      ...(approvedTeacher ? {} : { name: name.trim() }),
       city: city.trim() || null,
       photo_url: nextPhotoUrl,
       ...(isTeacher ? {} : { country: country.trim() || null }),
@@ -281,7 +282,16 @@ export default function EditProfile() {
 
           <View style={styles.field}>
             <Text style={styles.label}>{t("Ad Soyad")}</Text>
-            <TextInput value={name} onChangeText={setName} style={styles.input} placeholderTextColor={colors.faint} />
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              editable={!approvedTeacher}
+              style={[styles.input, approvedTeacher && { opacity: 0.6 }]}
+              placeholderTextColor={colors.faint}
+            />
+            {approvedTeacher && (
+              <Text style={styles.fieldNote}>{t("Onaylı öğretmenlerin adı değiştirilemez. Değişiklik için bize yaz.")}</Text>
+            )}
           </View>
 
           <View style={styles.field}>

@@ -42,10 +42,12 @@ export default function AnnouncementFrame({ children }: { children: ReactNode })
     };
   }, []);
 
-  if (!message) return <>{children}</>;
-
+  // the same tree with or without the bar: swapping the wrapper when the
+  // announcement arrived or was closed remounted the whole tab navigator
+  // (every tab reloaded, unsaved schedule edits were lost)
   return (
-    <View style={styles.frame}>
+    <View style={[styles.frame, !message && { backgroundColor: 'transparent' }]}>
+      {!!message && (
       <View style={[styles.bar, { paddingTop: insets.top + 8 }]} accessibilityRole="alert">
         <Ionicons name="megaphone-outline" size={16} color={colors.onRed} />
         <Text style={styles.text}>{message}</Text>
@@ -60,8 +62,9 @@ export default function AnnouncementFrame({ children }: { children: ReactNode })
           <Ionicons name="close" size={18} color={colors.onRed} />
         </Pressable>
       </View>
-      {/* the screens below already start under the status bar */}
-      <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>{children}</SafeAreaInsetsContext.Provider>
+      )}
+      {/* under the bar, the screens below already start under the status bar */}
+      <SafeAreaInsetsContext.Provider value={message ? { ...insets, top: 0 } : insets}>{children}</SafeAreaInsetsContext.Provider>
     </View>
   );
 }

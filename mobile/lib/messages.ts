@@ -212,15 +212,36 @@ export async function getOrCreateConversation(
 
 // null when the conversation couldn't be loaded (a failed load used to
 // look like an empty conversation)
+// The server returns at most 1000 rows per request, and asking oldest
+// first meant a conversation past 1000 messages stopped at message 1000:
+// the newest ones (the one a notification was about) never showed. Pages
+// are read newest first (up to the latest 10,000) and put back in order.
+async function fetchNewestFirst(build: () => any, pageSize = 1000, maxPages = 10): Promise<any[] | null> {
+  const rows: any[] = [];
+  const seen = new Set<string>();
+  for (let page = 0; page < maxPages; page++) {
+    const from = page * pageSize;
+    const { data, error } = await build().range(from, from + pageSize - 1);
+    if (error || !data) return page === 0 ? null : rows.reverse();
+    for (const row of data as any[]) {
+      const key: string = row.id || `${row.message_id}:${row.user_id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push(row);
+    }
+    if (data.length < pageSize) break;
+  }
+  return rows.reverse();
+}
+
 export async function getMessages(conversationId: string): Promise<Message[] | null> {
-  const { data, error } = await supabase
+  const rows = await fetchNewestFirst(() => supabase
     .from('messages')
     .select('*')
     .eq('conversation_id', conversationId)
-    .order('created_at', { ascending: true });
-
-  if (error || !data) return null;
-  return data.map(mapMessageRow);
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false }));
+  return rows ? rows.map(mapMessageRow) : null;
 }
 
 // Returns the new message on success, null on a generic failure, or
@@ -369,9 +390,13 @@ export function messageViolatesContactPolicy(text: string): boolean {
 
 /** every reaction in a conversation; [] when they can't be read */
 export async function getReactions(conversationId: string): Promise<Reaction[]> {
-  const { data, error } = await supabase.from('message_reactions').select('message_id, user_id, emoji').eq('conversation_id', conversationId);
-  if (error || !data) return [];
-  return data.map((r: any) => ({ messageId: r.message_id, userId: r.user_id, emoji: r.emoji }));
+  const rows = await fetchNewestFirst(() => supabase
+    .from('message_reactions')
+    .select('message_id, user_id, emoji')
+    .eq('conversation_id', conversationId)
+    .order('message_id', { ascending: false })
+    .order('user_id', { ascending: false }));
+  return (rows || []).map((r: any) => ({ messageId: r.message_id, userId: r.user_id, emoji: r.emoji }));
 }
 
 /** your reaction to a message (replacing the one you had) */

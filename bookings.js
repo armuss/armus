@@ -139,20 +139,29 @@ function armusMapBookingRow(row) {
 // wall-clock reading is, and shift by that difference.
 function armusZonedTimeToUtc(dateStr, timeStr, timeZone) {
   const guess = new Date(`${dateStr}T${timeStr}:00Z`);
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: timeZone || "Europe/Istanbul",
-      hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-    }).formatToParts(guess).map(p => [p.type, p.value])
-  );
-  const hour = parts.hour === "24" ? 0 : Number(parts.hour);
-  const asIfUtc = Date.UTC(
-    Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-    hour, Number(parts.minute), Number(parts.second)
-  );
-  return new Date(guess.getTime() + (guess.getTime() - asIfUtc));
+  // the zone's UTC offset (ms) at one instant
+  const offsetAt = (instant) => {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: timeZone || "Europe/Istanbul",
+        hour12: false,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+      }).formatToParts(instant).map((p) => [p.type, p.value]),
+    );
+    const hour = parts.hour === "24" ? 0 : Number(parts.hour);
+    const asIfUtc = Date.UTC(
+      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      hour, Number(parts.minute), Number(parts.second),
+    );
+    return asIfUtc - instant.getTime();
+  };
+  // read the offset a second time at the first answer: the guess sits hours
+  // away from the real instant, so on a daylight-saving change day it can
+  // fall on the other side of the change (01:30 Berlin on the spring-forward
+  // day came out an hour early) - mobile/lib/bookings.ts does the same
+  const first = new Date(guess.getTime() - offsetAt(guess));
+  return new Date(guess.getTime() - offsetAt(first));
 }
 
 // The current viewer's own IANA zone, straight from their browser - used
@@ -269,14 +278,17 @@ function armusHasTakenTrialWith(bookings, teacherId) {
 // { credit, bookingPrice, topUp, leftover }.
 const ARMUS_MIN_TOPUP = 1;
 
-function armusCreditCoverage(credit, teacherId, type, price) {
+function armusCreditCoverage(credit, teacherId, type, price, minutes = 50) {
   const sameTeacher = credit.teacher_id === teacherId;
   if (!sameTeacher && type !== "trial") return null;
   if (credit.value === null || credit.value === undefined) {
     return { credit, bookingPrice: price, topUp: 0, leftover: 0 };
   }
   const value = Number(credit.value);
-  if (sameTeacher && !credit.transferred_at) {
+  // migration_142.sql: a credit paid for a 25-minute trial covers a longer
+  // lesson only for what it's worth - the card pays the rest
+  const creditMinutes = Number(credit.duration_minutes) === 25 ? 25 : 50;
+  if (sameTeacher && !credit.transferred_at && creditMinutes >= minutes) {
     return { credit, bookingPrice: value, topUp: 0, leftover: 0 };
   }
   const topUp = Math.round((price - value) * 100) / 100;
@@ -286,7 +298,7 @@ function armusCreditCoverage(credit, teacherId, type, price) {
 
 // The credit create-payment will use: one that needs nothing by card
 // first, then the teacher's own, then the closest fit, then the oldest.
-function armusPickCreditForBooking(credits, teacherId, type, price) {
+function armusPickCreditForBooking(credits, teacherId, type, price, minutes = 50) {
   const rank = o => [
     o.topUp > 0 ? 1 : 0,
     o.credit.teacher_id === teacherId ? 0 : 1,
@@ -294,7 +306,7 @@ function armusPickCreditForBooking(credits, teacherId, type, price) {
     new Date(o.credit.created_at || 0).getTime(),
   ];
   const options = (credits || [])
-    .map(c => armusCreditCoverage(c, teacherId, type, price))
+    .map(c => armusCreditCoverage(c, teacherId, type, price, minutes))
     .filter(Boolean)
     .sort((a, b) => {
       const ra = rank(a), rb = rank(b);

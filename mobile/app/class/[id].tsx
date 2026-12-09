@@ -406,9 +406,18 @@ export default function Class() {
   // other meeting - and the lesson's check-in and rating never came (on the
   // website, Jitsi's readyToClose event opens them). Stop that page and leave
   // the way "Ayrıl" does.
+  // Anything else the room itself tries to load in its place - another
+  // site - goes to the phone's browser instead (the same as a link Jitsi
+  // opens in a new window, below): loaded here it would replace the lesson
+  // with no address bar, holding the camera and microphone.
   function onRoomNavigation(request: WebViewNavigation & { isTopFrame?: boolean }) {
-    if (request.isTopFrame === false || !isJitsiExitPage(request.url)) return true;
-    handleLeaveRef.current();
+    if (request.isTopFrame === false) return true;
+    if (isJitsiExitPage(request.url)) {
+      handleLeaveRef.current();
+      return false;
+    }
+    if (/^https:\/\/meet\.jit\.si(\/|$|[?#])/i.test(request.url) || request.url === 'about:blank') return true;
+    if (/^https:\/\//i.test(request.url)) Linking.openURL(request.url).catch(() => {});
     return false;
   }
 
@@ -692,7 +701,9 @@ export default function Class() {
           style={{ flex: 1, backgroundColor: '#0b0b0b' }}
           allowsInlineMediaPlayback
           mediaPlaybackRequiresUserAction={false}
-          mediaCapturePermissionGrantType="grant"
+          // camera and microphone for the room's own page only (iOS: a
+          // frame from anywhere else is asked about, not just given them)
+          mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
           onShouldStartLoadWithRequest={onRoomNavigation}
           // the phone ended the page's web process (low memory, or long in
           // the background): the video went blank for good - load it again

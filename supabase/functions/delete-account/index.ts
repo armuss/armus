@@ -18,7 +18,7 @@
 // stay world-readable forever with no owner left to ever take them down.
 //
 // The other side of the account's lessons (migration_141.sql), before
-// the delete:
+// the delete (a teacher's own lessons as a student are handled too):
 //   - a student: their lessons stay with their teachers as "Silinmiş
 //     hesap" (a teacher's earnings are worked out from their bookings).
 //     One still to come is the student's own cancellation - under 12
@@ -74,20 +74,29 @@ function escapeHtml(str: string) {
 // date + time in the teacher's zone -> the real instant
 function zonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string): Date {
   const guess = new Date(`${dateStr}T${timeStr}:00Z`);
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: timeZone || "Europe/Istanbul",
-      hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-    }).formatToParts(guess).map((p) => [p.type, p.value]),
-  );
-  const hour = parts.hour === "24" ? 0 : Number(parts.hour);
-  const asIfUtc = Date.UTC(
-    Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-    hour, Number(parts.minute), Number(parts.second),
-  );
-  return new Date(guess.getTime() + (guess.getTime() - asIfUtc));
+  // the zone's UTC offset (ms) at one instant
+  const offsetAt = (instant: Date) => {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: timeZone || "Europe/Istanbul",
+        hour12: false,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+      }).formatToParts(instant).map((p) => [p.type, p.value]),
+    );
+    const hour = parts.hour === "24" ? 0 : Number(parts.hour);
+    const asIfUtc = Date.UTC(
+      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      hour, Number(parts.minute), Number(parts.second),
+    );
+    return asIfUtc - instant.getTime();
+  };
+  // read the offset a second time at the first answer: the guess sits hours
+  // away from the real instant, so on a daylight-saving change day it can
+  // fall on the other side of the change (01:30 Berlin on the spring-forward
+  // day came out an hour early) - mobile/lib/bookings.ts does the same
+  const first = new Date(guess.getTime() - offsetAt(guess));
+  return new Date(guess.getTime() - offsetAt(first));
 }
 
 // "12 Aralık Cuma, 14:00" - lesson_date/lesson_time are already the
@@ -255,38 +264,30 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    // best-effort, and BEFORE deleting the user - storage.objects.owner
-    // is only matchable against user.id while the user still exists.
-    // A failure here is logged but never blocks the actual account
-    // deletion (a storage hiccup shouldn't be why someone can't delete
-    // their account).
-    for (const bucket of OWNED_STORAGE_BUCKETS) {
-      const { data: objects, error: listError } = await supabaseAdmin
-        .schema("storage")
-        .from("objects")
-        .select("name")
-        .eq("bucket_id", bucket)
-        .eq("owner", user.id);
-
-      if (listError) {
-        console.error(`listing ${bucket} objects for deleted account failed`, listError);
-        continue;
-      }
-
-      const paths = (objects || []).map((o: { name: string }) => o.name).filter(Boolean);
-      if (paths.length === 0) continue;
-
-      const { error: removeError } = await supabaseAdmin.storage.from(bucket).remove(paths);
-      if (removeError) {
-        console.error(`removing ${bucket} objects for deleted account failed`, removeError);
-      }
-    }
-
-    const { data: me } = await supabaseAdmin.from("profiles").select("role").eq("id", user.id).maybeSingle();
+    const { data: me } = await supabaseAdmin
+      .from("profiles")
+      .select("role, is_banned, account_locked")
+      .eq("id", user.id)
+      .maybeSingle();
     const isTeacher = me?.role === "teacher";
 
-    // before the delete (migration_141.sql): the other side of the lessons
-    let upcoming = new Map<string, UpcomingLesson[]>();
+    // a closed or chargeback-locked account isn't deleted from here: that
+    // would wipe the payment and attendance records ARMUS needs, and free
+    // the email for a fresh sign-up - support handles it
+    if (me?.is_banned || me?.account_locked) {
+      return jsonResponse({ error: "Hesabın kapatıldı ya da kilitlendi; silme talebin için bize ulaş." }, 403);
+    }
+
+    // the files to remove are listed now, while storage.objects.owner still
+    // matches - and removed only once the account is really gone (removing
+    // them first left a teacher whose deletion then failed with no photo,
+    // video or certificate). list_owned_storage_objects (migration_142.sql):
+    // the storage schema isn't reachable through the API from here.
+    const { data: ownedFiles, error: listError } = await supabaseAdmin.rpc("list_owned_storage_objects", { p_owner: user.id });
+    if (listError) console.error("listing the deleted account's files failed", listError);
+
+    // before the delete (migration_141.sql): the other side of the lessons.
+    // A teacher can have lessons as a student too (with another teacher).
     let cancelledForStudents: string[] = [];
     if (isTeacher) {
       const { data: ids, error } = await supabaseAdmin.rpc("cancel_deleted_teacher_lessons", { p_teacher_id: user.id });
@@ -295,8 +296,9 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: "Hesap silinemedi. Lütfen tekrar dene." }, 500);
       }
       cancelledForStudents = Array.isArray(ids) ? ids : [];
-    } else {
-      upcoming = await upcomingLessonsByTeacher(supabaseAdmin, user.id);
+    }
+    const upcoming = await upcomingLessonsByTeacher(supabaseAdmin, user.id);
+    {
       const { error } = await supabaseAdmin.rpc("close_deleted_student_lessons", { p_student_id: user.id });
       if (error) {
         console.error("closing a deleted student's lessons failed", error);
@@ -310,10 +312,19 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Hesap silinemedi. Lütfen tekrar dene." }, 500);
     }
 
-    // after it worked: tell the other side
+    // after it worked: the files, then tell the other side
+    for (const bucket of OWNED_STORAGE_BUCKETS) {
+      const paths = (Array.isArray(ownedFiles) ? ownedFiles : [])
+        .filter((o: { bucket_id: string; name: string }) => o.bucket_id === bucket && o.name)
+        .map((o: { name: string }) => o.name);
+      for (let i = 0; i < paths.length; i += 100) {
+        const { error: removeError } = await supabaseAdmin.storage.from(bucket).remove(paths.slice(i, i + 100));
+        if (removeError) console.error(`removing ${bucket} objects for deleted account failed`, removeError);
+      }
+    }
     try {
       if (isTeacher) await notifyStudentsOfDeletedTeacher(user.id, cancelledForStudents);
-      else await notifyTeachers(supabaseAdmin, upcoming);
+      await notifyTeachers(supabaseAdmin, upcoming);
     } catch (err) {
       console.error("notifying about a deleted account failed", err);
     }

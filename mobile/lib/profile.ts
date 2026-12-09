@@ -64,8 +64,10 @@ export async function uploadProfilePhoto(userId: string, jpegBase64: string): Pr
   try {
     const bytes = base64ToBytes(jpegBase64);
     if (!bytes.length) return null;
-    const path = `${userId}/profile-${Date.now()}.jpg`;
-    const { error } = await supabase.storage.from('teacher-uploads').upload(path, bytes, { upsert: true, contentType: 'image/jpeg' });
+    // a new file each time (an approved photo's file can't be overwritten
+    // in place any more - migration_142.sql)
+    const path = `${userId}/profile-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.jpg`;
+    const { error } = await supabase.storage.from('teacher-uploads').upload(path, bytes, { upsert: false, contentType: 'image/jpeg' });
     if (error) {
       console.warn('profile photo upload failed', error.message);
       return null;
