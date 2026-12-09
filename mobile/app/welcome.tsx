@@ -15,7 +15,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import Button from '../components/Button';
-import { markOnboardingSeen } from '../lib/onboarding';
 import { TEACHERS } from '../lib/teachers-data';
 import { colors, fonts } from '../lib/theme';
 import { useLang, useT, type Lang } from '../lib/i18n';
@@ -137,8 +136,7 @@ export default function Welcome() {
     };
   }, [drops, bobs, textIn]);
 
-  async function goTo(path: '/(auth)/get-started' | '/(auth)/login') {
-    await markOnboardingSeen();
+  function goTo(path: '/(auth)/get-started' | '/(auth)/login') {
     router.replace(path);
   }
 
