@@ -102,17 +102,17 @@ function Viewer({ onClose, children }: { onClose: () => void; children: React.Re
 }
 
 const styles = StyleSheet.create({
-  photo: { width: 220, height: 220, borderRadius: 16, backgroundColor: colors.panel2 },
-  video: { width: 220, height: 150, borderRadius: 16, backgroundColor: '#1c1c1f', alignItems: 'center', justifyContent: 'center' },
-  videoPlay: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
-  videoLabel: { position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', color: '#ffffff', fontFamily: fonts.bodySemibold, fontSize: 12, overflow: 'hidden' },
+  photo: { width: 220, height: 220, borderRadius: 8, backgroundColor: colors.panel2 },
+  video: { width: 220, height: 150, borderRadius: 8, backgroundColor: '#1c1c1f', alignItems: 'center', justifyContent: 'center' },
+  videoPlay: { width: 52, height: 52, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
+  videoLabel: { position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.16)', color: '#ffffff', fontFamily: fonts.bodySemibold, fontSize: 12, overflow: 'hidden' },
   file: { width: 236, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 2 },
-  fileIcon: { width: 44, height: 52, borderRadius: 8, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 7 },
+  fileIcon: { width: 44, height: 52, borderRadius: 4, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 7 },
   fileIconMine: { backgroundColor: '#ffffff' },
   fileIconText: { fontFamily: fonts.tight, fontSize: 11, color: '#ffffff' },
   fileName: { fontFamily: fonts.bodySemibold, fontSize: 14.5, lineHeight: 19, color: INK },
   fileMeta: { fontFamily: fonts.body, fontSize: 12.5, color: colors.faint, marginTop: 2 },
   viewer: { flex: 1, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' },
   full: { width: '100%', height: '100%' },
-  close: { position: 'absolute', left: 14, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  close: { position: 'absolute', left: 14, width: 44, height: 44, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
 });

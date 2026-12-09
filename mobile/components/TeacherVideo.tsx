@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   play: {
     width: 58,
     height: 58,
-    borderRadius: 14,
+    borderRadius: 6,
     backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',

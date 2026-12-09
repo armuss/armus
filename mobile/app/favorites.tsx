@@ -60,7 +60,7 @@ export default function Favorites() {
       <SafeAreaView style={styles.safe} edges={['top']}>
         <SimpleHeader title={t("Favori öğretmenlerim")} sub={teachers?.length ? t("{0} öğretmen", teachers.length) : undefined} />
         {teachers === null ? (
-          <ActivityIndicator color={colors.onRed} style={{ marginTop: 40 }} />
+          <ActivityIndicator color={colors.red} style={{ marginTop: 40 }} />
         ) : (
           <FlatList
             extraData={[t, actions.trialIds, actions.messagingId]}

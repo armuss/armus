@@ -289,7 +289,7 @@ function ApprovedTeacherHome() {
       <View style={styles.screen}>
         <Band height={175} />
         <SafeAreaView style={[styles.safe, styles.centered]} edges={['top']}>
-          <ActivityIndicator color={colors.onRed} />
+          <ActivityIndicator color={colors.red} />
         </SafeAreaView>
       </View>
     );
@@ -311,7 +311,7 @@ function ApprovedTeacherHome() {
               setRefreshing(true);
               load();
             }}
-            tintColor={colors.onRed}
+            tintColor={colors.red}
           />
         }
         ListHeaderComponent={
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   // the status bar area is plain red; the list paints the ground and carries the band
-  safeRed: { flex: 1, backgroundColor: colors.red },
+  safeRed: { flex: 1, backgroundColor: colors.header },
   list: { flex: 1, backgroundColor: colors.bg },
   centered: {
     alignItems: 'center',
@@ -414,14 +414,14 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyBold,
     fontSize: 11.5,
     letterSpacing: 1,
-    color: 'rgba(255,255,255,0.8)',
+    color: colors.muted,
     marginBottom: 8,
   },
   title: {
     fontFamily: fonts.displayBlack,
     fontSize: 25,
     lineHeight: 31,
-    color: colors.onRed,
+    color: colors.ink,
     letterSpacing: -0.5,
     marginBottom: 18,
   },
@@ -430,25 +430,25 @@ const styles = StyleSheet.create({
     gap: 10,
     marginBottom: 14,
   },
-  // the three numbers sit on the red band: see-through cream tiles
+  // the three numbers at the top: white tiles with a hairline
   statCard: {
     flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderRadius: 16,
+    backgroundColor: colors.panel,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.24)',
+    borderColor: colors.border,
     paddingVertical: 14,
     alignItems: 'center',
   },
   statValue: {
     fontFamily: fonts.display,
     fontSize: 20,
-    color: colors.onRed,
+    color: colors.ink,
   },
   statLabel: {
     fontFamily: fonts.body,
     fontSize: 11,
-    color: 'rgba(255,255,255,0.82)',
+    color: colors.muted,
     marginTop: 3,
     textAlign: 'center',
   },
@@ -456,7 +456,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.dark,
-    borderRadius: 20,
+    borderRadius: 8,
     paddingVertical: 14,
     paddingHorizontal: 16,
     marginBottom: 14,
@@ -482,7 +482,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.red,
     backgroundColor: colors.cream,
-    borderRadius: 12,
+    borderRadius: 6,
     paddingHorizontal: 12,
     paddingVertical: 9,
     overflow: 'hidden',

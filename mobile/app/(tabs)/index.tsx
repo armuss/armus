@@ -109,7 +109,7 @@ function StudentBrowse() {
       <View style={styles.screen}>
         <Band height={150} />
         <SafeAreaView style={[styles.safe, styles.centered]} edges={['top']}>
-          <ActivityIndicator color={colors.onRed} />
+          <ActivityIndicator color={colors.red} />
         </SafeAreaView>
       </View>
     );
@@ -134,7 +134,7 @@ function StudentBrowse() {
               setRefreshing(true);
               load();
             }}
-            tintColor={colors.onRed}
+            tintColor={colors.red}
           />
         }
         ListHeaderComponent={
@@ -151,7 +151,7 @@ function StudentBrowse() {
                 accessibilityState={{ selected: favoritesOnly }}
                 accessibilityLabel={t("Favorilerim")}
               >
-                <Ionicons name={favoritesOnly ? 'heart' : 'heart-outline'} size={19} color={favoritesOnly ? colors.red : colors.onRed} />
+                <Ionicons name={favoritesOnly ? 'heart' : 'heart-outline'} size={19} color={favoritesOnly ? colors.onRed : colors.ink} />
               </Pressable>
             </View>
 
@@ -232,53 +232,55 @@ const styles = StyleSheet.create({
   failText: { flexShrink: 1, fontFamily: fonts.bodySemibold, fontSize: 12.5, color: colors.muted },
   screen: { flex: 1, backgroundColor: colors.bg },
   safe: { flex: 1, backgroundColor: 'transparent' },
-  // the status bar area is plain red; the list paints the ground and carries the band
-  safeRed: { flex: 1, backgroundColor: colors.red },
+  // the status bar area is white; the list paints the ground and carries the band
+  safeRed: { flex: 1, backgroundColor: colors.header },
   list: { flex: 1, backgroundColor: colors.bg },
   centered: { alignItems: 'center', justifyContent: 'center' },
   listContent: { paddingHorizontal: 16, paddingBottom: 20 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, marginBottom: 12 },
-  title: { fontFamily: fonts.display, fontSize: 26, color: colors.onRed, letterSpacing: -0.8 },
+  title: { fontFamily: fonts.display, fontSize: 26, color: colors.ink, letterSpacing: -0.8 },
   roundBtn: {
     width: 42,
     height: 42,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 6,
+    backgroundColor: colors.panel,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  roundBtnOn: { backgroundColor: colors.cream, borderColor: colors.cream },
+  roundBtnOn: { backgroundColor: colors.red, borderColor: colors.red },
   searchBlock: { marginBottom: 12, gap: 10 },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     backgroundColor: colors.panel,
-    borderRadius: 15,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
     paddingHorizontal: 14,
     height: 48,
   },
   search: { flex: 1, height: '100%', fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.ink },
   sortRow: { flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' },
-  sortLabel: { fontFamily: fonts.bodyBold, fontSize: 12, color: 'rgba(255,255,255,0.8)', letterSpacing: 0.5, textTransform: 'uppercase', marginRight: 2 },
+  sortLabel: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.muted, letterSpacing: 0.5, textTransform: 'uppercase', marginRight: 2 },
   chips: { marginHorizontal: -16, marginBottom: 12 },
   chipsInner: { paddingHorizontal: 16, gap: 7 },
-  // the chips sit on the red band: see-through cream, the picked one solid cream
+  // the chips sit on the white band: white with a hairline, the picked one solid red
   chip: {
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: colors.panel,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
-    borderRadius: 99,
+    borderColor: colors.border,
+    borderRadius: 8,
     paddingHorizontal: 13,
     paddingVertical: 7,
   },
-  chipActive: { backgroundColor: colors.cream, borderColor: colors.cream },
-  chipText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.onRed },
-  chipTextActive: { color: colors.red },
+  chipActive: { backgroundColor: colors.red, borderColor: colors.red },
+  chipText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
+  chipTextActive: { color: colors.onRed },
   emptyBox: { alignItems: 'center', marginTop: 40, gap: 14, paddingHorizontal: 20 },
   empty: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center' },
-  emptyBtn: { backgroundColor: colors.dark, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 12 },
+  emptyBtn: { backgroundColor: colors.dark, borderRadius: 6, paddingHorizontal: 18, paddingVertical: 12 },
   emptyBtnText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.onRed },
 });

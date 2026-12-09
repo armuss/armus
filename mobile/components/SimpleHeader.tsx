@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts } from '../lib/theme';
 import { useT } from '../lib/i18n';
 
-/** Back button and a centred title on the red band, for the small pages opened from Profil. */
+/** Back button and a centred title on the white header, for the small pages opened from Profil. */
 export default function SimpleHeader({ title, sub }: { title: string; sub?: string }) {
   const t = useT();
   return (
@@ -17,7 +17,7 @@ export default function SimpleHeader({ title, sub }: { title: string; sub?: stri
         accessibilityRole="button"
         accessibilityLabel={t("Geri")}
       >
-        <Ionicons name="chevron-back" size={20} color={colors.onRed} />
+        <Ionicons name="chevron-back" size={20} color={colors.ink} />
       </Pressable>
       <View style={styles.text}>
         <Text style={styles.title} numberOfLines={1}>
@@ -33,15 +33,15 @@ export default function SimpleHeader({ title, sub }: { title: string; sub?: stri
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12 },
   text: { flex: 1, alignItems: 'center' },
-  title: { fontFamily: fonts.bodyExtraBold, fontSize: 16, color: colors.onRed },
-  sub: { fontFamily: fonts.bodyMedium, fontSize: 12, color: 'rgba(255,255,255,0.8)', marginTop: 1 },
+  title: { fontFamily: fonts.bodyExtraBold, fontSize: 16, color: colors.ink },
+  sub: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted, marginTop: 1 },
   roundBtn: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 10,
+    backgroundColor: colors.panel,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -10,7 +10,7 @@ import { colors, fonts, redGradient } from '../lib/theme';
 // component; the component itself is unchanged (SDK 58 ships 0.3.2)
 const MaskedView = MaskedViewNative as unknown as ComponentType<ViewProps & { maskElement: ReactElement }>;
 
-/** The ARMUS wordmark: red on the light ground, plain cream on the red band (`light`). */
+/** The ARMUS wordmark: a red gradient, or plain red (`light`, for the sign-in screens' white header). */
 export default function Logo({ size = 28, light = false }: { size?: number; light?: boolean }) {
   if (light) {
     // no alignSelf here: the parent places it (centred on the welcome and sign-in screens)
@@ -34,6 +34,6 @@ const styles = StyleSheet.create({
   light: {
     fontFamily: fonts.displayBlack,
     letterSpacing: -1,
-    color: colors.onRed,
+    color: colors.red,
   },
 });

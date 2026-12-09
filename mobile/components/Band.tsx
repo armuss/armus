@@ -16,14 +16,13 @@ const stops = (from: number, height: number, total: number, fade = 130) => {
 };
 
 /**
- * The red band behind the top of a screen that doesn't scroll (design A,
- * like the website panels): red under the status bar and the title, fading
- * into the champagne ground about `height` points below the status bar.
- * It goes first in the screen, under a transparent SafeAreaView.
+ * The band behind the top of a screen that doesn't scroll: white under the
+ * status bar and the title (it was red), fading into the light grey ground
+ * about `height` points below the status bar. It goes first in the screen,
+ * under a transparent SafeAreaView.
  */
 export default function Band({ height = 220 }: { height?: number }) {
   const insets = useSafeAreaInsets();
-  useLightStatusBar();
   const total = insets.top + height + 130;
   return (
     <LinearGradient colors={bandGradient} locations={stops(insets.top, height, total)} style={[styles.fixed, { height: total }]} />
@@ -42,7 +41,6 @@ export default function Band({ height = 220 }: { height?: number }) {
  * small grey text follows right below the band).
  */
 export function ScrollBand({ height = 120, inset = 16, fade = 130 }: { height?: number; inset?: number; fade?: number }) {
-  useLightStatusBar();
   const above = 600;
   const total = above + height + fade;
   return (
@@ -71,7 +69,7 @@ export function useBandFit(min: number, below = 12) {
   return [Math.max(min, Math.round(bottom + below)), onLayout] as const;
 }
 
-/** light status bar text while this screen is in front (it sits on red) */
+/** light status bar text while this screen is in front (for a screen with a dark top: petrol) */
 export function useLightStatusBar() {
   useFocusEffect(
     useCallback(() => {

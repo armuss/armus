@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', gap: 10 },
   tile: {
     flex: 1,
-    borderRadius: 14,
+    borderRadius: 6,
     backgroundColor: colors.champagne,
     padding: 14,
     borderWidth: 2,
@@ -446,11 +446,11 @@ const styles = StyleSheet.create({
   tilePrice: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.red, marginTop: 1 },
   tileSub: { fontFamily: fonts.body, fontSize: 12.5, color: colors.champagneText, marginTop: 2 },
 
-  cal: { marginTop: 14, padding: 14, borderRadius: 16, backgroundColor: colors.champagne },
+  cal: { marginTop: 14, padding: 14, borderRadius: 8, backgroundColor: colors.champagne },
   calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 },
   calMonth: { fontFamily: fonts.tight, fontSize: 16, letterSpacing: -0.3, color: INK, flexShrink: 1 },
   calArrows: { flexDirection: 'row', gap: 6 },
-  calArrow: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  calArrow: { width: 28, height: 28, borderRadius: 8, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
   calArrowOff: { opacity: 0.4 },
   calRow: { flexDirection: 'row', marginTop: 10 },
   calWeekday: {
@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
   },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6, rowGap: 4 },
   cellWrap: { width: `${100 / 7}%`, paddingHorizontal: 2 },
-  cell: { height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  cell: { height: 36, borderRadius: 6, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   cellToday: { borderWidth: 1.5, borderColor: colors.champagneText },
   cellFill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.red },
   cellText: { fontFamily: fonts.tightBold, fontSize: 15, color: INK },
@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   chip: {
     height: 46,
-    borderRadius: 12,
+    borderRadius: 6,
     borderWidth: 1.5,
     borderColor: HAIR,
     backgroundColor: '#ffffff',

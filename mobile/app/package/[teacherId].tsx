@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   // the package list: the status bar area is plain red, the scroll view paints the ground and carries the band
-  safeRed: { flex: 1, backgroundColor: colors.red },
+  safeRed: { flex: 1, backgroundColor: colors.header },
   list: { flex: 1, backgroundColor: colors.bg },
   centered: {
     alignItems: 'center',
@@ -410,14 +410,14 @@ const styles = StyleSheet.create({
   },
   iconBtnTextLight: {
     fontSize: 20,
-    color: colors.onRed,
+    color: colors.ink,
   },
   bookedNote: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     alignSelf: 'flex-start',
-    backgroundColor: colors.cream,
+    backgroundColor: colors.redSoft,
     borderRadius: radius.md,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -432,8 +432,8 @@ const styles = StyleSheet.create({
   heroIcon: {
     width: 44,
     height: 44,
-    borderRadius: 14,
-    backgroundColor: colors.cream,
+    borderRadius: 6,
+    backgroundColor: colors.redSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
@@ -442,7 +442,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.displayBlack,
     fontSize: 24,
     lineHeight: 30,
-    color: colors.onRed,
+    color: colors.ink,
     letterSpacing: -0.5,
   },
   content: {
@@ -453,7 +453,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontFamily: fonts.body,
     fontSize: 14,
-    color: 'rgba(255,255,255,0.85)',
+    color: colors.muted,
     lineHeight: 20,
     marginTop: 10,
   },
@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.panel,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 18,
+    borderRadius: 8,
     padding: 18,
     marginBottom: 14,
   },

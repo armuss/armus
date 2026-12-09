@@ -102,7 +102,7 @@ export default function Messages() {
                 load();
               }}
               // iOS draws it over the red band above the list - in red it was invisible
-              tintColor={colors.onRed}
+              tintColor={colors.red}
               colors={[colors.red]}
             />
           }
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   // the status bar and title are plain red; the list paints the ground and carries the band
-  safeRed: { flex: 1, backgroundColor: colors.red },
+  safeRed: { flex: 1, backgroundColor: colors.header },
   list: { flex: 1, backgroundColor: colors.bg },
   clip: { overflow: 'hidden' },
   headerBlock: {
@@ -189,13 +189,13 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.display,
     fontSize: 26,
-    color: colors.onRed,
+    color: colors.ink,
     letterSpacing: -0.8,
   },
   sub: {
     fontFamily: fonts.bodyMedium,
     fontSize: 13.5,
-    color: 'rgba(255,255,255,0.85)',
+    color: colors.muted,
     marginTop: 4,
   },
   listContent: {
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 12,
     marginBottom: 8,
-    borderRadius: 18,
+    borderRadius: 8,
     backgroundColor: colors.panel,
     borderWidth: 1,
     borderColor: colors.border,

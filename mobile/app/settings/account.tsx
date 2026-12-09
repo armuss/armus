@@ -153,16 +153,16 @@ export default function AccountSecurity() {
 }
 
 const styles = StyleSheet.create({
-  safeRed: { flex: 1, backgroundColor: colors.red },
+  safeRed: { flex: 1, backgroundColor: colors.header },
   list: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: 16, paddingBottom: 40 },
-  intro: { fontFamily: fonts.bodyMedium, fontSize: 13.5, lineHeight: 19, color: 'rgba(255,255,255,0.9)', marginTop: 4, marginBottom: 6, paddingHorizontal: 4 },
+  intro: { fontFamily: fonts.bodyMedium, fontSize: 13.5, lineHeight: 19, color: colors.muted, marginTop: 4, marginBottom: 6, paddingHorizontal: 4 },
   note: { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.muted, marginTop: 8, marginHorizontal: 6 },
 
   dangerLabel: { fontFamily: fonts.bodyExtraBold, fontSize: 11, letterSpacing: 1, color: colors.error, marginTop: 34, marginBottom: 8, marginLeft: 6 },
-  dangerBox: { backgroundColor: colors.panel, borderRadius: 18, borderWidth: 1, borderColor: '#efcfcc', padding: 16, gap: 10 },
+  dangerBox: { backgroundColor: colors.panel, borderRadius: 8, borderWidth: 1, borderColor: '#efcfcc', padding: 16, gap: 10 },
   dangerHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  dangerIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fbeceb' },
+  dangerIcon: { width: 32, height: 32, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fbeceb' },
   dangerTitle: { fontFamily: fonts.bodyExtraBold, fontSize: 14.5, color: colors.ink },
   dangerText: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.muted },
   dangerBtn: {
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   dangerBtnText: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: colors.error },
 
   shade: { flex: 1, backgroundColor: 'rgba(10,10,10,0.45)' },
-  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 34 },
+  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 8, borderTopRightRadius: 8, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 34 },
   grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 16 },
   sheetTitle: { fontFamily: fonts.display, fontSize: 19, lineHeight: 25, color: colors.ink, letterSpacing: -0.3 },
   sheetText: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 8 },
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
   word: { fontFamily: fonts.bodyExtraBold, color: colors.error, letterSpacing: 1 },
   input: {
     height: 50,
-    borderRadius: 15,
+    borderRadius: 8,
     borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.panel,

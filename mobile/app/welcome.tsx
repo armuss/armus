@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -15,11 +14,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useLightStatusBar } from '../components/Band';
 import Button from '../components/Button';
 import { markOnboardingSeen } from '../lib/onboarding';
 import { TEACHERS } from '../lib/teachers-data';
-import { fonts } from '../lib/theme';
+import { colors, fonts } from '../lib/theme';
 import { useLang, useT, type Lang } from '../lib/i18n';
 
 /**
@@ -89,7 +87,6 @@ export default function Welcome() {
   const t = useT();
   const { lang, setLang } = useLang();
   const { width } = useWindowDimensions();
-  useLightStatusBar();
 
   const [still, setStill] = useState(false);
   const [stage, setStage] = useState<{ w: number; h: number } | null>(null);
@@ -155,7 +152,6 @@ export default function Welcome() {
 
   return (
     <View style={styles.screen}>
-      <LinearGradient colors={['#9a222b', '#8c1c24', '#6d161c']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.header}>
           <Image source={wordmark} resizeMode="contain" style={styles.wordmark} accessibilityLabel="ARMUS" />
@@ -235,7 +231,7 @@ export default function Welcome() {
             })}
           </View>
 
-          <Button label={t('Başla')} variant="gold" onPress={() => goTo('/(auth)/get-started')} />
+          <Button label={t('Başla')} onPress={() => goTo('/(auth)/get-started')} />
           <Text style={styles.signInRow}>
             {t('Zaten hesabın var mı?')}{' '}
             <Text style={styles.signInLink} onPress={() => goTo('/(auth)/login')}>
@@ -249,26 +245,26 @@ export default function Welcome() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#8c1c24' },
+  screen: { flex: 1, backgroundColor: colors.header },
   safe: { flex: 1, backgroundColor: 'transparent' },
   header: { alignItems: 'center', paddingTop: 10 },
-  wordmark: { width: 96, height: 96 * (240 / 780), tintColor: '#ffffff' },
+  wordmark: { width: 96, height: 96 * (240 / 780), tintColor: colors.red },
 
   stage: { flex: 1, minHeight: 220, marginTop: 8 },
   rails: { position: 'absolute', left: -40, right: -40, gap: 2, transform: [{ rotate: '-6deg' }] },
   rail: { overflow: 'hidden' },
   railRow: { flexDirection: 'row', alignSelf: 'flex-start' },
   railCopy: { flexDirection: 'row', flexShrink: 0 },
-  railText: { fontFamily: fonts.displayBlack, fontSize: 32, lineHeight: 40, letterSpacing: -1, color: '#ffffff', flexShrink: 0 },
+  railText: { fontFamily: fonts.displayBlack, fontSize: 32, lineHeight: 40, letterSpacing: -1, color: colors.red, flexShrink: 0 },
 
   pola: {
     position: 'absolute',
     backgroundColor: '#ffffff',
     padding: 6,
     paddingBottom: 24,
-    borderRadius: 6,
+    borderRadius: 4,
     shadowColor: '#28040a',
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.18,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 10 },
     elevation: 10,
@@ -281,13 +277,13 @@ const styles = StyleSheet.create({
     fontFamily: fonts.displayBlack,
     fontSize: 32,
     lineHeight: 36,
-    color: '#ffffff',
+    color: colors.ink,
     letterSpacing: -0.8,
     marginBottom: 10,
   },
   // English runs longer: one step smaller
   titleEn: { fontSize: 28, lineHeight: 32 },
-  subtitle: { fontFamily: fonts.body, fontSize: 14.5, lineHeight: 21, color: 'rgba(255,255,255,0.82)', marginBottom: 18 },
+  subtitle: { fontFamily: fonts.body, fontSize: 14.5, lineHeight: 21, color: colors.muted, marginBottom: 18 },
   langRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
   langBtn: {
     flex: 1,
@@ -296,14 +292,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     height: 44,
-    borderRadius: 14,
+    borderRadius: 6,
     borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.35)',
+    borderColor: colors.border,
   },
-  langBtnOn: { borderColor: '#ffffff', backgroundColor: 'rgba(255,255,255,0.16)' },
-  langCode: { fontFamily: fonts.bodyExtraBold, fontSize: 11.5, color: 'rgba(255,255,255,0.7)' },
-  langName: { fontFamily: fonts.bodyBold, fontSize: 14.5, color: 'rgba(255,255,255,0.85)' },
-  langOnText: { color: '#ffffff' },
-  signInRow: { fontFamily: fonts.body, fontSize: 14, color: 'rgba(255,255,255,0.78)', textAlign: 'center', marginTop: 14 },
-  signInLink: { fontFamily: fonts.bodyBold, color: '#ffffff', textDecorationLine: 'underline' },
+  langBtnOn: { borderColor: colors.red, backgroundColor: colors.redSoft },
+  langCode: { fontFamily: fonts.bodyExtraBold, fontSize: 11.5, color: colors.faint },
+  langName: { fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.ink },
+  langOnText: { color: colors.red },
+  signInRow: { fontFamily: fonts.body, fontSize: 14, color: colors.muted, textAlign: 'center', marginTop: 14 },
+  signInLink: { fontFamily: fonts.bodyBold, color: colors.red, textDecorationLine: 'underline' },
 });

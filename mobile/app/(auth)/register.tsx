@@ -184,10 +184,10 @@ export default function Register() {
 }
 
 const styles = StyleSheet.create({
-  // the status bar area is plain red; the scroll view paints the ground and carries the band
+  // the status bar area is white; the scroll view paints the ground and carries the band
   screen: {
     flex: 1,
-    backgroundColor: colors.red,
+    backgroundColor: colors.header,
   },
   list: { flex: 1, backgroundColor: colors.bg },
   content: {
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.display,
     fontSize: 28,
-    color: colors.onRed,
+    color: colors.ink,
     marginTop: 24,
     letterSpacing: -0.5,
     textAlign: 'center',
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontFamily: fonts.body,
     fontSize: 14.5,
-    color: 'rgba(255,255,255,0.85)',
+    color: colors.muted,
     marginTop: 8,
     marginBottom: 64,
     textAlign: 'center',

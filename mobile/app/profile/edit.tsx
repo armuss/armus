@@ -398,8 +398,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
   },
-  // the status bar area is plain red; the scroll view paints the ground and carries the band
-  safeRed: { flex: 1, backgroundColor: colors.red },
+  // the status bar area is white; the scroll view paints the ground and carries the band
+  safeRed: { flex: 1, backgroundColor: colors.header },
   list: { flex: 1, backgroundColor: colors.bg },
   centered: {
     alignItems: 'center',
@@ -416,12 +416,12 @@ const styles = StyleSheet.create({
   backText: {
     fontFamily: fonts.bodySemibold,
     fontSize: 13.5,
-    color: 'rgba(255,255,255,0.85)',
+    color: colors.muted,
   },
   screenTitle: {
     fontFamily: fonts.display,
     fontSize: 24,
-    color: colors.onRed,
+    color: colors.ink,
     letterSpacing: -0.5,
     marginBottom: 20,
   },
@@ -433,8 +433,8 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: 44,
-    borderWidth: 3,
-    borderColor: colors.cream,
+    borderWidth: 1,
+    borderColor: colors.border,
     backgroundColor: colors.champagne,
   },
   photoFallback: {
@@ -449,13 +449,13 @@ const styles = StyleSheet.create({
   photoRule: {
     fontFamily: fonts.bodyMedium,
     fontSize: 11.5,
-    color: 'rgba(255,255,255,0.8)',
+    color: colors.muted,
     marginTop: 2,
   },
   photoEditText: {
     fontFamily: fonts.bodyBold,
     fontSize: 12.5,
-    color: colors.onRed,
+    color: colors.red,
     marginTop: 10,
   },
   field: {

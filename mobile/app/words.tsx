@@ -224,7 +224,7 @@ export default function Words() {
             accessibilityRole="button"
             accessibilityLabel={t("Geri")}
           >
-            <Ionicons name="chevron-back" size={20} color={colors.onRed} />
+            <Ionicons name="chevron-back" size={20} color={colors.ink} />
           </Pressable>
           <View style={styles.headText}>
             <Text style={styles.title}>{t("Kelime kartlarım")}</Text>
@@ -234,7 +234,7 @@ export default function Words() {
             )}
           </View>
           <Pressable onPress={() => setAdding(true)} style={styles.roundBtn} accessibilityLabel={t("Kelime ekle")}>
-            <Ionicons name="add" size={22} color={colors.onRed} />
+            <Ionicons name="add" size={22} color={colors.ink} />
           </Pressable>
         </View>
 
@@ -248,7 +248,7 @@ export default function Words() {
               </Pressable>
             </View>
           ) : (
-            <ActivityIndicator color={colors.onRed} style={{ marginTop: 60 }} />
+            <ActivityIndicator color={colors.red} style={{ marginTop: 60 }} />
           )
         ) : entries.length === 0 ? (
           <View style={styles.empty}>
@@ -551,15 +551,15 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: 'transparent' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12 },
   headText: { flex: 1, alignItems: 'center' },
-  title: { fontFamily: fonts.bodyExtraBold, fontSize: 16, color: colors.onRed },
-  sub: { fontFamily: fonts.bodyMedium, fontSize: 12, color: 'rgba(255,255,255,0.8)', marginTop: 1 },
+  title: { fontFamily: fonts.bodyExtraBold, fontSize: 16, color: colors.ink },
+  sub: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted, marginTop: 1 },
   roundBtn: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 10,
+    backgroundColor: colors.panel,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -567,16 +567,16 @@ const styles = StyleSheet.create({
   chips: { flexGrow: 0 },
   chipsInner: { paddingHorizontal: 16, gap: 7 },
   chip: {
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: colors.panel,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderColor: colors.border,
     borderRadius: radius.pill,
     paddingHorizontal: 13,
     paddingVertical: 7,
   },
-  chipOn: { backgroundColor: colors.cream, borderColor: colors.cream },
-  chipText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.onRed },
-  chipTextOn: { color: colors.red },
+  chipOn: { backgroundColor: colors.red, borderColor: colors.red },
+  chipText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
+  chipTextOn: { color: colors.onRed },
 
   cardWrap: { height: 330, marginHorizontal: 22, marginTop: 18 },
   cardBack: {
@@ -585,7 +585,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderRadius: 26,
+    borderRadius: 10,
     backgroundColor: colors.champagne,
     borderWidth: 1,
     borderColor: colors.champagneDeep,
@@ -594,7 +594,7 @@ const styles = StyleSheet.create({
   },
   card: {
     flex: 1,
-    borderRadius: 26,
+    borderRadius: 10,
     backgroundColor: colors.panel,
     borderWidth: 1,
     borderColor: colors.border,
@@ -612,7 +612,7 @@ const styles = StyleSheet.create({
   // both sides sit on top of each other; only the one facing you shows
   face: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backfaceVisibility: 'hidden' },
   cardBackFace: {
-    borderRadius: 26,
+    borderRadius: 10,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -657,7 +657,7 @@ const styles = StyleSheet.create({
   hintText: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
   trash: { position: 'absolute', top: 14, right: 14 },
   doneBox: {
-    borderRadius: 26,
+    borderRadius: 10,
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: colors.champagneDeep,
@@ -691,8 +691,8 @@ const styles = StyleSheet.create({
   toast: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.ink, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
   toastText: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: '#fff' },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginTop: 22 },
-  navBtn: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  knowBtn: { minWidth: 150, height: 54, borderRadius: 27, backgroundColor: colors.petrol, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
+  navBtn: { width: 54, height: 54, borderRadius: 10, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  knowBtn: { minWidth: 150, height: 54, borderRadius: 10, backgroundColor: colors.petrol, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
   knowBtnUndo: { backgroundColor: colors.petrolSoft },
   knowText: { fontFamily: fonts.bodyExtraBold, fontSize: 14.5, color: '#fff' },
 
@@ -700,18 +700,18 @@ const styles = StyleSheet.create({
   emptyIcon: { width: 68, height: 68, borderRadius: 34, backgroundColor: colors.panel, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
   emptyTitle: { fontFamily: fonts.display, fontSize: 19, color: colors.ink, marginTop: 6 },
   emptyText: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center', marginBottom: 8 },
-  primary: { height: 50, borderRadius: 16, backgroundColor: colors.red, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
+  primary: { height: 50, borderRadius: 8, backgroundColor: colors.red, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
   primaryText: { fontFamily: fonts.bodyExtraBold, fontSize: 15, color: colors.onRed },
 
   shade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(20,6,8,0.45)' },
   sheetWrap: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { flexShrink: 1, backgroundColor: colors.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 34 },
+  sheet: { flexShrink: 1, backgroundColor: colors.bg, borderTopLeftRadius: 10, borderTopRightRadius: 10, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 34 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: colors.silver2, alignSelf: 'center', marginBottom: 14 },
   sheetTitle: { fontFamily: fonts.display, fontSize: 19, color: colors.ink, letterSpacing: -0.5 },
   label: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.muted, marginTop: 14, marginBottom: 6, marginLeft: 2 },
   input: {
     height: 50,
-    borderRadius: 15,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#e5e5ea',
     backgroundColor: colors.panel,

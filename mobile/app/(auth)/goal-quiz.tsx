@@ -654,10 +654,10 @@ export default function GoalQuiz() {
 }
 
 const styles = StyleSheet.create({
-  // the status bar and back row are plain red; the scroll view paints the ground and carries the band
+  // the status bar and back row are white; the scroll view paints the ground and carries the band
   screen: {
     flex: 1,
-    backgroundColor: colors.red,
+    backgroundColor: colors.header,
   },
   list: { flex: 1, backgroundColor: colors.bg },
   backBtn: {
@@ -671,7 +671,7 @@ const styles = StyleSheet.create({
   },
   backArrow: {
     fontSize: 22,
-    color: colors.onRed,
+    color: colors.ink,
   },
   content: {
     paddingBottom: 20,
@@ -685,7 +685,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.displayBlack,
     fontSize: 26,
     lineHeight: 31,
-    color: colors.onRed,
+    color: colors.ink,
     letterSpacing: -0.5,
     paddingHorizontal: 26,
     marginBottom: 10,
@@ -693,14 +693,14 @@ const styles = StyleSheet.create({
   subtitle: {
     fontFamily: fonts.body,
     fontSize: 14,
-    color: 'rgba(255,255,255,0.88)',
+    color: colors.muted,
     paddingHorizontal: 26,
     marginBottom: 18,
     lineHeight: 20,
   },
   subtitleAccent: {
     fontFamily: fonts.bodyBold,
-    color: colors.onRed,
+    color: colors.red,
   },
   options: {
     paddingHorizontal: 26,

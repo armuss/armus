@@ -71,10 +71,10 @@ export function SettingsRow({
 
 const styles = StyleSheet.create({
   groupLabel: { fontFamily: fonts.bodyExtraBold, fontSize: 11, letterSpacing: 1, color: colors.muted, marginTop: 22, marginBottom: 8, marginLeft: 6 },
-  group: { backgroundColor: colors.panel, borderRadius: 18, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14 },
+  group: { backgroundColor: colors.panel, borderRadius: 8, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   rowLine: { borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
-  rowIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.redSoft },
+  rowIcon: { width: 32, height: 32, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.redSoft },
   rowIconDanger: { backgroundColor: '#fbeceb' },
   rowLabel: { fontFamily: fonts.bodySemibold, fontSize: 14.5, color: colors.ink, flexShrink: 1 },
   rowLabelKeep: { flexShrink: 0, maxWidth: '60%' },

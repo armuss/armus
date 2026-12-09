@@ -46,7 +46,7 @@ export default function Button({ label, onPress, variant = 'primary', loading, d
 const styles = StyleSheet.create({
   base: {
     height: 54,
-    borderRadius: 18,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,

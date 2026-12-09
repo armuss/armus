@@ -116,7 +116,7 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
         onPress={() => {
           retry().catch(() => {});
         }}
-        style={{ marginTop: 8, backgroundColor: colors.red, paddingVertical: 12, paddingHorizontal: 22, borderRadius: 12 }}
+        style={{ marginTop: 8, backgroundColor: colors.red, paddingVertical: 12, paddingHorizontal: 22, borderRadius: 6 }}
       >
         <Text style={{ color: '#fff', fontWeight: '700' }}>Tekrar dene · Try again</Text>
       </Pressable>

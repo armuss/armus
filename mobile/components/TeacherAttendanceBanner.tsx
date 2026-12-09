@@ -314,8 +314,8 @@ const styles = StyleSheet.create({
   shade: { flex: 1, backgroundColor: 'rgba(10,10,10,0.45)' },
   sheet: {
     backgroundColor: colors.bg,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    borderTopLeftRadius: 8,
+    borderTopRightRadius: 8,
     paddingHorizontal: 22,
     paddingTop: 10,
     paddingBottom: 34,
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10, marginTop: 16 },
   actions: { marginTop: 14 },
   ackRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: 14 },
-  box: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, borderColor: colors.faint, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  box: { width: 20, height: 20, borderRadius: 4, borderWidth: 1.5, borderColor: colors.faint, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   boxOn: { backgroundColor: colors.red, borderColor: colors.red },
   ackText: { flex: 1, fontFamily: fonts.body, fontSize: 13.5, lineHeight: 19, color: colors.ink },
 });
