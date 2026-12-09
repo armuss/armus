@@ -193,7 +193,7 @@ export default function TabsLayout() {
     );
   }
 
-  if (!session) return <Redirect href="/(auth)/login" />;
+  if (!session) return <Redirect href="/welcome" />;
   if (!profile) return <ProfileWait />;
   // like the website's armusEnforceEmailVerification: a new account that
   // hasn't confirmed its email with the 6-digit code goes back there
