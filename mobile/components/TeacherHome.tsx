@@ -247,7 +247,7 @@ function ApprovedTeacherHome() {
           <View style={styles.requestBox}>
             <Text style={styles.requestText}>
               {request.requestedBy === 'student' ? t("Öğrenci yeni bir saat istedi: ") : t("Önerin öğrenci onayı bekliyor: ")}
-              <Text style={styles.requestSlot}>{formatRescheduleSlot(request.newDate, request.newTime, b.teacherTimezone)}</Text>
+              <Text style={styles.requestSlot}>{formatRescheduleSlot(request.newDate, request.newTime, b.teacherTimezone, b.durationMinutes)}</Text>
             </Text>
             <View style={styles.actionRow}>
               {request.requestedBy === 'student' ? (

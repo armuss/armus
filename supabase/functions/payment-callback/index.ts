@@ -71,20 +71,29 @@ function redirectTo(path: string) {
 // formats back out in each RECIPIENT's own timezone, not the teacher's.
 function zonedTimeToUtc(dateKey: string, time: string, teacherTimezone: string): Date {
   const guess = new Date(`${dateKey}T${time}:00Z`);
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: teacherTimezone || "Europe/Istanbul",
-      hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-    }).formatToParts(guess).map((p) => [p.type, p.value]),
-  );
-  const hour = parts.hour === "24" ? 0 : Number(parts.hour);
-  const asIfUtc = Date.UTC(
-    Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-    hour, Number(parts.minute), Number(parts.second),
-  );
-  return new Date(guess.getTime() + (guess.getTime() - asIfUtc));
+  // the zone's UTC offset (ms) at one instant
+  const offsetAt = (instant: Date) => {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: teacherTimezone || "Europe/Istanbul",
+        hour12: false,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+      }).formatToParts(instant).map((p) => [p.type, p.value]),
+    );
+    const hour = parts.hour === "24" ? 0 : Number(parts.hour);
+    const asIfUtc = Date.UTC(
+      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      hour, Number(parts.minute), Number(parts.second),
+    );
+    return asIfUtc - instant.getTime();
+  };
+  // read the offset a second time at the first answer: the guess sits hours
+  // away from the real instant, so on a daylight-saving change day it can
+  // fall on the other side of the change (01:30 Berlin on the spring-forward
+  // day came out an hour early) - mobile/lib/bookings.ts does the same
+  const first = new Date(guess.getTime() - offsetAt(guess));
+  return new Date(guess.getTime() - offsetAt(first));
 }
 
 function formatDateTimeLabel(lessonInstant: Date, recipientTimezone: string) {
@@ -220,6 +229,8 @@ async function creditForUnbookedPayment(supabaseAdmin: any, pending: any) {
           teacher_id: pending.teacher_id,
           teacher_name: pending.teacher_name,
           transferred_at: null,
+          // migration_142.sql: it now stands for this lesson, at its length
+          duration_minutes: Number(pending.duration_minutes) === 25 ? 25 : 50,
         })
         .eq("id", credit.id)
         .eq("status", credit.status)
@@ -235,6 +246,7 @@ async function creditForUnbookedPayment(supabaseAdmin: any, pending: any) {
     value: Number(pending.price),
     source: "payment_issue",
     pending_payment_id: pending.id,
+    duration_minutes: Number(pending.duration_minutes) === 25 ? 25 : 50,
   });
 }
 
@@ -514,8 +526,8 @@ async function settlePaidCheckout(supabaseAdmin: any, pending: any, result: any)
       teacherProfile.email,
       "Yeni bir dersin var - ARMUS",
       bookingConfirmedEmailHtml(
-        teacherProfile.name, pending.student_name,
-        formatDateTimeLabel(lessonStart, teacherProfile.timezone), typeLabel, joinUrl,
+        teacherProfile.name || "", pending.student_name,
+        formatDateTimeLabel(lessonStart, teacherProfile.timezone || teacherTimezone), typeLabel, joinUrl,
       ),
     );
   }

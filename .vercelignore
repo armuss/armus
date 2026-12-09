@@ -1,0 +1,11 @@
+# Not part of the website: Vercel serves every file it's given at its own
+# path, so without this armus.com.tr/supabase/schema.sql, the edge
+# function sources, the app's source and the internal notes were all
+# downloadable from the live site.
+supabase
+mobile
+tests
+PROJECT_SUMMARY.md
+README.md
+fonts/build.py
+.claude

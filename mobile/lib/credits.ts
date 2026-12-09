@@ -13,6 +13,8 @@ export type LessonCredit = {
   created_at: string | null;
   // migration_112.sql: a credit runs out 6 months after it was given
   expires_at?: string | null;
+  // migration_142.sql: the lesson length it paid for (25: a short trial)
+  duration_minutes?: number | null;
 };
 
 // The student's lesson credits still on their balance. Purely for the UI -
@@ -41,14 +43,17 @@ export const MIN_TOPUP = 1;
 
 export type CreditCoverage = { credit: LessonCredit; bookingPrice: number; topUp: number; leftover: number };
 
-export function creditCoverage(credit: LessonCredit, teacherId: string, type: string, price: number): CreditCoverage | null {
+export function creditCoverage(credit: LessonCredit, teacherId: string, type: string, price: number, minutes = 50): CreditCoverage | null {
   const sameTeacher = credit.teacher_id === teacherId;
   if (!sameTeacher && type !== 'trial') return null;
   if (credit.value === null || credit.value === undefined) {
     return { credit, bookingPrice: price, topUp: 0, leftover: 0 };
   }
   const value = Number(credit.value);
-  if (sameTeacher && !credit.transferred_at) {
+  // migration_142.sql: a credit paid for a 25-minute trial covers a longer
+  // lesson only for what it's worth - the card pays the rest
+  const creditMinutes = Number(credit.duration_minutes) === 25 ? 25 : 50;
+  if (sameTeacher && !credit.transferred_at && creditMinutes >= minutes) {
     return { credit, bookingPrice: value, topUp: 0, leftover: 0 };
   }
   const topUp = Math.round((price - value) * 100) / 100;
@@ -58,7 +63,7 @@ export function creditCoverage(credit: LessonCredit, teacherId: string, type: st
 
 // one that needs nothing by card first, then the teacher's own, then the
 // closest fit, then the oldest
-export function pickCreditForBooking(credits: LessonCredit[], teacherId: string, type: string, price: number) {
+export function pickCreditForBooking(credits: LessonCredit[], teacherId: string, type: string, price: number, minutes = 50) {
   const rank = (o: CreditCoverage) => [
     o.topUp > 0 ? 1 : 0,
     o.credit.teacher_id === teacherId ? 0 : 1,
@@ -66,7 +71,7 @@ export function pickCreditForBooking(credits: LessonCredit[], teacherId: string,
     new Date(o.credit.created_at || 0).getTime(),
   ];
   const options = (credits || [])
-    .map((c) => creditCoverage(c, teacherId, type, price))
+    .map((c) => creditCoverage(c, teacherId, type, price, minutes))
     .filter((o): o is CreditCoverage => o !== null)
     .sort((a, b) => {
       const ra = rank(a);

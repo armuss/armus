@@ -11,6 +11,8 @@ export type CreatePaymentParams =
       price: number;
       /** migration_137.sql: 25 for a short trial (create-payment prices it), otherwise 50 */
       duration?: number;
+      /** what the card page charges (a credit top-up or the full price) - app side only, not sent */
+      charge?: number;
       phone: string;
       identityNumber: string;
       withdrawalConsent: boolean;
@@ -38,7 +40,8 @@ export type CreatePaymentResult =
 // withdrawalConsent (migration_112.sql): a card payment needs the
 // student's consent that the right of withdrawal ends once a lesson starts.
 export async function createPayment(params: CreatePaymentParams): Promise<CreatePaymentResult> {
-  const result = await invokeEdge('create-payment', params as unknown as Record<string, unknown>);
+  const { charge: _charge, ...body } = params as CreatePaymentParams & { charge?: number };
+  const result = await invokeEdge('create-payment', body as unknown as Record<string, unknown>);
   if (!result.ok) {
     return {
       ok: false,
@@ -75,7 +78,7 @@ function checkoutKey(studentId: string, params: CreatePaymentParams) {
     ? [studentId, params.teacherId, 'package', params.quantity].join('|')
     : // the length too: a 50-minute trial's page must not come back for
       // the same time picked as 25 minutes (a different price)
-      [studentId, params.teacherId, params.type, params.date, params.time, params.duration ?? 50].join('|');
+      [studentId, params.teacherId, params.type, params.date, params.time, params.duration ?? 50, params.charge ?? params.price].join('|');
 }
 
 export function rememberCheckout(studentId: string, params: CreatePaymentParams, url: string) {

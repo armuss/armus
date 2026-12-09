@@ -61,8 +61,8 @@ function armusBuildTeacherFromParts(profile, rawReviews, stats) {
     experience: armusT("marketplace.newExperience", "Yeni"),
     completedLessons: String(completedCount),
     students: studentCount,
-    languages: profile.languages && profile.languages.length
-      ? profile.languages.map(l => `${l.language} (${l.level})`).join(", ")
+    languages: Array.isArray(profile.languages) && profile.languages.length
+      ? profile.languages.filter(l => l && typeof l === "object").map(l => `${l.language} (${l.level})`).join(", ")
       : "English / Türkçe",
     levelRange: "A1 – C2",
     specialties: [profile.subject_taught || armusT("marketplace.generalEnglish", "Genel İngilizce")],

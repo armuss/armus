@@ -12,8 +12,8 @@ import { useT } from '../lib/i18n';
 
 const STEPS: [string, string][] = [
   ['Linkini paylaş', 'Kendi davet linkini arkadaşınla paylaş'],
-  ['İlk dersini alsın', 'Linkle kayıt olup ilk dersine katılsın'],
-  ['Dersini kazan', 'Sen de aynı öğretmenle ücretsiz bir ders kazanırsın'],
+  ['İlk dersini alsın', 'Linkle yeni hesap açıp kartla ödediği ilk normal dersi yapılsın'],
+  ['Dersini kazan', 'Ders bittikten 24 saat sonra, sorun yoksa sen de aynı öğretmenle ücretsiz bir ders kazanırsın'],
 ];
 
 /** Arkadaşını davet et: the website's referral programme (referral.html) in the app. */
@@ -49,7 +49,7 @@ export default function Referral() {
             <Ionicons name="gift" size={30} color={colors.red} />
           </View>
           <Text style={styles.title}>{t("Bir arkadaş getir, bir ders kazan")}</Text>
-          <Text style={styles.text}>{t("Arkadaşın ilk dersini alınca, sen de aynı öğretmenle ücretsiz bir ders kazanırsın.")}</Text>
+          <Text style={styles.text}>{t("Arkadaşının kartla ödediği ilk normal ders yapılınca, sen de aynı öğretmenle ücretsiz bir ders kazanırsın.")}</Text>
         </View>
 
         <View style={styles.card}>

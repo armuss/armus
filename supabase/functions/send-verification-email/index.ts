@@ -78,7 +78,8 @@ Deno.serve(async (req) => {
 
     if (!profile?.email) return jsonResponse({ error: "Profil bulunamadı." }, 400);
 
-    const code = String(Math.floor(100000 + Math.random() * 900000));
+    // crypto.getRandomValues, not Math.random (not meant for secrets)
+    const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
     const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
 
     // Checks the 45s resend cooldown and the 8-per-day cap (profiles.email

@@ -529,8 +529,9 @@ export function withdrawReschedule(requestId: string) {
 }
 
 // "14 Eki, Çar · 15:00 – 15:50" in the viewer's own time
-export function formatRescheduleSlot(dateKey: string, time: string, teacherTimezone: string) {
-  const when = formatLessonWhenForViewer({ date: dateKey, time, teacherTimezone });
+// durationMinutes: a 25-minute trial's new time ends 25 minutes later, not 50
+export function formatRescheduleSlot(dateKey: string, time: string, teacherTimezone: string, durationMinutes?: number | null) {
+  const when = formatLessonWhenForViewer({ date: dateKey, time, teacherTimezone, durationMinutes: durationMinutes ?? undefined });
   return `${when.dateLabel} · ${when.timeRange}`;
 }
 

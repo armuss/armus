@@ -101,25 +101,30 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "İstek doğrulanamadı, lütfen tekrar dene." }, 400);
     }
 
+    // saved first, then counted (counting first let a burst of parallel
+    // requests all pass); a message that can't be saved isn't emailed
+    // either - it would go out uncounted
+    const { data: saved, error: insertError } = await supabaseAdmin.from("contact_messages").insert({
+      name: trimmedName,
+      email: trimmedEmail,
+      message: trimmedMessage,
+      ip_address: ip,
+    }).select("id").maybeSingle();
+
+    if (insertError || !saved) {
+      console.error("contact_messages insert failed", insertError);
+      return jsonResponse({ error: "Mesajın gönderilemedi. Lütfen tekrar dene." }, 500);
+    }
+
     const { count: recentFromIp } = await supabaseAdmin
       .from("contact_messages")
       .select("id", { count: "exact", head: true })
       .eq("ip_address", ip)
       .gte("created_at", new Date(Date.now() - 60 * 60_000).toISOString());
 
-    if ((recentFromIp ?? 0) >= 5) {
+    if ((recentFromIp ?? 0) > 5) {
+      await supabaseAdmin.from("contact_messages").delete().eq("id", saved.id);
       return jsonResponse({ error: "Çok fazla mesaj gönderdin. Lütfen bir süre sonra tekrar dene." }, 429);
-    }
-
-    const { error: insertError } = await supabaseAdmin.from("contact_messages").insert({
-      name: trimmedName,
-      email: trimmedEmail,
-      message: trimmedMessage,
-      ip_address: ip,
-    });
-
-    if (insertError) {
-      console.error("contact_messages insert failed", insertError);
     }
 
     const resendResp = await fetch("https://api.resend.com/emails", {

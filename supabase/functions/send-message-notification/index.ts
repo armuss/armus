@@ -59,6 +59,7 @@ function attachmentPreviewLabel(type: string | null) {
   if (type === "image") return "📷 Fotoğraf";
   if (type === "video") return "🎥 Video";
   if (type === "audio") return "🎤 Sesli mesaj";
+  if (type === "file") return "📄 Belge";
   return "Mesaj";
 }
 

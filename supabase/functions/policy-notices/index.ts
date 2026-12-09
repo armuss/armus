@@ -80,7 +80,10 @@ function utcOffsetMinutes(timeZone: string, instant: Date) {
 // lesson_date/lesson_time are wall-clock time in the teacher's zone
 function zonedTimeToUtc(dateKey: string, time: string, timeZone: string): Date {
   const guess = new Date(`${dateKey}T${time}:00Z`);
-  return new Date(guess.getTime() - utcOffsetMinutes(timeZone, guess) * 60000);
+  // the offset read again at the first answer: on a daylight-saving change
+  // day the guess can sit on the other side of the change
+  const first = new Date(guess.getTime() - utcOffsetMinutes(timeZone, guess) * 60000);
+  return new Date(guess.getTime() - utcOffsetMinutes(timeZone, first) * 60000);
 }
 
 function dateTimeLabel(instant: Date, timeZone: string) {

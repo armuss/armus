@@ -69,20 +69,29 @@ function isHalfHourSlot(value: unknown) {
 // mirrors cancel-booking's armusZonedTimeToUtc
 function zonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string): Date {
   const guess = new Date(`${dateStr}T${timeStr}:00Z`);
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: timeZone || "Europe/Istanbul",
-      hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-    }).formatToParts(guess).map((p) => [p.type, p.value]),
-  );
-  const hour = parts.hour === "24" ? 0 : Number(parts.hour);
-  const asIfUtc = Date.UTC(
-    Number(parts.year), Number(parts.month) - 1, Number(parts.day),
-    hour, Number(parts.minute), Number(parts.second),
-  );
-  return new Date(guess.getTime() + (guess.getTime() - asIfUtc));
+  // the zone's UTC offset (ms) at one instant
+  const offsetAt = (instant: Date) => {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: timeZone || "Europe/Istanbul",
+        hour12: false,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+      }).formatToParts(instant).map((p) => [p.type, p.value]),
+    );
+    const hour = parts.hour === "24" ? 0 : Number(parts.hour);
+    const asIfUtc = Date.UTC(
+      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      hour, Number(parts.minute), Number(parts.second),
+    );
+    return asIfUtc - instant.getTime();
+  };
+  // read the offset a second time at the first answer: the guess sits hours
+  // away from the real instant, so on a daylight-saving change day it can
+  // fall on the other side of the change (01:30 Berlin on the spring-forward
+  // day came out an hour early) - mobile/lib/bookings.ts does the same
+  const first = new Date(guess.getTime() - offsetAt(guess));
+  return new Date(guess.getTime() - offsetAt(first));
 }
 
 function formatDateTimeLabel(lessonInstant: Date, recipientTimezone: string) {
@@ -288,16 +297,19 @@ Deno.serve(async (req) => {
       // already taken (apply_booking_reschedule re-checks on accept)
       const { data: nearby } = await supabaseAdmin
         .from("bookings")
-        .select("id, lesson_date, lesson_time, teacher_timezone")
+        .select("id, lesson_date, lesson_time, teacher_timezone, duration_minutes")
         .eq("teacher_id", booking.teacher_id)
         .neq("status", "cancelled")
         .gte("lesson_date", new Date(newStart.getTime() - 2 * 86_400_000).toISOString().slice(0, 10))
         .lte("lesson_date", new Date(newStart.getTime() + 2 * 86_400_000).toISOString().slice(0, 10));
-      const lessonMs = LESSON_MINUTES * 60_000;
+      // each lesson at its own length (a 25-minute trial at 10:00 leaves
+      // 10:30 free - the database's own check agrees)
+      const lengthMs = (b: any) => (Number(b.duration_minutes) === 25 ? 25 : LESSON_MINUTES) * 60_000;
+      const movedMs = lengthMs(booking);
       const overlaps = (nearby || []).some((b: any) => {
         if (b.id === booking.id) return false;
         const start = zonedTimeToUtc(b.lesson_date, b.lesson_time, b.teacher_timezone).getTime();
-        return start < newStart.getTime() + lessonMs && start + lessonMs > newStart.getTime();
+        return start < newStart.getTime() + movedMs && start + lengthMs(b) > newStart.getTime();
       });
       if (overlaps) return jsonResponse({ error: MSG_SLOT_TAKEN }, 409);
 

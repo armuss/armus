@@ -121,16 +121,36 @@ async function armusGetConversations() {
     });
 }
 
-async function armusGetMessages(conversationId) {
+// The server returns at most 1000 rows per request, and asking oldest
+// first meant a conversation past 1000 messages stopped at message 1000:
+// everything newer was missing after a reload. Pages are read newest
+// first (up to the latest 10,000 messages) and put back in order.
+async function armusFetchNewestFirst(build, pageSize = 1000, maxPages = 10) {
+  const rows = [];
+  const seen = new Set();
+  for (let page = 0; page < maxPages; page++) {
+    const from = page * pageSize;
+    const { data, error } = await build().range(from, from + pageSize - 1);
+    if (error || !data) return page === 0 ? null : rows.reverse();
+    for (const row of data) {
+      const key = row.id || `${row.message_id}:${row.user_id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push(row);
+    }
+    if (data.length < pageSize) break;
+  }
+  return rows.reverse();
+}
 
-  const { data, error } = await armusSupabase
+async function armusGetMessages(conversationId) {
+  const rows = await armusFetchNewestFirst(() => armusSupabase
     .from("messages")
     .select("*")
     .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: true });
-
-  if (error) return [];
-  return data;
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false }));
+  return rows || [];
 }
 
 // Returns the new message row on success, false if sending failed, or
@@ -449,12 +469,13 @@ async function armusMarkMessagesRead(conversationId, myUserId) {
 // Emoji reactions added in the app (one per person per message). [] when
 // they can't be read (the migration not run yet, no connection).
 async function armusGetReactions(conversationId) {
-  const { data, error } = await armusSupabase
+  const rows = await armusFetchNewestFirst(() => armusSupabase
     .from("message_reactions")
     .select("message_id, user_id, emoji")
-    .eq("conversation_id", conversationId);
-  if (error || !data) return [];
-  return data;
+    .eq("conversation_id", conversationId)
+    .order("message_id", { ascending: false })
+    .order("user_id", { ascending: false }));
+  return rows || [];
 }
 
 // calls onChange when a reaction in this conversation comes, changes or
@@ -471,7 +492,10 @@ function armusSubscribeToReactions(conversationId, onChange) {
 function armusSubscribeToMessages(conversationId, onInsert, onUpdate, onRemove) {
 
   const channel = armusSupabase
-    .channel(`messages-${conversationId}`)
+    // a fresh topic each time: reopening the same conversation while the
+    // previous channel was still leaving got that leaving channel back,
+    // and live updates stopped until a reload
+    .channel(`messages-${conversationId}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`)
     .on(
       "postgres_changes",
       { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` },

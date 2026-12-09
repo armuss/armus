@@ -102,6 +102,13 @@ export default function PackageOffer() {
   async function handleConfirm() {
     if (!teacher || !selected || submitting || confirming.current) return;
 
+    // lessons are bought from a student account (the booking screen says the
+    // same; create-payment refuses it too)
+    if (profile?.role === 'teacher') {
+      setError(t("Ders rezervasyonu öğrenci hesabıyla yapılır. Öğretmen hesabınla ders alamazsın."));
+      return;
+    }
+
     // the website checkout's own checks (lib/payer.ts)
     if (!normalizeTurkishPhone(phone)) {
       setError(t("Lütfen geçerli bir cep telefonu numarası gir."));

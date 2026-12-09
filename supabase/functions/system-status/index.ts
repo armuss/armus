@@ -48,13 +48,21 @@ Deno.serve(async (req) => {
     // reads as "overall error rate", not a per-service check. Queried
     // defensively (own try-style null fallback) same as admin.html
     // already treats this table as best-effort.
+    // counted per sender address (client_errors.client_ip, migration_142.sql):
+    // anyone can file error rows, so one script sending thousands used to
+    // turn the public page red; many addresses failing is the real signal
     const errorsRes = await supabaseAdmin
-      .from("client_errors").select("id", { count: "exact", head: true }).gte("created_at", since1h);
+      .from("client_errors").select("client_ip").gte("created_at", since1h).limit(5000);
+    const errorSources = errorsRes.error
+      ? null
+      : new Set((errorsRes.data || []).map((r: { client_ip: string | null }) => r.client_ip || "?")).size;
 
+    // whether checkout worked in the last day - not the exact number of
+    // bookings, which told anyone ARMUS's daily sales
     return jsonResponse({
       db_ok: !bookingsRes.error,
-      bookings_last_24h: bookingsRes.error ? null : (bookingsRes.count ?? 0),
-      errors_last_hour: errorsRes.error ? null : (errorsRes.count ?? 0),
+      checkout_ok: bookingsRes.error ? null : (bookingsRes.count ?? 0) > 0,
+      errors_last_hour: errorSources,
       checked_at: new Date().toISOString(),
     });
 

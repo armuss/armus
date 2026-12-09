@@ -131,21 +131,37 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "İstek doğrulanamadı, lütfen tekrar dene." }, 400);
     }
 
+    let userId: string | null = null;
+    const authHeader = req.headers.get("authorization");
+    if (authHeader) {
+      const { data } = await supabaseAdmin.auth.getUser(authHeader.replace("Bearer ", ""));
+      userId = data?.user?.id ?? null;
+    }
+
+    // the row is written BEFORE the (paid) model call and then counted:
+    // counting first let a burst of parallel requests all see the same
+    // count and all go through
+    const { data: logRow, error: reserveError } = await supabaseAdmin.from("site_chat_logs").insert({
+      session_id: safeSessionId,
+      message: trimmedMessage,
+      reply: null,
+      ip_address: ip,
+      user_id: userId,
+    }).select("id").maybeSingle();
+    if (reserveError || !logRow) {
+      console.error("site_chat_logs insert failed", reserveError);
+      return jsonResponse({ error: "Şu anda cevap veremiyorum, birazdan tekrar dener misin?" }, 500);
+    }
+
     const { count: recentFromIp } = await supabaseAdmin
       .from("site_chat_logs")
       .select("id", { count: "exact", head: true })
       .eq("ip_address", ip)
       .gte("created_at", new Date(Date.now() - 60 * 60_000).toISOString());
 
-    if ((recentFromIp ?? 0) >= 20) {
+    if ((recentFromIp ?? 0) > 20) {
+      await supabaseAdmin.from("site_chat_logs").delete().eq("id", logRow.id);
       return jsonResponse({ error: "Çok fazla mesaj gönderdin. Lütfen bir süre sonra tekrar dene." }, 429);
-    }
-
-    let userId: string | null = null;
-    const authHeader = req.headers.get("authorization");
-    if (authHeader) {
-      const { data } = await supabaseAdmin.auth.getUser(authHeader.replace("Bearer ", ""));
-      userId = data?.user?.id ?? null;
     }
 
     const anthropicResp = await fetch("https://api.anthropic.com/v1/messages", {
@@ -175,16 +191,12 @@ Deno.serve(async (req) => {
       .join("")
       .trim() || "Üzgünüm, şu an cevap oluşturamadım. Tekrar dener misin?";
 
-    const { error: insertError } = await supabaseAdmin.from("site_chat_logs").insert({
-      session_id: safeSessionId,
-      message: trimmedMessage,
-      reply: reply.slice(0, 4000),
-      ip_address: ip,
-      user_id: userId,
-    });
+    const { error: insertError } = await supabaseAdmin.from("site_chat_logs")
+      .update({ reply: reply.slice(0, 4000) })
+      .eq("id", logRow.id);
 
     if (insertError) {
-      console.error("site_chat_logs insert failed", insertError);
+      console.error("site_chat_logs reply update failed", insertError);
     }
 
     return jsonResponse({ reply });

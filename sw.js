@@ -20,19 +20,34 @@ self.addEventListener("push", event => {
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
+self.addEventListener("activate", event => {
+  event.waitUntil(self.clients.claim());
+});
+
 self.addEventListener("notificationclick", event => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || "/dashboard.html";
+  // only a page on this site - a push payload is never allowed to open
+  // somewhere else
+  let target;
+  try {
+    target = new URL((event.notification.data && event.notification.data.url) || "/dashboard.html", self.location.origin);
+  } catch (_e) {
+    target = new URL("/dashboard.html", self.location.origin);
+  }
+  if (target.origin !== self.location.origin) target = new URL("/dashboard.html", self.location.origin);
 
+  // an open tab is never navigated away: it might be a live lesson
+  // (class - the call would drop) or a half-written message or form.
+  // The tab already showing this page is brought forward; otherwise the
+  // page opens in a new one.
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clientsArr => {
+      const strip = u => u.replace(/\.html(?=$|[?#])/, "").replace(/#.*$/, "");
+      const wanted = strip(target.href);
       for (const client of clientsArr) {
-        if (client.url.startsWith(self.location.origin) && "focus" in client) {
-          client.navigate(url);
-          return client.focus();
-        }
+        if (strip(client.url) === wanted && "focus" in client) return client.focus();
       }
-      return self.clients.openWindow(url);
+      return self.clients.openWindow(target.href);
     }),
   );
 });
