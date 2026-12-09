@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
   },
   backArrow: {
     fontSize: 22,
-    color: colors.onRed,
+    color: colors.ink,
   },
   content: {
     flex: 1,
@@ -73,26 +73,26 @@ const styles = StyleSheet.create({
     fontFamily: fonts.displayBlack,
     fontSize: 38,
     lineHeight: 42,
-    color: colors.onRed,
+    color: colors.ink,
     letterSpacing: -1,
     marginBottom: 14,
   },
   subtitle: {
     fontFamily: fonts.body,
     fontSize: 15.5,
-    color: 'rgba(255,255,255,0.85)',
+    color: colors.muted,
     marginBottom: 44,
   },
   subtitleAccent: {
     fontFamily: fonts.bodyBold,
-    color: colors.onRed,
+    color: colors.red,
   },
   options: {
     gap: 14,
   },
   option: {
     height: 56,
-    borderRadius: 18,
+    borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

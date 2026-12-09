@@ -409,7 +409,7 @@ export function FilterBar({
           accessibilityRole="button"
           accessibilityLabel={active ? `${t('Filtreler')}, ${active}` : t('Filtreler')}
         >
-          <Ionicons name="options-outline" size={15} color={active ? colors.red : colors.onRed} />
+          <Ionicons name="options-outline" size={15} color={active ? colors.onRed : colors.ink} />
           <Text maxFontSizeMultiplier={FONT_CAP} style={[styles.chipText, active > 0 && styles.chipTextOn]}>{t('Filtreler')}</Text>
           {active > 0 && (
             <View style={styles.badge}>
@@ -426,11 +426,11 @@ export function FilterBar({
               style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && { opacity: 0.85 }]}
               accessibilityRole="button"
             >
-              {s === 'sort' && <Ionicons name="swap-vertical" size={14} color={on ? colors.red : colors.onRed} />}
+              {s === 'sort' && <Ionicons name="swap-vertical" size={14} color={on ? colors.onRed : colors.ink} />}
               <Text maxFontSizeMultiplier={FONT_CAP} style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>
                 {label(s, name)}
               </Text>
-              <Ionicons name="chevron-down" size={13} color={on ? colors.red : colors.onRed} />
+              <Ionicons name="chevron-down" size={13} color={on ? colors.onRed : colors.ink} />
             </Pressable>
           );
         })}
@@ -984,7 +984,7 @@ const INK = '#141416';
 const LINE = '#f0f0f2';
 
 const styles = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, borderRadius: 16, backgroundColor: colors.panel, paddingHorizontal: 14 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, borderRadius: 8, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14 },
   searchInput: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14.5, color: colors.ink, paddingVertical: 0 },
   chipRow: { gap: 8, paddingVertical: 12, paddingRight: 16 },
   chip: {
@@ -994,26 +994,26 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: 13,
     paddingVertical: 8,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: colors.panel,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderColor: colors.border,
   },
-  chipOn: { backgroundColor: colors.cream, borderColor: colors.cream },
-  chipText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.onRed, maxWidth: 190 },
-  chipTextOn: { color: colors.red },
-  badge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontFamily: fonts.bodyExtraBold, fontSize: 11, color: colors.onRed },
+  chipOn: { backgroundColor: colors.red, borderColor: colors.red },
+  chipText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink, maxWidth: 190 },
+  chipTextOn: { color: colors.onRed },
+  badge: { minWidth: 18, height: 18, borderRadius: 4, paddingHorizontal: 5, backgroundColor: colors.onRed, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontFamily: fonts.bodyExtraBold, fontSize: 11, color: colors.red },
 
   page: { flex: 1, backgroundColor: colors.panel },
   top: { borderBottomWidth: 1, borderBottomColor: LINE },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 10 },
-  x: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.champagne, alignItems: 'center', justifyContent: 'center' },
+  x: { width: 40, height: 40, borderRadius: 10, backgroundColor: colors.champagne, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, textAlign: 'center', fontFamily: fonts.tight, fontSize: 18, color: INK },
   clearBtn: { minWidth: 76, alignItems: 'flex-end' },
   clear: { fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.red },
   clearOff: { color: '#c7c7cc' },
   index: { gap: 6, paddingHorizontal: 16, paddingBottom: 12 },
-  indexChip: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: colors.wash },
+  indexChip: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 32, paddingHorizontal: 12, borderRadius: 8, backgroundColor: colors.wash },
   indexChipOn: { backgroundColor: INK },
   indexText: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.champagneText },
   indexTextOn: { color: '#ffffff' },
@@ -1024,7 +1024,7 @@ const styles = StyleSheet.create({
   sec: { paddingTop: 22, paddingBottom: 24, gap: 14, borderBottomWidth: 1, borderBottomColor: LINE },
   secLast: { borderBottomWidth: 0 },
   secHead: { gap: 3, marginHorizontal: -10, marginTop: -6, paddingHorizontal: 10, paddingVertical: 6 },
-  glow: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 12, backgroundColor: colors.redSoft },
+  glow: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 6, backgroundColor: colors.redSoft },
   secTitle: { fontFamily: fonts.tight, fontSize: 19, color: INK, letterSpacing: -0.2 },
   secHint: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.muted },
   priceBig: { fontFamily: fonts.tight, fontSize: 26, color: colors.navy, letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
@@ -1054,7 +1054,7 @@ const styles = StyleSheet.create({
   tile: {
     flex: 1,
     height: 64,
-    borderRadius: 14,
+    borderRadius: 6,
     borderWidth: 1.5,
     borderColor: colors.border,
     backgroundColor: colors.panel,
@@ -1069,13 +1069,13 @@ const styles = StyleSheet.create({
   tileSub: { fontFamily: fonts.bodySemibold, fontSize: 12, color: colors.faint },
   tileSubOn: { color: colors.redLight },
   days: { flexDirection: 'row', gap: 6 },
-  day: { flex: 1, height: 40, borderRadius: 12, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  day: { flex: 1, height: 40, borderRadius: 6, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   dayOn: { backgroundColor: colors.red, borderColor: colors.red },
   dayText: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: INK },
   dayTextOn: { color: colors.onRed },
   note: { fontFamily: fonts.body, fontSize: 12, color: colors.faint },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pill: { height: 38, paddingHorizontal: 14, borderRadius: 19, borderWidth: 1.5, borderColor: colors.border, justifyContent: 'center' },
+  pill: { height: 38, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1.5, borderColor: colors.border, justifyContent: 'center' },
   pillOn: { backgroundColor: colors.red, borderColor: colors.red },
   pillText: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: INK },
   pillTextOn: { color: colors.onRed },
@@ -1084,16 +1084,16 @@ const styles = StyleSheet.create({
   flag: { width: 26, fontSize: 21, textAlign: 'center' },
   rowText: { flex: 1, fontFamily: fonts.bodySemibold, fontSize: 15, color: INK },
   rowCount: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: colors.faint, fontVariant: ['tabular-nums'] },
-  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: '#c7c7cc', alignItems: 'center', justifyContent: 'center' },
+  box: { width: 24, height: 24, borderRadius: 4, borderWidth: 1.5, borderColor: '#c7c7cc', alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.red, borderColor: colors.red },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: '#c7c7cc' },
   radioOn: { borderWidth: 7, borderColor: colors.red },
-  hint: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18, color: colors.muted, backgroundColor: colors.wash, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, overflow: 'hidden' },
+  hint: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18, color: colors.muted, backgroundColor: colors.wash, borderRadius: 6, paddingHorizontal: 12, paddingVertical: 9, overflow: 'hidden' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   switchText: { flex: 1, gap: 2 },
   switchTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: INK },
   switchSub: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 17, color: colors.muted },
-  sw: { width: 52, height: 32, borderRadius: 16, backgroundColor: '#e4e4e8', padding: 3 },
+  sw: { width: 52, height: 32, borderRadius: 8, backgroundColor: '#e4e4e8', padding: 3 },
   swOn: { backgroundColor: colors.petrol },
   knob: {
     width: 26,
@@ -1108,7 +1108,7 @@ const styles = StyleSheet.create({
   },
   knobOn: { transform: [{ translateX: 20 }] },
   foot: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: LINE, backgroundColor: colors.panel },
-  show: { height: 54, borderRadius: 16, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
+  show: { height: 54, borderRadius: 8, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
   showOff: { backgroundColor: colors.champagneDeep },
   showText: { fontFamily: fonts.bodyExtraBold, fontSize: 16, color: colors.onRed },
 });

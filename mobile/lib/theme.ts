@@ -1,10 +1,11 @@
 /**
- * ARMUS — shared design tokens for the mobile app (design W4): a very
- * light grey ground under white cards, the website's red (Kan kırmızısı)
- * for everything you press, a red band behind the top of the main screens
- * and a white floating tab bar. The first screen (welcome) is all red.
- * Petrol marks a trial / first lesson, navy money. Unbounded for headings
- * and Inter for text.
+ * ARMUS — shared design tokens for the mobile app (design W4, white tops):
+ * a very light grey ground under white cards, the website's red (Kan
+ * kırmızısı) for everything you press, a white top on the main screens
+ * (the red band went) and a white floating tab bar. Corners are kept tight:
+ * 4-10pt, pills included; only photos, dots and decorative icon discs stay
+ * round. Petrol marks a trial / first lesson, navy money. Unbounded for
+ * headings and Inter for text.
  *
  * The older names (gold*, dark, silver*, cream) stay as aliases so every
  * screen picks the palette up: "dark" was the colour of the main action
@@ -18,6 +19,8 @@ export const colors = {
   redLight: '#a54e54',
   redDeep: '#6d161c',
   onRed: '#ffffff',
+  // the top of the main screens and the status bar area behind it
+  header: '#ffffff',
   redSoft: '#f6e3e4',
 
   // the warm neutrals
@@ -70,9 +73,9 @@ export const silverGradient = ['#f7f3ec', '#e2cba6', '#b08d57'] as const;
 // would get too dark for dark-ink text to stay legible.
 export const silverGradientLight = ['#ffffff', '#f7f7f8', '#efeff1'] as const;
 
-// the red band behind the top of a main screen, fading into the ground; it
-// starts on the plain red so a fixed header painted red joins it seamlessly
-export const bandGradient = ['#8c1c24', '#8c1c24', '#a54e54', '#e3c2c4', '#f5f5f6'] as const;
+// the band behind the top of a main screen: white, fading into the ground; it
+// starts on the header's white so a fixed header joins it seamlessly
+export const bandGradient = ['#ffffff', '#ffffff', '#ffffff', '#f8f8f9', '#f5f5f6'] as const;
 
 export const fonts = {
   display: 'Unbounded_800ExtraBold',
@@ -91,17 +94,18 @@ export const fonts = {
 };
 
 export const radius = {
-  sm: 12,
-  md: 16,
-  lg: 18,
-  xl: 22,
-  pill: 999,
+  sm: 6,
+  md: 8,
+  lg: 8,
+  xl: 8,
+  // chips and pill buttons: a soft rectangle now, not a full pill
+  pill: 8,
 };
 
 // lift for the few things that float: the tab dock and the bottom action bar
 export const floatShadow = {
-  shadowColor: '#6d161c',
-  shadowOpacity: 0.32,
+  shadowColor: '#1a1a1a',
+  shadowOpacity: 0.14,
   shadowRadius: 22,
   shadowOffset: { width: 0, height: 12 },
   elevation: 12,

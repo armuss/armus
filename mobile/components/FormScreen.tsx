@@ -6,7 +6,7 @@ import { ScrollBand } from './Band';
 import SimpleHeader from './SimpleHeader';
 import { colors, fonts, radius } from '../lib/theme';
 
-/** A small settings form opened from Profil: header on the red band, a white card with the fields. */
+/** A small settings form opened from Profil: a white header, a white card with the fields. */
 export default function FormScreen({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
   return (
     <SafeAreaView style={styles.safeRed} edges={['top']}>
@@ -37,16 +37,16 @@ export function FormMessage({ text, error }: { text: string; error?: boolean }) 
 }
 
 const styles = StyleSheet.create({
-  safeRed: { flex: 1, backgroundColor: colors.red },
+  safeRed: { flex: 1, backgroundColor: colors.header },
   list: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: 16, paddingBottom: 32 },
-  intro: { fontFamily: fonts.bodyMedium, fontSize: 13.5, lineHeight: 19, color: 'rgba(255,255,255,0.9)', marginTop: 4, marginBottom: 12, paddingHorizontal: 4 },
+  intro: { fontFamily: fonts.bodyMedium, fontSize: 13.5, lineHeight: 19, color: colors.muted, marginTop: 4, marginBottom: 12, paddingHorizontal: 4 },
   card: { backgroundColor: colors.panel, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.border, padding: 16, marginTop: 6 },
   field: { marginBottom: 14 },
   label: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.muted, marginBottom: 6, marginLeft: 2 },
   input: {
     height: 50,
-    borderRadius: 15,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#e5e5ea',
     backgroundColor: colors.panel,

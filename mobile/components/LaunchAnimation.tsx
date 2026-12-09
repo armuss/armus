@@ -11,8 +11,8 @@ import { useAuth } from '../lib/auth';
  *   1. the still launch screen: white, with a small red dot in the middle
  *      (assets/splash-icon.png - this layer draws the very same dot, so the
  *      hand-over from the native launch screen can't be seen)
- *   2. the dot opens into a red circle until the whole screen is red
- *   3. the hand-written ARMUS wordmark comes up on the red, in white
+ *   2. the dot melts away while the hand-written ARMUS wordmark comes up
+ *      in its place, in red, on the white
  *   4. the whole layer fades away and the app shows
  *
  * Only transforms and opacity move, so it runs on the native driver and
@@ -46,7 +46,6 @@ export default function LaunchAnimation() {
   const started = useRef(false);
   const reduceMotion = useRef(false);
 
-  const grow = useRef(new Animated.Value(0)).current;
   const word = useRef(new Animated.Value(0)).current;
   const sheet = useRef(new Animated.Value(1)).current;
 
@@ -54,7 +53,10 @@ export default function LaunchAnimation() {
   // its middle) and starts scaled down to the launch screen's dot - a
   // small circle blown up would come out blurred at the edge
   const full = Math.ceil(Math.hypot(width, height) * 1.04);
-  const scale = grow.interpolate({ inputRange: [0, 1], outputRange: [DOT / full, 1] });
+  // the dot keeps its launch-screen size (the screen stays white) and fades
+  // as the wordmark comes in
+  const scale = DOT / full;
+  const dotOpacity = word.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   const wordWidth = Math.min(width * 0.56, 260);
 
   useEffect(() => {
@@ -82,9 +84,8 @@ export default function LaunchAnimation() {
     }
 
     Animated.parallel([
-      Animated.timing(grow, { toValue: 1, delay: 120, duration: 820, easing: Easing.inOut(Easing.cubic), useNativeDriver: NATIVE }),
-      Animated.timing(word, { toValue: 1, delay: 760, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }),
-      Animated.timing(sheet, { toValue: 0, delay: 1700, duration: 360, easing: Easing.inOut(Easing.cubic), useNativeDriver: NATIVE }),
+      Animated.timing(word, { toValue: 1, delay: 300, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }),
+      Animated.timing(sheet, { toValue: 0, delay: 1300, duration: 360, easing: Easing.inOut(Easing.cubic), useNativeDriver: NATIVE }),
     ]).start(() => setDone(true));
   }
 
@@ -120,6 +121,7 @@ export default function LaunchAnimation() {
             width: full,
             height: full,
             borderRadius: full / 2,
+            opacity: dotOpacity,
             transform: [{ scale }],
           },
         ]}
@@ -136,7 +138,7 @@ export default function LaunchAnimation() {
           style={{
             width: wordWidth,
             height: wordWidth * WORDMARK_RATIO,
-            tintColor: '#ffffff',
+            tintColor: RED,
             opacity: word,
             transform: [{ scale: word.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }],
           }}

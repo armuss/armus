@@ -112,7 +112,7 @@ export default function FirstLessonQuestions({
 const styles = StyleSheet.create({
   prompt: { marginTop: 12, alignSelf: 'flex-start' },
   promptText: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: colors.red },
-  cardBox: { marginTop: 12, padding: 14, borderRadius: 14, backgroundColor: colors.champagne },
+  cardBox: { marginTop: 12, padding: 14, borderRadius: 6, backgroundColor: colors.champagne },
   title: { fontFamily: fonts.tight, fontSize: 26, letterSpacing: -0.8, color: INK, textAlign: 'center' },
   cardTitle: { fontFamily: fonts.tightBold, fontSize: 17, letterSpacing: -0.3, color: INK },
   note: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.muted, marginTop: 6 },
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   choice: {
     flex: 1,
     height: 40,
-    borderRadius: 10,
+    borderRadius: 6,
     borderWidth: 1.5,
     borderColor: '#dcdce0',
     backgroundColor: '#ffffff',

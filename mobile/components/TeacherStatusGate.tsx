@@ -94,7 +94,7 @@ export default function TeacherStatusGate({ gate }: { gate: TeacherGate }) {
               await refreshProfile();
               setRefreshing(false);
             }}
-            tintColor={colors.onRed}
+            tintColor={colors.red}
           />
         }
       >
@@ -121,21 +121,21 @@ export default function TeacherStatusGate({ gate }: { gate: TeacherGate }) {
 
 const styles = StyleSheet.create({
   // the status bar area is plain red; the list paints the ground and carries the band
-  safeRed: { flex: 1, backgroundColor: colors.red },
+  safeRed: { flex: 1, backgroundColor: colors.header },
   list: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 32 },
   eyebrow: {
     fontFamily: fonts.bodyBold,
     fontSize: 11.5,
     letterSpacing: 1,
-    color: 'rgba(255,255,255,0.8)',
+    color: colors.muted,
     marginBottom: 8,
   },
   title: {
     fontFamily: fonts.displayBlack,
     fontSize: 25,
     lineHeight: 31,
-    color: colors.onRed,
+    color: colors.ink,
     letterSpacing: -0.5,
     marginBottom: 22,
   },

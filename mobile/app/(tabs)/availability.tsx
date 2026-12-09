@@ -156,7 +156,7 @@ export default function Availability() {
         <Band height={150} />
         <SafeAreaView style={[styles.safe, styles.centered]}>
           {loading ? (
-            <ActivityIndicator color={colors.onRed} />
+            <ActivityIndicator color={colors.red} />
           ) : (
             <Pressable onPress={() => setReloadKey((k) => k + 1)} style={styles.retry}>
               <Text style={styles.retryText}>{t("Programın yüklenemedi.")}</Text>
@@ -273,29 +273,29 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   safe: { flex: 1, backgroundColor: 'transparent' },
   // the status bar area is plain red; the list paints the ground and carries the band
-  safeRed: { flex: 1, backgroundColor: colors.red },
+  safeRed: { flex: 1, backgroundColor: colors.header },
   list: { flex: 1, backgroundColor: colors.bg },
   centered: { alignItems: 'center', justifyContent: 'center' },
   retry: { alignItems: 'center', gap: 6, padding: 20 },
   retryText: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.ink, textAlign: 'center' },
   retryLink: { fontFamily: fonts.bodyExtraBold, color: colors.red },
   content: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 24 },
-  title: { fontFamily: fonts.display, fontSize: 26, color: colors.onRed, letterSpacing: -0.8 },
-  subtitle: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.85)', marginTop: 4 },
+  title: { fontFamily: fonts.display, fontSize: 26, color: colors.ink, letterSpacing: -0.8 },
+  subtitle: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 19, color: colors.muted, marginTop: 4 },
   presets: { marginHorizontal: -16, marginTop: 14, marginBottom: 12 },
   presetsInner: { paddingHorizontal: 16, gap: 8 },
-  // quick-fill chips on the red band
+  // quick-fill chips on the white header
   preset: {
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: colors.panel,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
-    borderRadius: 99,
+    borderColor: colors.border,
+    borderRadius: 8,
     paddingHorizontal: 13,
     paddingVertical: 8,
   },
-  presetClear: { backgroundColor: colors.cream, borderColor: colors.cream },
-  presetText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.onRed },
-  table: { backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border, borderRadius: 18, overflow: 'hidden' },
+  presetClear: { backgroundColor: colors.redSoft, borderColor: colors.redSoft },
+  presetText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
+  table: { backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.border, borderRadius: 8, overflow: 'hidden' },
   row: { borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 13 },
   dayName: { width: 40, fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.ink },
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
   editor: { paddingHorizontal: 14, paddingBottom: 14 },
   editorHint: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.faint, marginBottom: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  cell: { width: '23.5%', alignItems: 'center', paddingVertical: 9, borderRadius: 10, backgroundColor: colors.panel2 },
+  cell: { width: '23.5%', alignItems: 'center', paddingVertical: 9, borderRadius: 6, backgroundColor: colors.panel2 },
   cellOn: { backgroundColor: colors.dark },
   cellText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.muted, fontVariant: ['tabular-nums'] },
   cellTextOn: { color: colors.onRed },
@@ -313,6 +313,6 @@ const styles = StyleSheet.create({
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
   status: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.muted },
   bar: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6, backgroundColor: colors.bg },
-  save: { height: 54, borderRadius: 18, backgroundColor: colors.dark, alignItems: 'center', justifyContent: 'center' },
+  save: { height: 54, borderRadius: 8, backgroundColor: colors.dark, alignItems: 'center', justifyContent: 'center' },
   saveText: { fontFamily: fonts.bodyExtraBold, fontSize: 15, color: colors.onRed },
 });
