@@ -49,7 +49,7 @@ export default function AnnouncementFrame({ children }: { children: ReactNode })
     <View style={[styles.frame, !message && { backgroundColor: 'transparent' }]}>
       {!!message && (
       <View style={[styles.bar, { paddingTop: insets.top + 8 }]} accessibilityRole="alert">
-        <Ionicons name="megaphone-outline" size={16} color={colors.onRed} />
+        <Ionicons name="megaphone-outline" size={16} color={colors.red} />
         <Text style={styles.text}>{message}</Text>
         <Pressable
           onPress={() => {
@@ -59,7 +59,7 @@ export default function AnnouncementFrame({ children }: { children: ReactNode })
           hitSlop={10}
           accessibilityLabel={t("Duyuruyu kapat")}
         >
-          <Ionicons name="close" size={18} color={colors.onRed} />
+          <Ionicons name="close" size={18} color={colors.red} />
         </Pressable>
       </View>
       )}
@@ -70,14 +70,14 @@ export default function AnnouncementFrame({ children }: { children: ReactNode })
 }
 
 const styles = StyleSheet.create({
-  frame: { flex: 1, backgroundColor: colors.red },
+  frame: { flex: 1, backgroundColor: colors.header },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: colors.redDeep,
+    backgroundColor: colors.redSoft,
     paddingHorizontal: 16,
     paddingBottom: 10,
   },
-  text: { flex: 1, fontFamily: fonts.bodySemibold, fontSize: 13.5, lineHeight: 19, color: colors.onRed },
+  text: { flex: 1, fontFamily: fonts.bodySemibold, fontSize: 13.5, lineHeight: 19, color: colors.redDeep },
 });

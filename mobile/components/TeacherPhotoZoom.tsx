@@ -105,7 +105,7 @@ export default function TeacherPhotoZoom({
         pointerEvents="none"
         style={[styles.photoWrap, { left, top, width: size, height: size, opacity: reduceMotion.current ? progress : 1, transform: grow }]}
       >
-        <TeacherPhoto teacher={teacher} style={{ width: size - RING * 2, height: size - RING * 2, borderRadius: 18 }} initialsSize={64} />
+        <TeacherPhoto teacher={teacher} style={{ width: size - RING * 2, height: size - RING * 2, borderRadius: 8 }} initialsSize={64} />
         {!!country?.flag && (
           <View style={styles.flagBadge}>
             <Text style={styles.flagText}>{country.flag}</Text>
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
   photoWrap: {
     position: 'absolute',
     padding: RING,
-    borderRadius: 18 + RING,
+    borderRadius: 8 + RING,
     backgroundColor: '#ffffff',
     shadowColor: '#000000',
     shadowOpacity: 0.28,
@@ -173,6 +173,6 @@ const styles = StyleSheet.create({
   countryRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
   countryText: { fontFamily: fonts.bodySemibold, fontSize: 15, color: '#3a3a40' },
   closeWrap: { position: 'absolute', right: 14 },
-  closeBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#f0f0f2', alignItems: 'center', justifyContent: 'center' },
+  closeBtn: { width: 40, height: 40, borderRadius: 10, backgroundColor: '#f0f0f2', alignItems: 'center', justifyContent: 'center' },
   hint: { position: 'absolute', left: 24, right: 24, textAlign: 'center', fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.faint },
 });

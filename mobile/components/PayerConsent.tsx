@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
   box: {
     width: 20,
     height: 20,
-    borderRadius: radius.sm,
+    borderRadius: 10,
     borderWidth: 1.5,
     borderColor: colors.border,
     alignItems: 'center',

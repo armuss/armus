@@ -61,7 +61,7 @@ export default function LanguageSheet({ visible, onClose }: { visible: boolean; 
 
 const styles = StyleSheet.create({
   shade: { flex: 1, backgroundColor: 'rgba(10,10,10,0.45)' },
-  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 22, paddingTop: 10 },
+  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 8, borderTopRightRadius: 8, paddingHorizontal: 22, paddingTop: 10 },
   grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 16 },
   title: { fontFamily: fonts.display, fontSize: 20, color: colors.ink, letterSpacing: -0.3 },
   sub: { fontFamily: fonts.body, fontSize: 13.5, color: colors.muted, marginTop: 6, marginBottom: 16 },
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.panel,
   },
   optionOn: { borderColor: colors.red, backgroundColor: colors.redSoft },
-  badge: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.panel2, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 40, height: 40, borderRadius: 6, backgroundColor: colors.panel2, alignItems: 'center', justifyContent: 'center' },
   badgeOn: { backgroundColor: colors.red },
   badgeText: { fontFamily: fonts.bodyExtraBold, fontSize: 13, color: colors.ink },
   name: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },

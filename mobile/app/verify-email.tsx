@@ -156,13 +156,13 @@ export default function VerifyEmail() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.red },
+  screen: { flex: 1, backgroundColor: colors.header },
   list: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: 28, paddingTop: 24, paddingBottom: 40 },
   brand: { alignItems: 'center', marginBottom: 40 },
-  eyebrow: { fontFamily: fonts.bodyExtraBold, fontSize: 11, letterSpacing: 1.2, color: 'rgba(255,255,255,0.8)', marginTop: 22 },
-  title: { fontFamily: fonts.display, fontSize: 26, color: colors.onRed, marginTop: 6, letterSpacing: -0.5, textAlign: 'center' },
-  note: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: 'rgba(255,255,255,0.88)', marginTop: 8, textAlign: 'center' },
+  eyebrow: { fontFamily: fonts.bodyExtraBold, fontSize: 11, letterSpacing: 1.2, color: colors.muted, marginTop: 22 },
+  title: { fontFamily: fonts.display, fontSize: 26, color: colors.ink, marginTop: 6, letterSpacing: -0.5, textAlign: 'center' },
+  note: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 8, textAlign: 'center' },
   label: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.ink, marginBottom: 8 },
   input: {
     height: 56,

@@ -150,7 +150,7 @@ export default function VoiceCard({ id, url, mine }: { id: string; url: string; 
 const styles = StyleSheet.create({
   card: { width: 236, gap: 8, paddingTop: 2 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  play: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.champagne, alignItems: 'center', justifyContent: 'center' },
+  play: { width: 44, height: 44, borderRadius: 6, backgroundColor: colors.champagne, alignItems: 'center', justifyContent: 'center' },
   playMine: { backgroundColor: 'rgba(255,255,255,0.18)' },
   playPressed: { transform: [{ scale: 0.94 }] },
   playIcon: { marginLeft: 3 },

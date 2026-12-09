@@ -103,7 +103,7 @@ export default function Profile() {
           <Text style={styles.name}>{capitalizeName(profile?.name)}</Text>
           <Text style={styles.roleLine}>{roleLine}</Text>
           <Pressable onPress={() => router.push('/profile/edit')} style={styles.editPill} accessibilityRole="button">
-            <Ionicons name="create-outline" size={14} color={colors.onRed} />
+            <Ionicons name="create-outline" size={14} color={colors.ink} />
             <Text style={styles.editPillText}>{t("Profili düzenle")}</Text>
           </Pressable>
         </View>
@@ -308,16 +308,16 @@ function Tile({
 
 const styles = StyleSheet.create({
   // the status bar area is plain red; the scroll view paints the ground and carries the band
-  safeRed: { flex: 1, backgroundColor: colors.red },
+  safeRed: { flex: 1, backgroundColor: colors.header },
   list: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: 16, paddingBottom: 28 },
 
   head: { alignItems: 'center', paddingTop: 10 },
-  avatar: { width: 84, height: 84, borderRadius: 42, borderWidth: 3, borderColor: colors.cream, backgroundColor: colors.champagne },
+  avatar: { width: 84, height: 84, borderRadius: 42, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.champagne },
   avatarFallback: { alignItems: 'center', justifyContent: 'center' },
   avatarInitial: { fontFamily: fonts.display, fontSize: 30, color: colors.red },
-  name: { fontFamily: fonts.display, fontSize: 21, color: colors.onRed, marginTop: 10, letterSpacing: -0.5, textAlign: 'center' },
-  roleLine: { fontFamily: fonts.bodyMedium, fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 3 },
+  name: { fontFamily: fonts.display, fontSize: 21, color: colors.ink, marginTop: 10, letterSpacing: -0.5, textAlign: 'center' },
+  roleLine: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted, marginTop: 3 },
   editPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -326,11 +326,11 @@ const styles = StyleSheet.create({
     height: 32,
     paddingHorizontal: 12,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: colors.panel,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    borderColor: colors.border,
   },
-  editPillText: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.onRed },
+  editPillText: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.ink },
 
   wordsCard: {
     marginTop: 20,
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   track: { height: 6, borderRadius: 3, backgroundColor: '#ececee', overflow: 'hidden', marginTop: 10 },
   trackFill: { height: '100%', borderRadius: 3, backgroundColor: colors.petrol },
   mini: { width: 108, height: 96 },
-  miniCard: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 14, borderWidth: 1, borderColor: colors.champagneDeep },
+  miniCard: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 6, borderWidth: 1, borderColor: colors.champagneDeep },
   miniBack1: { backgroundColor: colors.champagne, transform: [{ rotate: '-7deg' }, { translateX: -5 }, { translateY: 4 }] },
   miniBack2: { backgroundColor: colors.goldPale, transform: [{ rotate: '4deg' }, { translateX: 4 }, { translateY: 2 }] },
   miniFront: {
@@ -367,7 +367,7 @@ const styles = StyleSheet.create({
   miniTerm: { fontFamily: fonts.displayBold, fontSize: 13, color: colors.red, textAlign: 'center' },
   miniCat: { fontFamily: fonts.body, fontSize: 10, color: colors.muted },
   wordsBtns: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  btn: { height: 44, borderRadius: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 14 },
+  btn: { height: 44, borderRadius: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 14 },
   btnRed: { backgroundColor: colors.red },
   btnRedText: { fontFamily: fonts.bodyExtraBold, fontSize: 14, color: colors.onRed },
   btnLight: { backgroundColor: colors.panel, borderWidth: 1, borderColor: '#dcdce0' },
@@ -380,12 +380,12 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     minHeight: 118,
     backgroundColor: colors.panel,
-    borderRadius: 18,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 14,
   },
-  tileIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.redSoft },
+  tileIcon: { width: 36, height: 36, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.redSoft },
   tileIconChampagne: { backgroundColor: colors.champagne },
   tileIconPetrol: { backgroundColor: colors.petrolSoft },
   tileCorner: { position: 'absolute', top: 14, right: 12 },
