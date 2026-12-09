@@ -12,6 +12,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.armus.app",
+      "usesAppleSignIn": true,
       "buildNumber": "1",
       "infoPlist": {
         "NSCameraUsageDescription": "Canlı ders odasına girmek için kameranı kullanmamız gerekiyor.",
@@ -68,7 +69,9 @@
         {
           "microphonePermission": "Sesli mesaj kaydedebilmen ve canlı derste konuşabilmen için mikrofonunu kullanmamız gerekiyor."
         }
-      ]
+      ],
+      "expo-web-browser",
+      "expo-apple-authentication"
     ],
     "extra": {
       "eas": {
