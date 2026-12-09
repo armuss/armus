@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import Band from '../../components/Band';
+import SocialSignIn from '../../components/SocialSignIn';
 import { colors, fonts } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
 
@@ -32,6 +33,7 @@ export default function SignupOptions() {
           <Text style={styles.subtitleAccent}>{t("500'den fazla")}</Text> {t(" onaylı öğretmene anında eriş")}</Text>
 
         <View style={styles.options}>
+          <SocialSignIn onSignedIn={() => router.replace('/(tabs)')} />
           <PrimaryOption icon="mail-outline" label={t("E-posta ile kaydol")} onPress={() => router.push('/(auth)/register')} />
         </View>
 
@@ -88,7 +90,7 @@ const styles = StyleSheet.create({
     color: colors.red,
   },
   options: {
-    gap: 14,
+    gap: 12,
   },
   option: {
     height: 56,

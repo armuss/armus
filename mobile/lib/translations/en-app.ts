@@ -30,6 +30,8 @@ export const EN_APP: Record<string, string | [string, string]> = {
   'Şifre sıfırlama bağlantısını e-postana gönderdik. Bağlantıdan yeni şifreni belirleyip buradan giriş yapabilirsin.': 'We sent a password reset link to your email. Set your new password from the link, then log in here.',
   'Gönderiliyor…': 'Sending…',
   'Giriş yapılamadı. Lütfen tekrar dene.': "Couldn't log in. Please try again.",
+  'Google ile devam et': 'Continue with Google',
+  'ya da': 'or',
   'Giriş yapmalısın.': 'You need to log in.',
 
   // ---- messages the server (Edge Functions) answers with - lib/edge.ts

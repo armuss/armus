@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScrollBand, useBandFit } from '../../components/Band';
 import Button from '../../components/Button';
 import Logo from '../../components/Logo';
+import SocialSignIn from '../../components/SocialSignIn';
 import { signInThrottled } from '../../lib/signin';
 import { supabase } from '../../lib/supabase';
 import { colors, fonts, radius } from '../../lib/theme';
@@ -72,9 +73,13 @@ export default function Login() {
       setError(signInError);
       return;
     }
-    // sent here from a screen (a teacher's page, as a guest): back to it,
-    // like the website's login?next= - the email-code gate still applies
-    // there. Otherwise the tabs.
+    afterSignIn();
+  }
+
+  // sent here from a screen (a teacher's page, as a guest): back to it,
+  // like the website's login?next= - the email-code gate still applies
+  // there. Otherwise the tabs.
+  function afterSignIn() {
     if (nextPath) router.dismissTo(nextPath as any);
     else router.replace('/(tabs)');
   }
@@ -129,6 +134,13 @@ export default function Login() {
             <Button label={t("Giriş Yap")} onPress={handleLogin} loading={loading} />
           </View>
 
+          <View style={styles.orRow}>
+            <View style={styles.orLine} />
+            <Text style={styles.orText}>{t("ya da")}</Text>
+            <View style={styles.orLine} />
+          </View>
+          <SocialSignIn onSignedIn={afterSignIn} />
+
           <Text style={styles.switchRow}>
             {t("Hesabın yok mu?")}{' '}
             <Link href="/(auth)/signup-options" style={styles.switchLink}>
@@ -141,6 +153,9 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
+  orRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 22, marginBottom: 18 },
+  orLine: { flex: 1, height: 1, backgroundColor: colors.border },
+  orText: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted },
   forgotRow: {
     alignSelf: 'flex-end',
     marginTop: -6,
