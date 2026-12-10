@@ -21,6 +21,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { select } from '../lib/haptics';
 import Band from '../components/Band';
 import { useAuth } from '../lib/auth';
 import { confirmAsync, notify } from '../lib/dialogs';
@@ -166,6 +167,7 @@ export default function Words() {
   }
 
   function pickCategory(c: string) {
+    select();
     setCategory(c);
     setIndex(0);
     setFlipped(false);

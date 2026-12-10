@@ -18,6 +18,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import WebView from 'react-native-webview';
 
+import { failure, select, success } from '../../lib/haptics';
 import Button from '../../components/Button';
 import PayerConsent from '../../components/PayerConsent';
 import {
@@ -284,6 +285,7 @@ export default function Booking() {
   if (selectedWhen) lastWhen.current = selectedWhen;
 
   function pickDate(key: string) {
+    select();
     setSelectedDate(key);
     setSelectedTime(null);
     setPartKey(null);
@@ -323,6 +325,7 @@ export default function Booking() {
   // trial as a regular lesson when the student's trial with this teacher
   // was already taken meanwhile).
   function finishBooking(creditApplied: boolean, bookedType: string = type) {
+    success();
     if (bookedType === 'trial' && teacher) {
       // the booked slot comes along, so the package screen confirms the
       // trial first - it used to open with no word that the trial (maybe
@@ -498,6 +501,7 @@ export default function Booking() {
             refreshCredits();
             if (status === 'failed') {
               setPhase('picking');
+              failure();
               setError(t("Ödeme tamamlanmadı ya da iptal edildi. Rezervasyon oluşturulmadı — istersen tekrar deneyebilirsin."));
             } else if (status === 'slot_taken') {
               setPhase('picking');
@@ -664,6 +668,7 @@ export default function Booking() {
                   selected={selectedTime}
                   width={chipWidth}
                   onPick={(time) => {
+                    select();
                     setSelectedTime(time);
                     setError('');
                   }}

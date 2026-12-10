@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import Photo from './Photo';
 import { formatSeconds, type PendingFile } from '../lib/chatMedia';
 import { useT } from '../lib/i18n';
 import { colors, fonts } from '../lib/theme';
@@ -120,7 +121,7 @@ function TrayChip({ file, busy, failed, locked, onRemove }: { file: PendingFile;
       ]}
     >
       {file.kind === 'image' ? (
-        <Image source={{ uri: file.uri }} style={[styles.thumb, failed && styles.failed]} />
+        <Photo uri={file.uri} style={[styles.thumb, failed && styles.failed]} />
       ) : file.kind === 'video' ? (
         <View style={[styles.thumb, styles.videoThumb, failed && styles.failed]}>
           <Ionicons name="play" size={20} color="#ffffff" />

@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { select } from '../lib/haptics';
 import { countryKey, teacherCountry } from '../lib/countries';
 import { tr, useLang, useT, type Lang } from '../lib/i18n';
 import { speaksEnglishNatively } from '../lib/languages';
@@ -586,7 +587,15 @@ function FilterPage({
     flash(s);
   }
 
-  const set = (patch: Partial<Filters>) => setDraft((d) => ({ ...d, ...patch }));
+  const set = (patch: Partial<Filters>) => {
+    select();
+    setDraft((d) => ({ ...d, ...patch }));
+  };
+  // a chip or cell switched on or off: a selection tap, then the change
+  const pickDraft: typeof setDraft = (next) => {
+    select();
+    setDraft(next);
+  };
 
   function section(s: Section, title: string, hint: string | null, body: ReactNode) {
     return (
@@ -703,7 +712,7 @@ function FilterPage({
                       return (
                         <Pressable
                           key={key}
-                          onPress={() => setDraft((d) => ({ ...d, blocks: toggle(d.blocks, key) }))}
+                          onPress={() => pickDraft((d) => ({ ...d, blocks: toggle(d.blocks, key) }))}
                           style={[styles.tile, on && styles.tileOn]}
                           accessibilityRole="checkbox"
                           accessibilityState={{ checked: on }}
@@ -725,7 +734,7 @@ function FilterPage({
                     return (
                       <Pressable
                         key={d}
-                        onPress={() => setDraft((x) => ({ ...x, days: toggle(x.days, d) }))}
+                        onPress={() => pickDraft((x) => ({ ...x, days: toggle(x.days, d) }))}
                         style={[styles.day, on && styles.dayOn]}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: on }}
@@ -746,7 +755,7 @@ function FilterPage({
             t('Ne için çalışacaksın?'),
             <View style={styles.pills}>
               {TAGS.map((x) => (
-                <Pill key={x} label={t(x)} on={draft.tags.includes(x)} onPress={() => setDraft((d) => ({ ...d, tags: toggle(d.tags, x) }))} />
+                <Pill key={x} label={t(x)} on={draft.tags.includes(x)} onPress={() => pickDraft((d) => ({ ...d, tags: toggle(d.tags, x) }))} />
               ))}
             </View>
           )}
@@ -763,7 +772,7 @@ function FilterPage({
                     return (
                       <Pressable
                         key={c.key}
-                        onPress={() => setDraft((d) => ({ ...d, countries: toggle(d.countries, c.key) }))}
+                        onPress={() => pickDraft((d) => ({ ...d, countries: toggle(d.countries, c.key) }))}
                         style={[styles.row, i > 0 && styles.rowLine]}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: on }}
@@ -812,7 +821,7 @@ function FilterPage({
             <>
               <View style={styles.pills}>
                 {LANGS.map(([x]) => (
-                  <Pill key={x} label={t(x)} on={draft.langs.includes(x)} onPress={() => setDraft((d) => ({ ...d, langs: toggle(d.langs, x) }))} />
+                  <Pill key={x} label={t(x)} on={draft.langs.includes(x)} onPress={() => pickDraft((d) => ({ ...d, langs: toggle(d.langs, x) }))} />
                 ))}
               </View>
               <Text style={styles.hint}>{t('Yeni başlıyorsan Türkçe bilen bir öğretmen ilk derslerde işini kolaylaştırır.')}</Text>
@@ -829,7 +838,7 @@ function FilterPage({
                 return (
                   <Pressable
                     key={x}
-                    onPress={() => setDraft((d) => ({ ...d, levels: toggle(d.levels, x) }))}
+                    onPress={() => pickDraft((d) => ({ ...d, levels: toggle(d.levels, x) }))}
                     style={[styles.tile, on && styles.tileOn]}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: on }}

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { select } from '../../lib/haptics';
 import { ScrollBand } from '../../components/Band';
 import Button from '../../components/Button';
 import Logo from '../../components/Logo';
@@ -272,6 +273,7 @@ export default function GoalQuiz() {
     value: string,
     max?: number
   ) {
+    select();
     setAnswers((prev) => {
       const list = prev[field];
       const has = list.includes(value);
