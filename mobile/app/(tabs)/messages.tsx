@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, AppState, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import Photo from '../../components/Photo';
 import { ScrollBand } from '../../components/Band';
 import Button from '../../components/Button';
 import { useAuth } from '../../lib/auth';
@@ -122,7 +123,7 @@ export default function Messages() {
               }
             >
               {item.otherPhoto ? (
-                <Image source={{ uri: item.otherPhoto }} style={styles.avatar} />
+                <Photo uri={item.otherPhoto} style={styles.avatar} />
               ) : (
                 <View style={[styles.avatar, styles.avatarFallback]}>
                   <Text style={styles.avatarInitial}>{(item.otherName || '?')[0]?.toUpperCase()}</Text>

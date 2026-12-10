@@ -9,7 +9,6 @@ import {
   Animated,
   AppState,
   FlatList,
-  Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -23,6 +22,8 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { press, select } from '../../lib/haptics';
+import Photo from '../../components/Photo';
 import { AttachDial, AttachTray, type AttachSource } from '../../components/AttachTray';
 import { useLightStatusBar } from '../../components/Band';
 import ChatHeader, { chatHeaderSpace } from '../../components/ChatHeader';
@@ -325,6 +326,7 @@ export default function Chat() {
   function openMenu(item: Message) {
     const node = bubbleRefs.current[item.id];
     if (!node) return;
+    press();
     Keyboard.dismiss();
     node.measureInWindow((x, y, width, height) => setMenu({ item, anchor: { x, y, width, height } }));
   }
@@ -362,6 +364,7 @@ export default function Chat() {
 
   // one emoji per person: the same one again takes it back
   async function toggleReaction(messageId: string, emoji: string) {
+    select();
     if (!profile || blockedByTeacher) return;
     const myId = profile.id;
     const before = reactions;
@@ -881,7 +884,7 @@ export default function Chat() {
           onClose={() => setMenu(null)}
         >
           {menu.item.attachmentType === 'image' && menu.item.attachmentUrl ? (
-            <Image source={{ uri: menu.item.attachmentUrl }} style={styles.menuPhoto} />
+            <Photo uri={menu.item.attachmentUrl} style={styles.menuPhoto} />
           ) : menu.item.attachmentType ? (
             <Text style={[styles.bubbleText, menu.item.senderId === profile?.id && styles.bubbleTextMine, { fontFamily: fonts.bodySemibold }]}>
               {attachmentPreviewLabel(menu.item.attachmentType)}

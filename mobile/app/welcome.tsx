@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { select } from '../lib/haptics';
+import Photo from '../components/Photo';
 import Button from '../components/Button';
 import { TEACHERS } from '../lib/teachers-data';
 import { colors, fonts } from '../lib/theme';
@@ -191,7 +193,7 @@ export default function Welcome() {
                     },
                   ]}
                 >
-                  <Image source={{ uri: teacher.photo! }} style={styles.polaPhoto} />
+                  <Photo uri={teacher.photo!} style={styles.polaPhoto} />
                   <Text style={styles.polaName} numberOfLines={1}>
                     {teacher.name}
                   </Text>
@@ -216,7 +218,10 @@ export default function Welcome() {
               return (
                 <Pressable
                   key={code}
-                  onPress={() => setLang(code)}
+                  onPress={() => {
+                    select();
+                    setLang(code);
+                  }}
                   style={({ pressed }) => [styles.langBtn, on && styles.langBtnOn, pressed && { opacity: 0.85 }]}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on }}

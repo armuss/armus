@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import Photo from '../../components/Photo';
 import { ScrollBand } from '../../components/Band';
 import { useAuth } from '../../lib/auth';
 import { BLOCK_REASONS, blockStudent, getBlockedStudents, unblockStudent, type BlockReason } from '../../lib/blocks';
@@ -185,7 +186,7 @@ export default function Students() {
               disabled={openingId === item.id}
             >
               {item.photo ? (
-                <Image source={{ uri: item.photo }} style={styles.avatar} />
+                <Photo uri={item.photo} style={styles.avatar} />
               ) : (
                 <View style={[styles.avatar, styles.avatarFallback]}>
                   <Text style={styles.avatarInitial}>{item.name[0]?.toUpperCase()}</Text>

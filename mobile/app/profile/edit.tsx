@@ -3,7 +3,6 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import Photo from '../../components/Photo';
 import { ScrollBand } from '../../components/Band';
 import Button from '../../components/Button';
 import { useAuth } from '../../lib/auth';
@@ -264,7 +264,7 @@ export default function EditProfile() {
             onLayout={(e) => setPhotoBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
           >
             {localPhotoUri || photoUrl ? (
-              <Image source={{ uri: localPhotoUri || photoUrl! }} style={styles.photo} />
+              <Photo uri={localPhotoUri || photoUrl!} style={styles.photo} />
             ) : (
               <View style={[styles.photo, styles.photoFallback]}>
                 <Text style={styles.photoFallbackText}>{(name[0] || '?').toUpperCase()}</Text>

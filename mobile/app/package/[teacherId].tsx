@@ -5,6 +5,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { SafeAreaView } from 'react-native-safe-area-context';
 import WebView from 'react-native-webview';
 
+import { select, success } from '../../lib/haptics';
 import { ScrollBand } from '../../components/Band';
 import Button from '../../components/Button';
 import PayerConsent from '../../components/PayerConsent';
@@ -94,6 +95,7 @@ export default function PackageOffer() {
   }
 
   function pickOption(option: PackageOption) {
+    select();
     setSelected(option);
     setError('');
     setPhase('confirm');
@@ -163,6 +165,7 @@ export default function PackageOffer() {
       return;
     }
     if (result.bookedDirectly) {
+      success();
       setPhase('success');
       return;
     }
@@ -214,6 +217,7 @@ export default function PackageOffer() {
             checkoutHandled.current = true;
             if (checkoutParams.current) forgetCheckout(profile?.id || '', checkoutParams.current);
             if (status === 'success') {
+              success();
               setPhase('success');
             } else if (status === 'failed') {
               setPhase('confirm');

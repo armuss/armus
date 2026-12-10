@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { tap } from '../../lib/haptics';
 import Band, { ScrollBand, useBandFit } from '../../components/Band';
 import { EMPTY_FILTERS, FilterBar, applyFilters, hasActiveFilters, type Filters } from '../../components/ExploreFilters';
 import { useTeacherActions } from '../../components/TeacherActions';
@@ -85,6 +86,7 @@ function StudentBrowse() {
   // a double tap waiting on the old toggle could list a teacher twice
   function handleToggleFavorite(teacherId: string) {
     const on = !favoriteIds.includes(teacherId);
+    tap();
     setFavoriteIds((prev) => (on ? [...prev.filter((id) => id !== teacherId), teacherId] : prev.filter((id) => id !== teacherId)));
     setFavorite(teacherId, on);
   }

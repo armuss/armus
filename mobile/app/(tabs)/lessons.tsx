@@ -4,7 +4,6 @@ import { useCallback, useRef, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import {
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -19,6 +18,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { select } from '../../lib/haptics';
+import Photo from '../../components/Photo';
 import { ScrollBand } from '../../components/Band';
 import FirstLessonQuestions from '../../components/FirstLessonQuestions';
 import { CHECKIN_OK_KEY, CheckinBox, ReportStatus, ReviewBlock, checkinOpen } from '../../components/LessonAftercare';
@@ -443,7 +444,7 @@ export default function Lessons() {
     return (
       <View style={styles.banner}>
         {photo ? (
-          <Image source={{ uri: photo }} style={styles.bannerPhoto} />
+          <Photo uri={photo} style={styles.bannerPhoto} />
         ) : (
           <View style={[styles.bannerPhoto, styles.bannerInitial]}>
             <Text style={styles.bannerInitialText}>{shortDisplayName(b.teacherName).charAt(0)}</Text>
@@ -703,7 +704,10 @@ export default function Lessons() {
                 {strip.map(({ key, date }) => {
                   const on = key === dayKey;
                   return (
-                    <Pressable key={key} onPress={() => setSelectedDay(key)} style={[styles.day, on && styles.dayOn]}>
+                    <Pressable key={key} onPress={() => {
+                      select();
+                      setSelectedDay(key);
+                    }} style={[styles.day, on && styles.dayOn]}>
                       <Text style={[styles.dayName, on && styles.dayNameOn]}>{DAY_NAMES[date.getDay()]}</Text>
                       <Text style={[styles.dayNum, on && styles.dayNumOn]}>{date.getDate()}</Text>
                       {lessonDays.has(key) && <View style={styles.dayDot} />}

@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {  Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import Photo from '../../components/Photo';
 import Band from '../../components/Band';
 import Button from '../../components/Button';
 import { TEACHERS } from '../../lib/teachers-data';
@@ -20,10 +21,10 @@ export default function GetStarted() {
       <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
-          <Image source={{ uri: featured.photo! }} style={styles.heroPhoto} />
+          <Photo uri={featured.photo!} style={styles.heroPhoto} />
 
           <View style={styles.learnerBubble}>
-            <Image source={{ uri: learner.photo! }} style={styles.learnerPhoto} />
+            <Photo uri={learner.photo!} style={styles.learnerPhoto} />
             <View style={styles.onlineDot} />
             <View style={styles.learnerTag}>
               <Text style={styles.learnerTagText}>{t("Öğrenci", 1)}</Text>
@@ -31,7 +32,7 @@ export default function GetStarted() {
           </View>
 
           <View style={styles.teacherCard}>
-            <Image source={{ uri: featured.photo! }} style={styles.teacherThumb} />
+            <Photo uri={featured.photo!} style={styles.teacherThumb} />
             <View style={{ flex: 1 }}>
               <View style={styles.teacherCardTop}>
                 <Text style={styles.teacherName}>{featured.name}</Text>

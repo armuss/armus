@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { select } from '../../lib/haptics';
 import AnnouncementFrame from '../../components/AnnouncementBanner';
 import Button from '../../components/Button';
 import { teacherGate } from '../../components/TeacherStatusGate';
@@ -51,7 +52,10 @@ function Dock({ state, descriptors, emitter, navigateToTab, home }: BottomTabBar
               accessibilityLabel={label}
               onPress={() => {
                 const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-                if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+                if (!focused && !event.defaultPrevented) {
+                  select();
+                  navigateToTab(route.key);
+                }
               }}
               style={[styles.item, focused && styles.itemOn]}
             >

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { select } from '../lib/haptics';
 import type { Booking } from '../lib/bookings';
 import { notify } from '../lib/dialogs';
 import { FIRST_LESSON_QUESTIONS, submitFirstLessonFeedback, type FeedbackAnswers } from '../lib/firstLessonFeedback';
@@ -42,6 +43,7 @@ export default function FirstLessonQuestions({
   const answeredCount = Object.values(answers).filter((v) => v !== undefined).length;
 
   function pick(key: keyof FeedbackAnswers, value: boolean) {
+    select();
     setAnswers((prev) => ({ ...prev, [key]: prev[key] === value ? undefined : value }));
   }
 

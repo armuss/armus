@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+import Photo from './Photo';
 import { useT } from '../lib/i18n';
 import { colors, fonts } from '../lib/theme';
 
@@ -94,7 +95,7 @@ export default function ChatHeader({
 
   const avatar = (size: number) =>
     photo ? (
-      <Image source={{ uri: photo }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.champagne }} />
+      <Photo uri={photo} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.champagne }} />
     ) : (
       <View style={[styles.fallback, { width: size, height: size, borderRadius: size / 2 }]}>
         <Text style={[styles.initial, { fontSize: size * 0.4 }]} maxFontSizeMultiplier={1}>

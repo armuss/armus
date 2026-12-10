@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { select } from '../../lib/haptics';
 import { allTimeSlots } from '../../lib/bookings';
 import { useAuth } from '../../lib/auth';
 import { confirmAsync } from '../../lib/dialogs';
@@ -98,6 +99,7 @@ export default function Availability() {
   }
 
   function toggleSlot(day: number, time: string) {
+    select();
     edit((prev) => {
       const current = prev[day] || [];
       const next = current.includes(time) ? current.filter((t) => t !== time) : [...current, time].sort();
