@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { tap } from '../../lib/haptics';
 import { TeacherPhoto } from '../../components/TeacherCard';
 import { CurtainTitle, PopIn, RiseIn } from '../../components/ProfileMotion';
 import { ReviewCard, ReviewsSheet, StarCoin } from '../../components/ReviewCards';
@@ -190,6 +191,7 @@ export default function TeacherDetail() {
   // had saved it, so both "added" the teacher and the heart stayed on
   function handleToggleFavorite() {
     const on = !isFav;
+    tap();
     setIsFav(on);
     setFavorite(id, on);
   }

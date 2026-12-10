@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import Photo from './Photo';
 import { teacherCountry } from '../lib/countries';
 import { shortDisplayName } from '../lib/displayName';
 import { parseLanguages } from '../lib/languages';
@@ -182,7 +183,7 @@ export function TeacherPhoto({ teacher, style, initialsSize = 18 }: { teacher: T
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [teacher.photo]);
   if (teacher.photo && !failed)
-    return <Image source={{ uri: teacher.photo }} style={[style, styles.photoBg]} resizeMode="cover" onError={() => setFailed(true)} />;
+    return <Photo uri={teacher.photo} style={[style, styles.photoBg]} onError={() => setFailed(true)} />;
   return (
     <View style={[style, styles.photoBg, styles.fallback]}>
       <Text style={[styles.fallbackText, { fontSize: initialsSize }]}>{teacher.initials}</Text>

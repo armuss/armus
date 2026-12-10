@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { tap } from '../lib/haptics';
 import { useAuth } from '../lib/auth';
 import { useT } from '../lib/i18n';
 import { appleSignInAvailable, signInWithApple, signInWithGoogle, SocialResult } from '../lib/socialAuth';
@@ -42,6 +43,7 @@ export default function SocialSignIn({ onSignedIn }: { onSignedIn: () => void })
 
   async function run(which: 'apple' | 'google', signIn: () => Promise<SocialResult>) {
     if (busy) return;
+    tap();
     setError('');
     setBusy(which);
     const result = await signIn();

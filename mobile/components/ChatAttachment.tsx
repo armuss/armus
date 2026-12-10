@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
-import { Image, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {  Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Photo from './Photo';
 import { fileNameFromUrl } from '../lib/chatMedia';
 import { useT } from '../lib/i18n';
 import { colors, fonts } from '../lib/theme';
@@ -21,11 +22,11 @@ export function PhotoAttachment({ url }: { url: string }) {
   return (
     <>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="imagebutton" accessibilityLabel={t("Fotoğrafı büyüt")}>
-        <Image source={{ uri: url }} style={styles.photo} resizeMode="cover" />
+        <Photo uri={url} style={styles.photo} />
       </Pressable>
       {open && (
         <Viewer onClose={() => setOpen(false)}>
-          <Image source={{ uri: url }} style={styles.full} resizeMode="contain" />
+          <Photo uri={url} style={styles.full} contentFit="contain" />
         </Viewer>
       )}
     </>

@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
+import { tap } from '../lib/haptics';
 import { colors, fonts, redGradient } from '../lib/theme';
 
 type Props = {
@@ -18,7 +19,13 @@ export default function Button({ label, onPress, variant = 'primary', loading, d
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={
+        onPress &&
+        (() => {
+          tap();
+          onPress();
+        })
+      }
       disabled={isDisabled}
       // a spinner has no text: VoiceOver still reads the label, and that it's busy
       accessibilityRole="button"

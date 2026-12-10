@@ -71,12 +71,16 @@
         }
       ],
       "expo-web-browser",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-image"
     ],
     "extra": {
       "eas": {
         "projectId": "a98f1a60-a9cc-4a3f-bae2-dff55825d12c"
       }
+    },
+    "experiments": {
+      "reactCompiler": true
     }
   }
 }

@@ -2,9 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import Photo from '../../components/Photo';
 import { ScrollBand } from '../../components/Band';
 import LanguageSheet from '../../components/LanguageSheet';
 import { SettingsGroup, SettingsRow as Row } from '../../components/SettingsRow';
@@ -94,7 +95,7 @@ export default function Profile() {
 
         <View style={styles.head} onLayout={(e) => setHeadBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
           {profile?.photo_url ? (
-            <Image source={{ uri: profile.photo_url }} style={styles.avatar} />
+            <Photo uri={profile.photo_url} style={styles.avatar} />
           ) : (
             <View style={[styles.avatar, styles.avatarFallback]}>
               <Text style={styles.avatarInitial}>{(profile?.name?.[0] || '?').toUpperCase()}</Text>
@@ -181,7 +182,7 @@ export default function Profile() {
                   favorites.photos.length ? (
                     <View style={styles.tileAvatars}>
                       {favorites.photos.map((uri, i) => (
-                        <Image key={uri} source={{ uri }} style={[styles.tileAvatar, i > 0 && { marginLeft: -8 }]} />
+                        <Photo key={uri} uri={uri} style={[styles.tileAvatar, i > 0 && { marginLeft: -8 }]} />
                       ))}
                     </View>
                   ) : null
