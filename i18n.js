@@ -203,6 +203,7 @@ const ARMUS_I18N_EN = {
   "login.switchText": "Don't have an account?",
   "login.switchLink": "Sign up",
   "login.wrongCredentials": "Wrong email or password.",
+  "captcha.failed": "The security check didn't go through. Please try again.",
 
   // register
   "register.eyebrow": "JOIN ARMUS",

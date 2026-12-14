@@ -56,6 +56,12 @@ Deno.serve(async (req) => {
     const email = typeof body.email === "string" ? body.email.trim() : "";
     const password = typeof body.password === "string" ? body.password : "";
     const anonKey = typeof body.anon_key === "string" && body.anon_key ? body.anon_key : "";
+    // Cloudflare Turnstile's token (captcha.js on the site, Captcha in the
+    // app). Once Supabase Auth's CAPTCHA protection is on, GoTrue refuses a
+    // password sign-in without one; before that it is simply ignored.
+    const captchaToken = typeof body.captcha_token === "string" && body.captcha_token.length <= 4096
+      ? body.captcha_token
+      : "";
 
     if (!email || !password) {
       return jsonResponse({ error: "E-posta ve şifre gerekli." }, 400);
@@ -98,14 +104,30 @@ Deno.serve(async (req) => {
       headers: {
         apikey: anonKey,
         "Content-Type": "application/json",
+        // the person's own address, for Turnstile's check of the token
+        ...(ip ? { "X-Forwarded-For": ip } : {}),
       },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify(
+        captchaToken
+          ? { email, password, gotrue_meta_security: { captcha_token: captchaToken } }
+          : { email, password },
+      ),
     });
 
     const succeeded = tokenResp.ok;
     const tokenData = await tokenResp.json().catch(() => ({}));
 
     if (!succeeded) console.error("GoTrue token request failed", tokenResp.status, tokenData);
+
+    // a missing or failed security check says nothing about the password:
+    // it isn't counted as a wrong one, and the person is told what it was
+    if (!succeeded && tokenData?.error_code === "captcha_failed") {
+      if (throttleWorking && attemptId) {
+        const { error: dropError } = await supabaseAdmin.from("login_attempts").delete().eq("id", attemptId);
+        if (dropError) console.error("dropping the captcha-failed attempt failed", dropError);
+      }
+      return jsonResponse({ error: "Güvenlik doğrulaması tamamlanamadı. Lütfen tekrar dene.", code: "captcha_failed" }, 400);
+    }
 
     if (throttleWorking && attemptId) {
       await supabaseAdmin.rpc("resolve_login_attempt", { p_id: attemptId, p_succeeded: succeeded });
