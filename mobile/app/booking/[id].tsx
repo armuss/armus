@@ -42,6 +42,7 @@ import {
   lessonTypeLabel,
   localDateKey,
   slotsForDate,
+  earliestBookable,
   todayIn,
   trialPrice,
   zonedTimeToUtc,
@@ -237,12 +238,13 @@ export default function Booking() {
 
   const slots: Slot[] = useMemo(() => {
     if (!teacher || !selectedDateInfo) return [];
-    // a time that has already started today can't be booked (create-payment
-    // refuses it) - grey it out rather than let it fail at "Ödemeye Geç"
-    const now = Date.now();
+    // a time that has already started, or is inside the teacher's notice,
+    // can't be booked (create-payment refuses it) - grey it out rather than
+    // let it fail at "Ödemeye Geç"
+    const earliest = earliestBookable(teacher);
     return slotsForDate(teacher, selectedDateInfo.key, selectedDateInfo.date.getDay(), busyTimes).map((slot) => ({
       ...slot,
-      available: slot.available && zonedTimeToUtc(selectedDateInfo.key, slot.time, teacher.timezone).getTime() > now,
+      available: slot.available && zonedTimeToUtc(selectedDateInfo.key, slot.time, teacher.timezone).getTime() > earliest,
     }));
   }, [teacher, selectedDateInfo, busyTimes]);
 
@@ -250,10 +252,10 @@ export default function Booking() {
   const openDays = useMemo(() => {
     const out: Record<string, boolean> = {};
     if (!teacher) return out;
-    const now = Date.now();
+    const earliest = earliestBookable(teacher);
     for (const d of dateOptions) {
       out[d.key] = slotsForDate(teacher, d.key, d.date.getDay(), busyTimes).some(
-        (slot) => slot.available && zonedTimeToUtc(d.key, slot.time, teacher.timezone).getTime() > now
+        (slot) => slot.available && zonedTimeToUtc(d.key, slot.time, teacher.timezone).getTime() > earliest
       );
     }
     return out;
@@ -657,6 +659,12 @@ export default function Booking() {
             <Ionicons name="globe-outline" size={16} color={colors.muted} />
             <Text style={styles.tzText}>{t("Saatler senin saat dilimine göre · {0}", viewerZoneLabel())}</Text>
           </View>
+          {!!teacher?.minNoticeHours && (
+            <View style={styles.tz}>
+              <Ionicons name="time-outline" size={16} color={colors.muted} />
+              <Text style={styles.tzText}>{t("Bu öğretmen derslerin en az {0} saat önceden alınmasını istiyor.", teacher.minNoticeHours)}</Text>
+            </View>
+          )}
 
           {selectedDateInfo ? (
             activePart ? (

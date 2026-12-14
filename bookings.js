@@ -591,8 +591,11 @@ function armusLessonWindow(booking) {
 // (lessonStart < now) with an error after the student had already filled
 // in the payment form. The booking picker and teacher.html's calendar
 // preview grey them out with this instead.
-function armusSlotHasStarted(dateKey, time, teacherTimezone) {
-  return armusZonedTimeToUtc(dateKey, time, teacherTimezone) <= new Date();
+// noticeHours (migration_144.sql): the teacher's 12 or 24 hours - a slot
+// inside it counts as gone too (create-payment refuses it the same way);
+// the demo teachers have none.
+function armusSlotHasStarted(dateKey, time, teacherTimezone, noticeHours = 0) {
+  return armusZonedTimeToUtc(dateKey, time, teacherTimezone).getTime() <= Date.now() + (noticeHours || 0) * 3_600_000;
 }
 
 function armusCanJoinLessonNow(booking) {

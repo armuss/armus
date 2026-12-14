@@ -64,6 +64,8 @@ function buildTeacherFromParts(profile: any, rawReviews: any[], stats: { complet
     role: profile.title || tr("İngilizce Öğretmeni"),
     price: profile.price ?? 500,
     timezone: profile.timezone || 'Europe/Istanbul',
+    // migration_144.sql - how far ahead lessons must be booked (12 or 24)
+    minNoticeHours: profile.min_booking_notice_hours === 24 ? 24 : 12,
     rating,
     reviewCount: reviews.length,
     tags: [profile.subject_taught || tr("Genel İngilizce"), tr("Yeni Öğretmen")],
