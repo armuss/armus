@@ -11,7 +11,7 @@
 // While ARMUS_TURNSTILE_SITE_KEY is empty, nothing loads and every form
 // works as before. The site key is public by design (Cloudflare shows it
 // in every page that uses it); the secret key lives only in Supabase.
-const ARMUS_TURNSTILE_SITE_KEY = "";
+const ARMUS_TURNSTILE_SITE_KEY = "0x4AAAAAAGvVxbnGOIWfTaAt";
 
 window.armusCaptcha = (function () {
   const KEY = ARMUS_TURNSTILE_SITE_KEY;
