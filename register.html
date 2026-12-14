@@ -539,13 +539,8 @@
 
       submitBtn.disabled = true;
       const captchaSlot = document.getElementById("captchaSlot");
-      const captchaToken = await armusCaptcha.token(captchaSlot);
-      if (captchaToken === "") {
-        submitBtn.disabled = false;
-        armusCaptcha.reset(captchaSlot);
-        showError(armusT("captcha.failed", "Güvenlik doğrulaması tamamlanamadı. Lütfen tekrar dene."));
-        return;
-      }
+      // no token: go ahead without one - Supabase decides
+      const captchaToken = (await armusCaptcha.token(captchaSlot)) || null;
       const { data, error } = await armusSignUp({ name, email, password, role: selectedRole, city, captchaToken });
       submitBtn.disabled = false;
       armusCaptcha.reset(captchaSlot);

@@ -333,13 +333,9 @@
       // even resolved - each one a separate, fully independent sign-in
       // attempt racing the others.
       submitBtn.disabled = true;
-      const captchaToken = await armusCaptcha.token(captchaSlot);
-      if (captchaToken === "") {
-        submitBtn.disabled = false;
-        armusCaptcha.reset(captchaSlot);
-        showError(armusT("captcha.failed", "Güvenlik doğrulaması tamamlanamadı. Lütfen tekrar dene."));
-        return;
-      }
+      // no token (Turnstile didn't load or answer): go ahead without one -
+      // Supabase decides, and asks for another try only if it needed one
+      const captchaToken = (await armusCaptcha.token(captchaSlot)) || null;
       const { error } = await armusSignIn({ email, password, captchaToken });
       submitBtn.disabled = false;
       armusCaptcha.reset(captchaSlot);
