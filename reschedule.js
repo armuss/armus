@@ -112,11 +112,13 @@ function armusOpenReschedulePicker(options) {
       picked = null;
       confirmBtn.disabled = true;
       slotsEl.innerHTML = "";
-      const now = Date.now();
+      // a student moving a lesson keeps to the teacher's notice
+      // (migration_144.sql); a teacher proposing a time has none
+      const earliest = Date.now() + ((teacher && teacher.minNoticeHours) || 0) * 3_600_000;
       const open = armusSlotsForDate(slotSource, dateKey, dayOfWeek, busy).filter(s =>
         s.available
         && !(current && dateKey === current.date && s.time === current.time)
-        && armusZonedTimeToUtc(dateKey, s.time, timeZone).getTime() > now
+        && armusZonedTimeToUtc(dateKey, s.time, timeZone).getTime() > earliest
       );
       if (!open.length) {
         slotsEl.innerHTML = `<div class="rs-empty"></div>`;

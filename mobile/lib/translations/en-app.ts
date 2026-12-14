@@ -32,6 +32,10 @@ export const EN_APP: Record<string, string | [string, string]> = {
   'Giriş yapılamadı. Lütfen tekrar dene.': "Couldn't log in. Please try again.",
   'Güvenlik doğrulaması tamamlanamadı. Lütfen tekrar dene.': "The security check didn't go through. Please try again.",
   'Google ile devam et': 'Continue with Google',
+  'Bu öğretmen derslerin en az {0} saat önceden alınmasını istiyor.': 'This teacher takes bookings at least {0} hours ahead.',
+  'Rezervasyon için en az ne kadar önce?': 'How far ahead must lessons be booked?',
+  'Kaydedilemedi. Tekrar dene.': "Couldn't save. Try again.",
+  'Öğrenciler bir dersi en az bu kadar süre önceden alabilir; daha yakın saatler onlara gösterilmez.': "Students can book a lesson at least this far ahead; closer times aren't shown to them.",
   'ya da': 'or',
   'Giriş yapmalısın.': 'You need to log in.',
 

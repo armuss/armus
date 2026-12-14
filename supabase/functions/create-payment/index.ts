@@ -497,6 +497,8 @@ Deno.serve(async (req) => {
     // cron) reads it. Demo teachers have no profile row to read a real
     // timezone from, so they're always Europe/Istanbul.
     let teacherTimezone = "Europe/Istanbul";
+    // hours of notice the teacher wants (12 or 24); the demo teachers have none
+    let noticeHours = 0;
     let teacherEmail: string | null = null;
     let teacherRealName: string | null = null;
     const isDemoTeacher = Object.prototype.hasOwnProperty.call(DEMO_TEACHER_PRICES, teacherId);
@@ -509,13 +511,15 @@ Deno.serve(async (req) => {
     } else {
       const { data: teacherProfile } = await supabaseAdmin
         .from("profiles")
-        .select("price, status, timezone, weekly_availability, availability_dates, email, name, is_banned, hidden_from_new_students, hidden_until")
+        .select("price, status, timezone, weekly_availability, availability_dates, email, name, is_banned, hidden_from_new_students, hidden_until, min_booking_notice_hours")
         .eq("id", teacherId)
         .maybeSingle();
 
       if (!teacherProfile || teacherProfile.status !== "approved" || !(Number(teacherProfile.price) > 0)) {
         return jsonResponse({ error: "Öğretmen bulunamadı ya da şu anda ders vermiyor." }, 400);
       }
+      // migration_144.sql: how far ahead this teacher wants lessons booked
+      noticeHours = teacherProfile.min_booking_notice_hours === 24 ? 24 : 12;
 
       // marketplace.js's armusFilterVisibleTeachers only hides a banned/
       // hidden teacher from the listing client-side - this function is
@@ -593,6 +597,11 @@ Deno.serve(async (req) => {
       const lessonStart = zonedTimeToUtc(String(date), String(time), teacherTimezone);
       if (Number.isNaN(lessonStart.getTime()) || lessonStart < new Date()) {
         return jsonResponse({ error: "Geçersiz ya da geçmiş bir tarih/saat seçildi." }, 400);
+      }
+      // checked when the payment starts; paying can take a few minutes, and
+      // a lesson paid for is then booked even if it slipped just inside
+      if (noticeHours && lessonStart.getTime() < Date.now() + noticeHours * 3_600_000) {
+        return jsonResponse({ error: `Bu öğretmen derslerin en az ${noticeHours} saat önceden alınmasını istiyor. Lütfen daha ileri bir saat seç.`, code: "booking_notice" }, 400);
       }
       // the same limit as moving a lesson (reschedule-booking): a lesson
       // booked years ahead only parked a credit past its expiry - cancelled

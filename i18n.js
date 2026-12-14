@@ -203,6 +203,11 @@ const ARMUS_I18N_EN = {
   "login.switchText": "Don't have an account?",
   "login.switchLink": "Sign up",
   "login.wrongCredentials": "Wrong email or password.",
+  "booking.noticeHint": "This teacher takes bookings at least {n} hours ahead.",
+  "teacherDash.noticeHeading": "How far ahead must lessons be booked?",
+  "teacherDash.noticeHint": "Students can book a lesson at least this far ahead; closer times aren't offered to them. The change applies right away.",
+  "teacherDash.notice12": "12 hours",
+  "teacherDash.notice24": "24 hours",
   "captcha.failed": "The security check didn't go through. Please try again.",
 
   // register

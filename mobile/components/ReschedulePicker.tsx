@@ -8,6 +8,7 @@ import {
   formatLessonWhenForViewer,
   localDateKey,
   slotsForDate,
+  earliestBookable,
   todayIn,
   zonedTimeToUtc,
   type BusyTime,
@@ -22,6 +23,8 @@ type AvailabilitySource = {
   id: string;
   weeklyAvailability?: string[][] | null;
   availabilityDates?: Record<string, string[] | boolean> | null;
+  /** migration_144.sql: the teacher's 12 or 24 hours of notice */
+  minNoticeHours?: number;
 };
 
 // The "pick a new time" sheet for moving a lesson (reschedule-booking,
@@ -84,12 +87,14 @@ export default function ReschedulePicker({
   // right next to it
   const busy = busyTimes.filter((b) => !(b.date === current.date && b.time === current.time));
   const selectedDay = dates.find((d) => d.key === dateKey) || dates[0];
-  const now = Date.now();
+  // a student moving a lesson keeps to the teacher's notice; a teacher
+  // proposing a time (no teacher passed) has none
+  const earliest = earliestBookable(teacher);
   const open = slotsForDate(source, selectedDay.key, selectedDay.day, busy).filter(
     (s) =>
       s.available &&
       !(selectedDay.key === current.date && s.time === current.time) &&
-      zonedTimeToUtc(selectedDay.key, s.time, timeZone).getTime() > now
+      zonedTimeToUtc(selectedDay.key, s.time, timeZone).getTime() > earliest
   );
 
   return (

@@ -122,6 +122,13 @@ type AvailabilityDates = Record<string, string[] | boolean>;
 // again regardless of what the teacher's own availability says, mirroring
 // armusSlotsForDate (bookings.js) exactly so the mobile picker can't offer
 // a slot the web picker already knows is taken.
+// The first moment a lesson with this teacher can be booked: now, plus the
+// teacher's notice (migration_144.sql - 12 or 24 hours; the demo teachers
+// have none). create-payment refuses anything earlier.
+export function earliestBookable(teacher?: { minNoticeHours?: number } | null): number {
+  return Date.now() + (teacher?.minNoticeHours ?? 0) * 3_600_000;
+}
+
 export function slotsForDate(
   teacher: { id: string; weeklyAvailability?: string[][] | null; availabilityDates?: AvailabilityDates | null },
   dateKey: string,

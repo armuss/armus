@@ -84,6 +84,8 @@ function armusBuildTeacherFromParts(profile, rawReviews, stats) {
     // migration_37.sql - which IANA zone this teacher's own calendar grid
     // (weeklyAvailability/availabilityDates) is wall-clock time in.
     timezone: profile.timezone || "Europe/Istanbul",
+    // migration_144.sql - how far ahead lessons must be booked (12 or 24)
+    minNoticeHours: profile.min_booking_notice_hours === 24 ? 24 : 12,
     // migration_41.sql - attendance-report hide/ban state, see
     // armusFilterVisibleTeachers below.
     isBanned: Boolean(profile.is_banned),
