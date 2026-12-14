@@ -70,11 +70,12 @@ async function armusEdgeErrorMessage(error) {
   return null;
 }
 
-async function armusSignUp({ name, email, password, role, city }) {
+// captchaToken: Turnstile's token (captcha.js); null while the check is off
+async function armusSignUp({ name, email, password, role, city, captchaToken }) {
   return armusSupabase.auth.signUp({
     email,
     password,
-    options: { data: { name, role, city: city || null } },
+    options: { data: { name, role, city: city || null }, ...(captchaToken ? { captchaToken } : {}) },
   });
 }
 
@@ -85,7 +86,7 @@ async function armusSignUp({ name, email, password, role, city }) {
 // expect; error.message is set on any failure, including the throttle's
 // own "too many attempts" response, so it's shown the same way a wrong
 // password is.
-async function armusSignIn({ email, password }) {
+async function armusSignIn({ email, password, captchaToken }) {
   // anon_key: the Edge Function's own Deno.env.get("SUPABASE_ANON_KEY")
   // turned out NOT to be reliable for calling GoTrue's token endpoint
   // directly (see login-with-throttle's own comment) - ARMUS_SUPABASE_ANON_KEY
@@ -94,7 +95,7 @@ async function armusSignIn({ email, password }) {
   // guarantees the Edge Function uses the exact same key every other
   // Supabase call on the site already works with.
   const { data, error } = await armusSupabase.functions.invoke("login-with-throttle", {
-    body: { email, password, anon_key: ARMUS_SUPABASE_ANON_KEY },
+    body: { email, password, anon_key: ARMUS_SUPABASE_ANON_KEY, ...(captchaToken ? { captcha_token: captchaToken } : {}) },
   });
 
   if (error || !data || !data.access_token) {
@@ -140,10 +141,17 @@ async function armusSignOut() {
 // doesn't reveal either way, so neither do we). The link in that email
 // brings the user back to sifre-sifirla with a recovery session,
 // where armusUpdatePassword actually sets the new password.
-async function armusRequestPasswordReset(email) {
+async function armusRequestPasswordReset(email, captchaToken) {
   return armusSupabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${window.location.origin}/sifre-sifirla`,
+    ...(captchaToken ? { captchaToken } : {}),
   });
+}
+
+// GoTrue's answer when the security check (Turnstile) is missing or failed
+function armusIsCaptchaError(error) {
+  const text = `${(error && (error.code || error.error_code)) || ""} ${(error && error.message) || ""}`.toLowerCase();
+  return text.includes("captcha");
 }
 
 async function armusUpdatePassword(newPassword) {

@@ -155,6 +155,8 @@
       text-align: center;
     }
 
+    .captcha-slot { margin: 0 0 12px; }
+    .captcha-slot:empty { display: none; }
     .submit-btn {
       width: 100%;
       margin-top: 6px;
@@ -281,6 +283,7 @@
           <label for="email" data-i18n="resetPw.emailLabel">E-posta</label>
           <input type="email" id="email" autocomplete="email" placeholder="ornek@eposta.com" data-i18n-placeholder="resetPw.emailPlaceholder">
         </div>
+        <div class="captcha-slot" id="captchaSlot"></div>
         <button type="submit" class="submit-btn" id="requestBtn" data-i18n="resetPw.requestBtn">Sıfırlama Bağlantısı Gönder</button>
       </form>
 
@@ -316,11 +319,13 @@
 
   </main>
 
-  <script src="i18n.js?v=58"></script>
+  <script src="i18n.js?v=59"></script>
   <script src="/vendor/supabase-js-2.112.3.js"></script>
 
   <script src="supabase-config.js?v=4"></script>
-  <script src="auth.js?v=17"></script>
+  <script src="captcha.js?v=1"></script>
+  <script src="auth.js?v=18"></script>
+  <script>armusCaptcha.mount(document.getElementById("captchaSlot"));</script>
   <script>
 
     const requestStep = document.getElementById("requestStep");
@@ -344,9 +349,23 @@
       }
 
       requestBtn.disabled = true;
+      const idleLabel = requestBtn.textContent;
       requestBtn.textContent = armusT("resetPw.sending", "Gönderiliyor...");
 
-      await armusRequestPasswordReset(email);
+      const captchaSlot = document.getElementById("captchaSlot");
+      const captchaToken = await armusCaptcha.token(captchaSlot);
+      const { error: resetError } = captchaToken === ""
+        ? { error: { message: "captcha" } }
+        : await armusRequestPasswordReset(email, captchaToken || null);
+      armusCaptcha.reset(captchaSlot);
+      // the security check said no: say so (it isn't about the address)
+      if (resetError && armusIsCaptchaError(resetError)) {
+        requestBtn.disabled = false;
+        requestBtn.textContent = idleLabel;
+        requestError.textContent = armusT("captcha.failed", "Güvenlik doğrulaması tamamlanamadı. Lütfen tekrar dene.");
+        requestError.style.display = "block";
+        return;
+      }
 
       // Same message whether or not the email is registered, on purpose -
       // otherwise this form could be used to check which emails have an

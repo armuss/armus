@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>ARMUS</title>
+  <!--
+    The app's security check (mobile/components/Captcha.tsx): the app shows
+    this page in a small web view on its sign-in, sign-up and password-reset
+    screens and reads the Turnstile token from it. Not a page for people.
+  -->
+  <style>
+    html, body { margin: 0; padding: 0; background: #ffffff; }
+    #slot { display: flex; justify-content: center; padding: 2px 0; }
+  </style>
+</head>
+<body>
+  <div id="slot"></div>
+  <script src="captcha.js?v=1"></script>
+  <script>
+    (function () {
+      function post(message) {
+        if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(message));
+      }
+      if (!armusCaptcha.enabled) {
+        post({ type: "off" });
+        return;
+      }
+      const slot = document.getElementById("slot");
+      armusCaptcha.mount(slot, { onInteractive: (on) => post({ type: "interactive", on: !!on }) }).then((widget) => {
+        if (!widget) post({ type: "error" });
+      });
+      armusCaptcha.token(slot, 60000).then((token) => post(token ? { type: "token", token: token } : { type: "error" }));
+    })();
+  </script>
+</body>
+</html>
