@@ -33,7 +33,7 @@ export default function Availability() {
   const t = useT();
   // the red band reaches past the header however tall it grows
   const [bandH, bandLayout] = useBandFit(150);
-  const { profile } = useAuth();
+  const { profile, refreshProfile } = useAuth();
   const [loading, setLoading] = useState(true);
   const [openDay, setOpenDay] = useState<number | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -44,6 +44,12 @@ export default function Availability() {
   // would wipe the real one)
   const [loadFailed, setLoadFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // migration_144.sql: how far ahead students must book (12 or 24 hours),
+  // saved on tap
+  const savedNotice = profile?.min_booking_notice_hours === 24 ? 24 : 12;
+  const [notice, setNotice] = useState<12 | 24 | null>(null);
+  const [noticeFailed, setNoticeFailed] = useState(false);
+  const shownNotice = notice ?? savedNotice;
   // unsaved edits survive a visit to another tab (coming back used to
   // re-read the saved schedule over them without a word)
   const dirtyRef = useRef(false);
@@ -122,6 +128,21 @@ export default function Availability() {
   async function clearAll() {
     if (!(await confirmAsync(t("Programı temizle"), t("Bütün günlerdeki saatler kaldırılsın mı? Kaydetmeden önce geri alabilirsin."), t("Temizle"), true))) return;
     edit(() => Object.fromEntries(DAY_COLUMNS.map(([, d]) => [d, []])));
+  }
+
+  async function pickNotice(hours: 12 | 24) {
+    if (hours === shownNotice) return;
+    select();
+    const before = shownNotice;
+    setNotice(hours);
+    setNoticeFailed(false);
+    const ok = await updateOwnProfile({ min_booking_notice_hours: hours });
+    if (!ok) {
+      setNotice(before);
+      setNoticeFailed(true);
+      return;
+    }
+    refreshProfile().catch(() => {});
   }
 
   async function handleSave() {
@@ -243,6 +264,30 @@ export default function Availability() {
             <Text style={styles.status}>{statusText}</Text>
           </View>
         )}
+
+        <View style={styles.noticeCard}>
+          <Text style={styles.noticeTitle}>{t("Rezervasyon için en az ne kadar önce?")}</Text>
+          <Text style={styles.noticeHint}>
+            {t("Öğrenciler bir dersi en az bu kadar süre önceden alabilir; daha yakın saatler onlara gösterilmez.")}
+          </Text>
+          <View style={styles.noticeRow} accessibilityRole="radiogroup">
+            {([12, 24] as const).map((hours) => {
+              const on = shownNotice === hours;
+              return (
+                <Pressable
+                  key={hours}
+                  onPress={() => pickNotice(hours)}
+                  style={({ pressed }) => [styles.noticeOpt, on && styles.noticeOptOn, pressed && { opacity: 0.85 }]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                >
+                  <Text style={[styles.noticeOptText, on && styles.noticeOptTextOn]}>{t("{0} saat", hours)}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {noticeFailed && <Text style={[styles.status, { color: colors.error, marginTop: 8 }]}>{t("Kaydedilemedi. Tekrar dene.")}</Text>}
+        </View>
       </ScrollView>
 
       {dirty && (
@@ -316,5 +361,13 @@ const styles = StyleSheet.create({
   status: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.muted },
   bar: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6, backgroundColor: colors.bg },
   save: { height: 54, borderRadius: 8, backgroundColor: colors.dark, alignItems: 'center', justifyContent: 'center' },
+  noticeCard: { marginTop: 24, padding: 16, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.panel },
+  noticeTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
+  noticeHint: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.muted, marginTop: 4 },
+  noticeRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  noticeOpt: { flex: 1, height: 44, borderRadius: 8, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  noticeOptOn: { backgroundColor: colors.red, borderColor: colors.red },
+  noticeOptText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.ink },
+  noticeOptTextOn: { color: colors.onRed },
   saveText: { fontFamily: fonts.bodyExtraBold, fontSize: 15, color: colors.onRed },
 });

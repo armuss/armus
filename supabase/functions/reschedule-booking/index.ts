@@ -220,7 +220,7 @@ Deno.serve(async (req) => {
       if (!isUuid(id)) return null;
       const { data } = await supabaseAdmin
         .from("profiles")
-        .select("email, name, timezone, weekly_availability, availability_dates")
+        .select("email, name, timezone, weekly_availability, availability_dates, min_booking_notice_hours")
         .eq("id", id)
         .maybeSingle();
       return data;
@@ -289,6 +289,11 @@ Deno.serve(async (req) => {
           open = !!teacherProfile && isSlotInTeacherAvailability(
             teacherProfile.weekly_availability, teacherProfile.availability_dates, dayOfWeek, newTime,
           );
+          // migration_144.sql: the teacher's notice holds for a move too
+          const noticeHours = teacherProfile?.min_booking_notice_hours === 24 ? 24 : 12;
+          if (open && newStart.getTime() < Date.now() + noticeHours * 3_600_000) {
+            return jsonResponse({ error: `Bu öğretmen derslerin en az ${noticeHours} saat önceden alınmasını istiyor. Lütfen daha ileri bir saat seç.` }, 400);
+          }
         }
         if (!open) return jsonResponse({ error: "Öğretmen bu saatte müsait değil. Lütfen başka bir saat seç." }, 400);
       }

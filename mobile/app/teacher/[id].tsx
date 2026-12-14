@@ -30,7 +30,7 @@ import TrialLengthSheet from '../../components/TrialLengthSheet';
 import TeacherVideo from '../../components/TeacherVideo';
 import { useAuth } from '../../lib/auth';
 import { amIBlockedBy } from '../../lib/blocks';
-import { DAY_NAMES, getTeacherBusyTimes, localDateKey, slotsForDate, todayIn, zonedTimeToUtc, type BusyTime } from '../../lib/bookings';
+import { DAY_NAMES, earliestBookable, getTeacherBusyTimes, localDateKey, slotsForDate, todayIn, zonedTimeToUtc, type BusyTime } from '../../lib/bookings';
 import { teacherCountry } from '../../lib/countries';
 import { parseLanguages } from '../../lib/languages';
 import { getTeacherFirstLessonFeedback, type FeedbackSummary } from '../../lib/firstLessonFeedback';
@@ -171,14 +171,14 @@ export default function TeacherDetail() {
   // is one the booking screen offers too
   const week = useMemo(() => {
     if (!teacher) return [];
-    const now = Date.now();
+    const earliest = earliestBookable(teacher);
     const today = todayIn(teacher.timezone);
     return Array.from({ length: 7 }, (_, i) => {
       const date = new Date(today);
       date.setDate(today.getDate() + i);
       const key = localDateKey(date);
       const open = slotsForDate(teacher, key, date.getDay(), busyTimes).filter(
-        (slot) => slot.available && zonedTimeToUtc(key, slot.time, teacher.timezone).getTime() > now
+        (slot) => slot.available && zonedTimeToUtc(key, slot.time, teacher.timezone).getTime() > earliest
       );
       return { key, dayName: DAY_NAMES[date.getDay()], dayNum: date.getDate(), open: open.length };
     });

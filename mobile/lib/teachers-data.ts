@@ -56,6 +56,8 @@ export type Teacher = {
   isBanned?: boolean;
   hiddenFromNewStudents?: boolean;
   hiddenUntil?: string | null;
+  /** migration_144.sql: how far ahead lessons must be booked (12 or 24 hours); none for the demo teachers */
+  minNoticeHours?: number;
 };
 
 // The demo teachers wear the website's own photos (teachers-data.js uses

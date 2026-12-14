@@ -23,6 +23,8 @@ export type Profile = {
   referral_code?: string | null;
   // the 6-digit email code (send-verification-email / verify-email-code)
   email_verified?: boolean | null;
+  /** migration_144.sql: a teacher's 12 or 24 hours of booking notice */
+  min_booking_notice_hours?: number | null;
   created_at?: string | null;
   // teachers: 'pending' | 'approved' | 'rejected'
   status?: string | null;
