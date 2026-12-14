@@ -28,7 +28,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://meet.jit.si https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https://rwdxubadjbwdsmrmgmkr.supabase.co; connect-src 'self' https://rwdxubadjbwdsmrmgmkr.supabase.co wss://rwdxubadjbwdsmrmgmkr.supabase.co; frame-src https://meet.jit.si; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://meet.jit.si https://challenges.cloudflare.com https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https://rwdxubadjbwdsmrmgmkr.supabase.co; connect-src 'self' https://rwdxubadjbwdsmrmgmkr.supabase.co wss://rwdxubadjbwdsmrmgmkr.supabase.co; frame-src https://meet.jit.si https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
         },
         {
           "key": "X-Content-Type-Options",

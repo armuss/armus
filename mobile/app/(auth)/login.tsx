@@ -1,5 +1,5 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScrollBand, useBandFit } from '../../components/Band';
 import Button from '../../components/Button';
+import Captcha, { type CaptchaHandle } from '../../components/Captcha';
 import Logo from '../../components/Logo';
 import SocialSignIn from '../../components/SocialSignIn';
 import { signInThrottled } from '../../lib/signin';
@@ -31,6 +32,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [resetMessage, setResetMessage] = useState('');
   const [resetting, setResetting] = useState(false);
+  const captcha = useRef<CaptchaHandle>(null);
   const { next } = useLocalSearchParams<{ next?: string }>();
   // a screen of this app only ("/teacher/..."), never "//host" or a web address
   const nextPath = typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') ? next : null;
@@ -47,10 +49,17 @@ export default function Login() {
       return;
     }
     setResetting(true);
+    const captchaToken = (await captcha.current?.token()) ?? null;
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(trimmed, {
       redirectTo: 'https://armus.com.tr/sifre-sifirla',
+      ...(captchaToken ? { captchaToken } : {}),
     });
+    captcha.current?.reset();
     setResetting(false);
+    if (resetError && /captcha/i.test(resetError.message)) {
+      setError(t("Güvenlik doğrulaması tamamlanamadı. Lütfen tekrar dene."));
+      return;
+    }
     if (resetError) {
       setError(t("Sıfırlama e-postası gönderilemedi. Lütfen biraz sonra tekrar dene."));
       return;
@@ -67,7 +76,9 @@ export default function Login() {
     setLoading(true);
     // through login-with-throttle like the website - a few wrong
     // passwords, then a 15-minute wait
-    const { error: signInError } = await signInThrottled(email, password);
+    const captchaToken = (await captcha.current?.token()) ?? null;
+    const { error: signInError } = await signInThrottled(email, password, captchaToken);
+    captcha.current?.reset();
     setLoading(false);
     if (signInError) {
       setError(signInError);
@@ -130,6 +141,7 @@ export default function Login() {
           {!!error && <Text style={styles.error}>{error}</Text>}
           {!!resetMessage && <Text style={styles.resetMessage}>{resetMessage}</Text>}
 
+          <Captcha ref={captcha} />
           <View style={{ marginTop: 8 }}>
             <Button label={t("Giriş Yap")} onPress={handleLogin} loading={loading} />
           </View>

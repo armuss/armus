@@ -1,5 +1,5 @@
 import { Link, router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Linking,
@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScrollBand, useBandFit } from '../../components/Band';
 import Button from '../../components/Button';
+import Captcha, { type CaptchaHandle } from '../../components/Captcha';
 import Logo from '../../components/Logo';
 import { supabase } from '../../lib/supabase';
 import { colors, fonts, radius } from '../../lib/theme';
@@ -37,6 +38,7 @@ export default function Register() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState('');
+  const captcha = useRef<CaptchaHandle>(null);
 
   // the website's signup rules (register.html), word for word
   async function handleRegister() {
@@ -62,12 +64,18 @@ export default function Register() {
       return;
     }
     setLoading(true);
+    const captchaToken = (await captcha.current?.token()) ?? null;
     const { data, error: signUpError } = await supabase.auth.signUp({
       email: cleanEmail,
       password,
-      options: { data: { name: cleanName, role: 'student', city: city.trim() || null } },
+      options: { data: { name: cleanName, role: 'student', city: city.trim() || null }, ...(captchaToken ? { captchaToken } : {}) },
     });
     setLoading(false);
+    captcha.current?.reset();
+    if (signUpError && /captcha/i.test(signUpError.message)) {
+      setError(t("Güvenlik doğrulaması tamamlanamadı. Lütfen tekrar dene."));
+      return;
+    }
     if (signUpError) {
       // the same message whether or not the email already has an account,
       // like the website - no "this email is registered" oracle
@@ -162,6 +170,7 @@ export default function Register() {
           {!!error && <Text style={styles.error}>{error}</Text>}
           {!!notice && <Text style={styles.notice}>{notice}</Text>}
 
+          <Captcha ref={captcha} />
           <View style={{ marginTop: 8 }}>
             <Button label={t("Kayıt Ol")} onPress={handleRegister} loading={loading} />
           </View>

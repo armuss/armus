@@ -191,6 +191,8 @@
       line-height: 1.6;
     }
 
+    .captcha-slot { margin: 0 0 12px; }
+    .captcha-slot:empty { display: none; }
     .submit-btn {
       width: 100%;
       margin-top: 6px;
@@ -389,6 +391,7 @@
         <input type="password" id="password2" autocomplete="new-password" placeholder="Şifreni tekrar yaz" data-i18n-placeholder="register.password2Placeholder">
       </div>
 
+      <div class="captcha-slot" id="captchaSlot"></div>
       <button type="submit" class="submit-btn" id="submitBtn" data-i18n="register.submit">Hesap Oluştur</button>
 
       <p class="consent-note" data-i18n="register.consentNote">
@@ -430,13 +433,15 @@
 
   </main>
 
-  <script src="i18n.js?v=58"></script>
+  <script src="i18n.js?v=59"></script>
   <script src="/vendor/supabase-js-2.112.3.js"></script>
 
   <script src="supabase-config.js?v=4"></script>
   <script src="site-settings.js?v=5"></script>
 
-  <script src="auth.js?v=17"></script>
+  <script src="captcha.js?v=1"></script>
+  <script src="auth.js?v=18"></script>
+  <script>armusCaptcha.mount(document.getElementById("captchaSlot"));</script>
   <script>
 
     const searchParams = new URLSearchParams(window.location.search);
@@ -533,9 +538,22 @@
       }
 
       submitBtn.disabled = true;
-      const { data, error } = await armusSignUp({ name, email, password, role: selectedRole, city });
+      const captchaSlot = document.getElementById("captchaSlot");
+      const captchaToken = await armusCaptcha.token(captchaSlot);
+      if (captchaToken === "") {
+        submitBtn.disabled = false;
+        armusCaptcha.reset(captchaSlot);
+        showError(armusT("captcha.failed", "Güvenlik doğrulaması tamamlanamadı. Lütfen tekrar dene."));
+        return;
+      }
+      const { data, error } = await armusSignUp({ name, email, password, role: selectedRole, city, captchaToken });
       submitBtn.disabled = false;
+      armusCaptcha.reset(captchaSlot);
 
+      if (error && armusIsCaptchaError(error)) {
+        showError(armusT("captcha.failed", "Güvenlik doğrulaması tamamlanamadı. Lütfen tekrar dene."));
+        return;
+      }
       if (error) {
         // Deliberately the same message whether or not this email is
         // already registered - matching login/sifre-sifirla,
