@@ -353,10 +353,9 @@
       requestBtn.textContent = armusT("resetPw.sending", "Gönderiliyor...");
 
       const captchaSlot = document.getElementById("captchaSlot");
-      const captchaToken = await armusCaptcha.token(captchaSlot);
-      const { error: resetError } = captchaToken === ""
-        ? { error: { message: "captcha" } }
-        : await armusRequestPasswordReset(email, captchaToken || null);
+      // no token: go ahead without one - Supabase decides
+      const captchaToken = (await armusCaptcha.token(captchaSlot)) || null;
+      const { error: resetError } = await armusRequestPasswordReset(email, captchaToken);
       armusCaptcha.reset(captchaSlot);
       // the security check said no: say so (it isn't about the address)
       if (resetError && armusIsCaptchaError(resetError)) {
