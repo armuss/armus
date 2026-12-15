@@ -6,9 +6,10 @@
 //   RESEND_API_KEY
 // Optional:
 //   EMAIL_FROM - defaults to "ARMUS <onboarding@resend.dev>". Resend's
-//     onboarding@resend.dev address works with zero setup and can send to
-//     any recipient, but switch this to your own verified domain once you
-//     have one (Resend Dashboard -> Domains) for a real "from" address.
+//     onboarding@resend.dev test address only delivers to the Resend
+//     account owner's own inbox, so for real users set this to an address
+//     on a domain verified in Resend (Resend Dashboard -> Domains). The
+//     same domain is used by Supabase Auth's SMTP (reset-password emails).
 // SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY are
 // already injected automatically into every Edge Function.
 
