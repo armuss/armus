@@ -429,6 +429,10 @@
         <span data-i18n="register.resendText">Kod gelmedi mi?</span> <a href="#" id="resendCodeLink" data-i18n="register.resendLink">Kodu tekrar gönder</a>
       </div>
 
+      <div class="switch-note">
+        <span data-i18n="register.otherAccountText">E-posta adresi yanlış mı?</span> <a href="#" id="otherAccountLink" data-i18n="register.otherAccountLink">Farklı bir hesapla devam et</a>
+      </div>
+
     </div>
 
   </main>
@@ -573,7 +577,7 @@
       }
 
       await armusRecordReferral(data.session.user.id);
-      startVerification(email);
+      startVerification(email, data.session.user.id);
     });
 
     // ---- email verification (6-digit code via send-verification-email /
@@ -585,6 +589,13 @@
     const verifyForm = document.getElementById("verifyForm");
     const verifySubmitBtn = document.getElementById("verifySubmitBtn");
     const resendCodeLink = document.getElementById("resendCodeLink");
+
+    // a mistyped address had no way out: every page sent the person back here
+    document.getElementById("otherAccountLink").addEventListener("click", async event => {
+      event.preventDefault();
+      await armusSignOut();
+      window.location.href = "register";
+    });
 
     function proceedAfterVerification() {
       if (selectedRole === "teacher") {
@@ -611,19 +622,44 @@
       tick();
     }
 
-    async function startVerification(email) {
+    // when the last code went out, per account: opening another page (each
+    // one leads back here) mailed a new code every time, which also ended
+    // the one before it - and the day's 8 were gone
+    const CODE_SENT_KEY = "armusCodeSent";
+    function codeSentAt(userId) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CODE_SENT_KEY) || "null");
+        return saved && saved.id === userId ? saved.at : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+    function noteCodeSent(userId) {
+      try { localStorage.setItem(CODE_SENT_KEY, JSON.stringify({ id: userId, at: Date.now() })); } catch (e) {}
+    }
+    // send-verification-email's answer within 45 seconds of the last code
+    const CODE_TOO_SOON = "Çok sık istek gönderdin";
+    let verifyingUserId = null;
 
+    async function startVerification(email, userId) {
+
+      verifyingUserId = userId;
       document.getElementById("registerStep").style.display = "none";
       verifyNote.textContent = armusT("register.verifyNote", "{email} adresine 6 haneli bir kod gönderdik. Kodu aşağıya gir.").replace("{email}", email);
       verifyStep.style.display = "block";
 
+      // a code from the last 10 minutes is still good
+      if (Date.now() - codeSentAt(userId) < 10 * 60 * 1000) return;
+
       const { error } = await armusSupabase.functions.invoke("send-verification-email");
-      if (error) {
-        verifyError.textContent = armusT("register.errCodeSendFailed", "Kod gönderilemedi. 'Kodu tekrar gönder' ile tekrar dene.");
+      const reason = error ? await armusEdgeErrorMessage(error) : null;
+      if (error && !(reason && reason.startsWith(CODE_TOO_SOON))) {
+        verifyError.textContent = reason || armusT("register.errCodeSendFailed", "Kod gönderilemedi. 'Kodu tekrar gönder' ile tekrar dene.");
         verifyError.style.display = "block";
-      } else {
-        startResendCooldown();
+        return;
       }
+      noteCodeSent(userId);
+      startResendCooldown();
     }
 
     // auth.js's armusEnforceEmailVerification sends any signed-up-but-
@@ -640,7 +676,7 @@
         const session = await armusGetSession().catch(() => null);
         if (!session || session.email_verified) return;
         selectedRole = session.role;
-        await startVerification(session.email);
+        await startVerification(session.email, session.id);
       })();
     }
 
@@ -705,6 +741,7 @@
         return;
       }
 
+      if (verifyingUserId) noteCodeSent(verifyingUserId);
       startResendCooldown();
     });
 

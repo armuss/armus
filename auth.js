@@ -59,15 +59,28 @@ function armusSafeNextUrl(value) {
 // every page's Edge Function call sites (register, booking, cancel,
 // account deletion).
 async function armusEdgeErrorMessage(error) {
+  const body = await armusEdgeErrorBody(error);
+  return body && body.error ? armusTranslateServerText(body.error) : null;
+}
+
+// the whole answer (create-payment also sends a code). Readable once.
+async function armusEdgeErrorBody(error) {
   try {
-    if (error && error.context && typeof error.context.json === "function") {
-      const body = await error.context.json();
-      if (body && body.error) return body.error;
-    }
+    if (error && error.context && typeof error.context.json === "function") return await error.context.json();
   } catch {
-    // fall through - the caller uses its generic message
+    // no JSON - the caller uses its generic message
   }
   return null;
+}
+
+// The functions answer in Turkish; on the English site the ones a person
+// can run into are shown in English (i18n.js ARMUS_SERVER_TEXT_EN).
+function armusTranslateServerText(text) {
+  if (!text || typeof armusGetLang !== "function" || armusGetLang() !== "en") return text;
+  if (typeof ARMUS_SERVER_TEXT_EN === "undefined") return text;
+  if (ARMUS_SERVER_TEXT_EN[text]) return ARMUS_SERVER_TEXT_EN[text];
+  const known = ARMUS_SERVER_PATTERNS_EN.find(([pattern]) => pattern.test(text));
+  return known ? text.replace(known[0], known[1]) : text;
 }
 
 // captchaToken: Turnstile's token (captcha.js); null while the check is off
@@ -103,12 +116,43 @@ async function armusSignIn({ email, password, captchaToken }) {
     return { error: { message } };
   }
 
-  const { error: setSessionError } = await armusSupabase.auth.setSession({
+  const { data: sessionData, error: setSessionError } = await armusSupabase.auth.setSession({
     access_token: data.access_token,
     refresh_token: data.refresh_token,
   });
 
+  // somebody else's notifications don't stay on this browser
+  if (!setSessionError && sessionData && sessionData.user) {
+    await Promise.race([armusDropForeignPush(sessionData.user.id), new Promise(resolve => setTimeout(resolve, 2000))]);
+  }
+
   return { error: setSessionError || null };
+}
+
+async function armusBrowserPushSubscription() {
+  if (!navigator.serviceWorker || !("PushManager" in window)) return null;
+  const registration = await navigator.serviceWorker.getRegistration();
+  return registration ? registration.pushManager.getSubscription() : null;
+}
+
+// This browser's push subscription belongs to whoever turned notifications
+// on. When their session ended some other way than "Çıkış Yap" and another
+// person signs in here, their booking notices and message previews kept
+// coming to this computer.
+async function armusDropForeignPush(userId) {
+  try {
+    const subscription = await armusBrowserPushSubscription();
+    if (!subscription) return;
+    const { data, error } = await armusSupabase
+      .from("push_subscriptions")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("endpoint", subscription.endpoint)
+      .maybeSingle();
+    if (!error && !data) await subscription.unsubscribe();
+  } catch (e) {
+    // no push here, or the browser refused
+  }
 }
 
 // Signing out also stops this browser's push notifications for the
@@ -120,13 +164,10 @@ async function armusSignIn({ email, password, captchaToken }) {
 async function armusSignOut() {
   const cleanup = (async () => {
     try {
-      if (navigator.serviceWorker && "PushManager" in window) {
-        const registration = await navigator.serviceWorker.getRegistration();
-        const subscription = registration && await registration.pushManager.getSubscription();
-        if (subscription) {
-          await armusSupabase.from("push_subscriptions").delete().eq("endpoint", subscription.endpoint);
-          await subscription.unsubscribe();
-        }
+      const subscription = await armusBrowserPushSubscription();
+      if (subscription) {
+        await armusSupabase.from("push_subscriptions").delete().eq("endpoint", subscription.endpoint);
+        await subscription.unsubscribe();
       }
     } catch (e) {
       // nothing to clean up, or the browser refused - sign out anyway
@@ -134,7 +175,9 @@ async function armusSignOut() {
   })();
   await Promise.race([cleanup, new Promise(resolve => setTimeout(resolve, 3000))]);
   try { localStorage.removeItem("armusPendingLevelTest"); } catch (e) {}
-  await armusSupabase.auth.signOut();
+  // this browser only: the default ends every session of the account, so
+  // signing out on a school computer signed the phone app out too
+  await armusSupabase.auth.signOut({ scope: "local" });
 }
 
 // Sends a password-reset email (if that address has an account - Supabase
@@ -158,6 +201,16 @@ async function armusUpdatePassword(newPassword) {
   return armusSupabase.auth.updateUser({ password: newPassword });
 }
 
+// Supabase's own messages are English and technical: the known ones in the
+// site's words, null for any other (the caller has its general message)
+function armusPasswordErrorMessage(error) {
+  const code = (error && (error.code || error.error_code)) || "";
+  if (code === "same_password") return armusT("password.same", "Yeni şifren eski şifrenden farklı olmalı.");
+  if (code === "weak_password") return armusT("password.weak", "Bu şifre çok zayıf. Daha uzun ya da tahmini daha zor bir şifre seç.");
+  if (code === "reauthentication_needed") return armusT("password.relogin", "Güvenliğin için önce çıkış yapıp yeniden giriş yap, sonra şifreni değiştir.");
+  return null;
+}
+
 // Permanently deletes the logged-in user's own account via the
 // delete-account Edge Function (also used by the mobile app) - hard
 // deletes auth.users, which cascades through profiles and everything
@@ -172,7 +225,7 @@ async function armusDeleteOwnAccount() {
     return { ok: false, error: (data && data.error) || (await armusEdgeErrorMessage(error)) || "Hesap silinemedi. Lütfen tekrar dene." };
   }
 
-  await armusSupabase.auth.signOut();
+  await armusSupabase.auth.signOut({ scope: "local" });
   return { ok: true };
 }
 
@@ -198,6 +251,27 @@ function armusInvalidateSessionCache() {
   armusSessionPromise = null;
 }
 
+// The signed-in person's profile; null when nobody is signed in; "failed"
+// when Supabase couldn't be asked (a network or server error) - that isn't
+// the same as nobody being signed in.
+async function armusFetchOwnProfile() {
+  const { data, error: userError } = await armusSupabase.auth.getUser();
+  const user = data && data.user;
+  if (!user) {
+    const unreachable = userError
+      && (userError.name === "AuthRetryableFetchError" || userError.status === 0 || userError.status >= 500);
+    return unreachable ? "failed" : null;
+  }
+
+  const { data: profile, error } = await armusSupabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  return error ? "failed" : profile || null;
+}
+
 async function armusGetSession() {
   if (!armusSessionPromise) {
     // a rejected promise would otherwise stay cached for the rest of
@@ -205,16 +279,18 @@ async function armusGetSession() {
     // caller failing forever - clearing the cache on failure lets the
     // next call retry fresh, same as the uncached version always could.
     armusSessionPromise = (async () => {
-      const { data: { user } } = await armusSupabase.auth.getUser();
-      if (!user) return null;
-
-      const { data: profile, error } = await armusSupabase
-        .from("profiles")
-        .select("*")
-        .eq("id", user.id)
-        .single();
-
-      if (error || !profile) return null;
+      let profile = await armusFetchOwnProfile();
+      if (profile === "failed") {
+        // one failed request used to show a signed-in person the "log in"
+        // page: ask once more, and don't keep a second failure
+        await new Promise(resolve => setTimeout(resolve, 600));
+        profile = await armusFetchOwnProfile();
+        if (profile === "failed") {
+          armusSessionPromise = null;
+          return null;
+        }
+      }
+      if (!profile) return null;
 
       armusRefreshOwnTimezone(profile);
       armusMaybeRefreshPresence(profile);
@@ -260,9 +336,12 @@ function armusClaimPendingLevelTest() {
 // when it's drifted (e.g. they're travelling) so lesson-time
 // notifications (send-lesson-reminder) always land in their real current
 // local time. Best-effort and silent: never blocks or fails the caller's
-// armusGetSession, and updating "timezone" isn't one of the fields
-// enforce_teacher_profile_lock restricts for an approved teacher.
+// armusGetSession.
+// Not for an approved teacher: their weekly hours are read in this zone,
+// so opening ARMUS on a trip moved every open hour with them. They change
+// it themselves next to their hours (dashboard, "Uygunluk").
 function armusRefreshOwnTimezone(profile) {
+  if (profile.role === "teacher" && profile.status === "approved") return;
   try {
     const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (detected && detected !== profile.timezone) {
@@ -367,7 +446,9 @@ async function armusEnforceEmailVerification() {
   if (/(^|\/)(register|login|sifre-sifirla)(\.html)?\/?$/.test(location.pathname)) return;
   const session = await armusGetSession().catch(() => null);
   if (!armusNeedsEmailVerification(session)) return;
-  window.location.href = "register?resume=1";
+  // back to this page once the code is in
+  const here = location.pathname + location.search;
+  window.location.href = "register?resume=1" + (here === "/" ? "" : `&next=${encodeURIComponent(here)}`);
 }
 document.addEventListener("DOMContentLoaded", armusEnforceEmailVerification);
 
@@ -791,6 +872,11 @@ function armusWatchAuthState() {
       // whoever was signed in a moment ago, not anymore.
       armusInvalidateSessionCache();
       armusRenderNavAuth();
+    }
+    // the session ended without "Çıkış Yap" (signed out from somewhere
+    // else, the password changed): its notifications end here too
+    if (event === "SIGNED_OUT") {
+      armusBrowserPushSubscription().then((s) => s && s.unsubscribe()).catch(() => {});
     }
   });
 }

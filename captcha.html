@@ -28,10 +28,15 @@
         return;
       }
       const slot = document.getElementById("slot");
-      armusCaptcha.mount(slot, { onInteractive: (on) => post({ type: "interactive", on: !!on }) }).then((widget) => {
+      armusCaptcha.mount(slot, {
+        onInteractive: (on) => post({ type: "interactive", on: !!on }),
+        // every token, also the ones Turnstile renews after 5 minutes: the
+        // app keeps the newest
+        onToken: (token) => post({ type: "token", token: token }),
+      }).then((widget) => {
         if (!widget) post({ type: "error" });
       });
-      armusCaptcha.token(slot, 60000).then((token) => post(token ? { type: "token", token: token } : { type: "error" }));
+      armusCaptcha.token(slot, 60000).then((token) => { if (!token) post({ type: "error" }); });
     })();
   </script>
 </body>

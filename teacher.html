@@ -1268,13 +1268,16 @@
         calRangeLabel.textContent =
           `${days[0].getDate()} ${calMonths[days[0].getMonth()]} – ${days[6].getDate()} ${calMonths[days[6].getMonth()]}`;
         calPrevBtn.disabled = calWeekOffset === 0;
+        calNextBtn.disabled = (calWeekOffset + 1) * 7 > ARMUS_BOOKING_MAX_DAYS;
 
         let anyHidden = false;
 
         days.forEach(date => {
 
           const dateKey = calToDateKey(date);
-          const allSlots = armusSlotsForDate(teacher, dateKey, date.getDay(), busyTimes)
+          // create-payment books up to 60 days ahead
+          const tooFar = Math.round((date - calToday) / 86400000) > ARMUS_BOOKING_MAX_DAYS;
+          const allSlots = tooFar ? [] : armusSlotsForDate(teacher, dateKey, date.getDay(), busyTimes)
             .filter(s => s.available && !armusSlotHasStarted(dateKey, s.time, teacher.timezone, teacher.minNoticeHours));
           const slots = calExpanded ? allSlots : allSlots.slice(0, CAL_SLOT_PEEK);
           if (allSlots.length > slots.length) anyHidden = true;

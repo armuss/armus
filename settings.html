@@ -834,7 +834,10 @@
         return;
       }
 
-      if (session.role === "teacher") {
+      // an approved teacher's settings are in their panel; one whose
+      // application is still open (or closed) has no panel, and only here
+      // can change the password or delete the account
+      if (session.role === "teacher" && session.status === "approved" && !session.is_banned) {
         window.location.href = "dashboard";
         return;
       }
@@ -1200,7 +1203,7 @@
         btn.disabled = false;
 
         if (error) {
-          errorBox.textContent = error.message || armusT("settings.saveFailed", "Kaydedilemedi. Lütfen tekrar dene.");
+          errorBox.textContent = armusPasswordErrorMessage(error) || armusT("settings.saveFailed", "Kaydedilemedi. Lütfen tekrar dene.");
           errorBox.style.display = "block";
           return;
         }

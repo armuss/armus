@@ -1738,6 +1738,17 @@
           return;
         }
 
+        // every step again: an upload that failed in the background wrote its
+        // error on its own hidden step, and the application went out without
+        // the video, photo or certificate
+        for (let step = 1; step <= TOTAL_STEPS; step += 1) {
+          if (validateStep(step)) continue;
+          currentStep = step;
+          showStep(step);
+          validateStep(step); // showStep hides the message
+          return;
+        }
+
         // final step - submit application
         const submitBtn = document.getElementById("nextBtn");
         submitBtn.disabled = true;

@@ -356,6 +356,14 @@
       // null here still gets them to student-dashboard below instead.
       const session = await armusGetSession().catch(() => null);
 
+      // the page that sent them here (a lesson's join link, a booking), for
+      // teachers and admins too - each page checks who may see it
+      const next = armusSafeNextUrl(new URLSearchParams(window.location.search).get("next"));
+      if (next) {
+        window.location.href = next;
+        return;
+      }
+
       if (session && session.is_admin) {
         window.location.href = "admin";
         return;
@@ -366,8 +374,7 @@
         return;
       }
 
-      const next = armusSafeNextUrl(new URLSearchParams(window.location.search).get("next"));
-      window.location.href = next || "student-dashboard";
+      window.location.href = "student-dashboard";
     });
 
   </script>

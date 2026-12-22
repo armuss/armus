@@ -6,14 +6,16 @@
  * loaded before this file.
  */
 
-// All of the current teacher's notes, keyed by student_id for easy lookup.
+// All of the current teacher's notes, keyed by student_id for easy lookup;
+// null when they couldn't be read (an empty box would then be saved over
+// the note that's there).
 async function armusGetTeacherNotes(teacherId) {
   const { data, error } = await armusSupabase
     .from("teacher_notes")
     .select("*")
     .eq("teacher_id", teacherId);
 
-  if (error || !data) return {};
+  if (error || !data) return null;
   return Object.fromEntries(data.map(row => [row.student_id, row]));
 }
 

@@ -922,6 +922,12 @@
         stopHeartbeat();
         try { jitsiApi.dispose(); } catch (err) {}
 
+        // left before the lesson's time: nothing to rate or report yet
+        if (isStudent && new Date() < start) {
+          finishAndLeave();
+          return;
+        }
+
         if (isStudent) {
 
           // the first lesson with this teacher: six short questions
@@ -967,6 +973,7 @@
                 ${[1, 2, 3, 4, 5].map(n => `<span data-star="${n}" role="radio" aria-checked="false" aria-label="${armusT("reviews.starCount", "{n} yıldız").replace("{n}", n)}" tabindex="${n === 1 ? "0" : "-1"}">★</span>`).join("")}
               </div>
               <textarea id="postClassComment" placeholder="${armusT("class.postClassCommentPlaceholder", "İstersen kısa bir not bırak (opsiyonel)")}"></textarea>
+              <p id="postClassError" role="alert" hidden></p>
             `;
             postClassSkip.hidden = false;
             postClassSave.hidden = false;
@@ -1012,7 +1019,7 @@
               if (postClassSave.disabled) return;
               postClassSave.disabled = true;
               if (stars > 0) {
-                await armusAddReview({
+                const saved = await armusAddReview({
                   bookingId: booking.id,
                   teacherId: booking.teacherId,
                   studentId: session.id,
@@ -1020,6 +1027,14 @@
                   stars,
                   text: postClassBody.querySelector("#postClassComment").value.trim(),
                 });
+                // it used to move on as if it had been saved
+                if (saved === false) {
+                  const errorEl = postClassBody.querySelector("#postClassError");
+                  errorEl.textContent = armusT("class.reviewNotSaved", "Değerlendirmen kaydedilemedi. Tekrar dene ya da ders bitince Derslerim sayfasından değerlendir.");
+                  errorEl.hidden = false;
+                  postClassSave.disabled = false;
+                  return;
+                }
               }
               afterReview();
             };
@@ -1072,18 +1087,37 @@
         } else {
 
           const notes = await armusGetTeacherNotes(session.id);
-          const existing = notes[booking.studentId];
+          const existing = notes && notes[booking.studentId];
 
           postClassTitle.textContent = (typeof armusGetLang === "function" && armusGetLang() === "en")
             ? `${armusT("class.postClassNoteFor", "Note for")} ${booking.studentName}`
             : `${booking.studentName} için not`;
           postClassBody.innerHTML = `
             <textarea id="postClassNote" placeholder="${armusT("class.postClassNotePlaceholder", "Bu öğrenci hakkında kısa bir not (sadece sen görürsün)")}">${existing ? armusEscapeHtml(existing.note) : ""}</textarea>
+            <p id="postClassError" role="alert" hidden></p>
           `;
+          const noteEl = postClassBody.querySelector("#postClassNote");
+          const noteError = postClassBody.querySelector("#postClassError");
+          // the earlier note couldn't be read: writing here would replace it
+          if (!notes) {
+            noteEl.disabled = true;
+            noteError.textContent = armusT("class.notesNotLoaded", "Notun yüklenemedi. Notunu panelinden yazabilirsin.");
+            noteError.hidden = false;
+          }
 
           postClassSave.onclick = async () => {
-            const note = postClassBody.querySelector("#postClassNote").value.trim();
-            if (note) await armusSaveTeacherNote(session.id, booking.studentId, note);
+            if (postClassSave.disabled) return;
+            const note = noteEl.value.trim();
+            if (notes && note !== (existing ? existing.note : "")) {
+              postClassSave.disabled = true;
+              const saved = await armusSaveTeacherNote(session.id, booking.studentId, note);
+              postClassSave.disabled = false;
+              if (saved === false) {
+                noteError.textContent = armusT("class.noteNotSaved", "Notun kaydedilemedi, tekrar dene.");
+                noteError.hidden = false;
+                return;
+              }
+            }
             finishAndLeave();
           };
         }

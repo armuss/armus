@@ -387,8 +387,11 @@
 
     /* CONFIRM */
 
+    .payment-notice-wrap {
+      padding-top: 28px;
+    }
+
     .payment-notice {
-      margin-bottom: 22px;
       padding: 14px 16px;
       border-radius: 12px;
       font-size: 13px;
@@ -725,6 +728,13 @@
     </div>
   </nav>
 
+  <!-- how a payment ended (payment-callback's ?payment=...). Outside the
+       booking form: some of these come back without a teacher, or with one
+       who isn't listed any more -->
+  <div class="container payment-notice-wrap" id="paymentNoticeWrap" hidden>
+    <div class="payment-notice" id="paymentNotice" role="status"></div>
+  </div>
+
   <!-- NOT FOUND -->
   <div class="container">
     <div class="not-found" id="notFound">
@@ -749,7 +759,6 @@
   <!-- BOOKING FLOW -->
   <main class="container" id="bookingRoot">
 
-    <div class="payment-notice" id="paymentNotice" style="display: none;"></div>
     <div class="trial-taken-notice" id="trialTakenNotice" style="display: none;" data-i18n="booking.trialTakenNotice">Bu öğretmenle daha önce deneme dersi aldın, bu yüzden bu rezervasyon normal ders olarak yapılacak. Deneme dersi her öğretmenle bir kez alınabilir.</div>
 
     <div class="eyebrow" id="flowLabel">REZERVASYON</div>
@@ -940,6 +949,7 @@
   <script src="bookings.js?v=15"></script>
   <script src="reviews.js?v=7"></script>
   <script src="marketplace.js?v=8"></script>
+  <script src="teacher-blocks.js?v=5"></script>
   <script>
 
     const params = new URLSearchParams(window.location.search);
@@ -956,6 +966,49 @@
     const notFound = document.getElementById("notFound");
     const loginGate = document.getElementById("loginGate");
 
+    // back from iyzico's page with the browser's Back button: the page comes
+    // back as it was left, its button still on "Yönlendiriliyor..."
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) window.location.reload();
+    });
+
+    // A card page the student left stays open on iyzico's side, and
+    // create-payment refuses a second one for the same lesson or package for
+    // 20 minutes. The page is remembered in this tab and opened again (the
+    // app does the same, mobile/lib/payments.ts).
+    const OPEN_CHECKOUT_KEY = "armusOpenCheckout";
+    function rememberCheckout(key, url) {
+      try { sessionStorage.setItem(OPEN_CHECKOUT_KEY, JSON.stringify({ key, url, at: Date.now() })); } catch (e) {}
+    }
+    function openCheckoutFor(key) {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(OPEN_CHECKOUT_KEY) || "null");
+        return saved && saved.key === key && Date.now() - saved.at < 20 * 60_000 ? saved.url : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    const PAYMENT_NOTICES = {
+      failed: ["booking.paymentFailed", "Ödeme tamamlanmadı ya da iptal edildi. Rezervasyon oluşturulmadı - istersen tekrar deneyebilirsin."],
+      error: ["booking.paymentError", "Ödemen alındı ama rezervasyon oluşturulurken bir sorun çıktı. Lütfen bizimle iletişime geç, ödemenle ilgileneceğiz."],
+      slot_taken: ["booking.paymentSlotTaken", "Bu saati sen ödemeni tamamlarken başka bir öğrenci aldı. Ödemen bir ders hakkına çevrildi - aşağıdan başka bir saat seçebilirsin."],
+      time_passed: ["booking.paymentTimePassed", "Ödemen tamamlanana kadar seçtiğin ders saati geçti. Ödemen bir ders hakkına çevrildi - aşağıdan başka bir saat seçebilirsin."],
+    };
+    if (params.get("payment")) {
+      // that card page is finished, whatever came of it
+      try { sessionStorage.removeItem(OPEN_CHECKOUT_KEY); } catch (e) {}
+    }
+    const paymentNoticeText = PAYMENT_NOTICES[params.get("payment")];
+    function renderPaymentNotice() {
+      document.getElementById("paymentNotice").textContent = armusT(...paymentNoticeText);
+    }
+    if (paymentNoticeText) {
+      renderPaymentNotice();
+      document.getElementById("paymentNoticeWrap").hidden = false;
+      document.addEventListener("armus:langchange", renderPaymentNotice);
+    }
+
     (async function() {
 
     // session is needed before the teacher fetch, not just after it - a
@@ -967,10 +1020,12 @@
     const session = await armusGetSession().catch(() => null);
     const viewerId = (session && session.role === "student") ? session.id : null;
 
-    const [teacher, busyTimes] = await Promise.all([
-      armusFindMarketplaceTeacher(teacherId, viewerId).catch(() => null),
-      armusGetTeacherBusyTimes(teacherId).catch(() => []),
+    let [teacher, busyTimes] = await Promise.all([
+      teacherId ? armusFindMarketplaceTeacher(teacherId, viewerId).catch(() => null) : null,
+      teacherId ? armusGetTeacherBusyTimes(teacherId).catch(() => []) : [],
     ]);
+    // taken times shown as free only end in a refusal: ask once more
+    if (busyTimes.failed) busyTimes = await armusGetTeacherBusyTimes(teacherId).catch(() => []);
 
     if (!teacher) {
 
@@ -995,6 +1050,27 @@
     } else {
 
       document.getElementById("backLink").href = `teacher?teacher=${encodeURIComponent(teacher.id)}`;
+
+      // create-payment refuses these two - said up front, not after they've
+      // filled in their phone and T.C. number
+      let refusal = null;
+      if (session.role === "teacher") {
+        refusal = ["booking.teacherCannotBook", "Öğretmen hesabıyla ders alınamaz. Ders almak için bir öğrenci hesabı aç."];
+      } else if (await armusAmIBlockedBy(teacher.id).catch(() => false)) {
+        refusal = ["booking.blockedCannotBook", "Bu öğretmenden ders alamazsın. Başka bir öğretmen seçebilirsin."];
+      }
+      if (refusal) {
+        const renderRefusal = () => {
+          notFound.querySelector("h1").textContent = armusT("booking.cannotBookTitle", "Bu rezervasyonu yapamazsın");
+          notFound.querySelector("p").textContent = armusT(...refusal);
+        };
+        notFound.querySelectorAll("h1, p").forEach(el => el.removeAttribute("data-i18n"));
+        renderRefusal();
+        document.addEventListener("armus:langchange", renderRefusal);
+        bookingRoot.style.display = "none";
+        notFound.style.display = "block";
+        return;
+      }
 
       // one trial per teacher (migration_110.sql) - a second one would
       // only be refused at "Onayla", so offer the regular lesson right away
@@ -1176,6 +1252,12 @@
 
         const btn = document.getElementById("pkgContinue");
         const quantity = pkgPerWeek * PKG_WEEKS;
+        const checkoutKey = [session.id, teacher.id, "package", quantity].join("|");
+        const openPage = openCheckoutFor(checkoutKey);
+        if (openPage) {
+          window.location.href = openPage;
+          return;
+        }
         pkgPaying = true;
         btn.disabled = true;
         btn.textContent = armusT("booking.redirecting", "Yönlendiriliyor...");
@@ -1202,6 +1284,7 @@
           renderPackageButton();
           return fail((await armusEdgeErrorMessage(error)) || (data && data.error) || armusT("booking.genericError", "İşlem başlatılamadı. Lütfen tekrar dene."));
         }
+        rememberCheckout(checkoutKey, data.paymentPageUrl);
         window.location.href = data.paymentPageUrl;
       });
 
@@ -1252,34 +1335,6 @@
         return;
       }
 
-      const paymentNotice = document.getElementById("paymentNotice");
-
-      if (paymentStatus === "failed") {
-        paymentNotice.textContent = armusT(
-          "booking.paymentFailed",
-          "Ödeme tamamlanmadı ya da iptal edildi. Rezervasyon oluşturulmadı - istersen tekrar deneyebilirsin."
-        );
-        paymentNotice.style.display = "block";
-      } else if (paymentStatus === "error") {
-        paymentNotice.textContent = armusT(
-          "booking.paymentError",
-          "Ödemen alındı ama rezervasyon oluşturulurken bir sorun çıktı. Lütfen bizimle iletişime geç, ödemenle ilgileneceğiz."
-        );
-        paymentNotice.style.display = "block";
-      } else if (paymentStatus === "slot_taken") {
-        paymentNotice.textContent = armusT(
-          "booking.paymentSlotTaken",
-          "Bu saati sen ödemeni tamamlarken başka bir öğrenci aldı. Ödemen bir ders hakkına çevrildi - aşağıdan başka bir saat seçebilirsin."
-        );
-        paymentNotice.style.display = "block";
-      } else if (paymentStatus === "time_passed") {
-        paymentNotice.textContent = armusT(
-          "booking.paymentTimePassed",
-          "Ödemen tamamlanana kadar seçtiğin ders saati geçti. Ödemen bir ders hakkına çevrildi - aşağıdan başka bir saat seçebilirsin."
-        );
-        paymentNotice.style.display = "block";
-      }
-
       function toDateKey(date) {
         return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
       }
@@ -1323,7 +1378,7 @@
       let dateRowDays = 10;
       if (preselectedDate && /^\d{4}-\d{2}-\d{2}$/.test(preselectedDate)) {
         const daysAhead = Math.round((new Date(preselectedDate + "T00:00:00") - today) / 86400000);
-        if (daysAhead >= dateRowDays && daysAhead <= 60) dateRowDays = daysAhead + 1; // create-payment books up to 60 days ahead
+        if (daysAhead >= dateRowDays && daysAhead <= ARMUS_BOOKING_MAX_DAYS) dateRowDays = daysAhead + 1; // create-payment books up to 60 days ahead
       }
 
       function renderDateRow() {
@@ -1400,7 +1455,7 @@
           noticeHint.hidden = true;
         }
 
-        const slots = armusSlotsForDate(teacher, dateKey, dayOfWeek, busyTimes)
+        const slots = armusSlotsForDate(teacher, dateKey, dayOfWeek, busyTimes, lessonMinutes())
           .map(s => (s.available && armusSlotHasStarted(dateKey, s.time, teacher.timezone, teacher.minNoticeHours)) ? { ...s, available: false } : s);
 
         if (!slots.some(s => s.available)) {
@@ -1464,7 +1519,10 @@
             .from("lesson_credits")
             .select("*")
             .eq("student_id", session.id)
-            .eq("status", "available");
+            .eq("status", "available")
+            // marked expired once a day; create-payment stops counting one
+            // the moment it runs out
+            .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
           return result.data || [];
         } catch (err) {
           return null;
@@ -1546,6 +1604,7 @@
         document.getElementById("confirmPrice").textContent = `₺${lessonPrice()}`;
 
         renderCoverage();
+        confirmBtn.disabled = false;
 
         confirmBox.style.display = "block";
         confirmBox.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1657,6 +1716,14 @@
           }
         }
 
+        const checkoutKey = [session.id, teacher.id, bookingType, selectedDate, selectedTime, lessonMinutes(), cardAmount].join("|");
+        const openPage = needsCard && openCheckoutFor(checkoutKey);
+        if (openPage) {
+          confirmBtn.disabled = true;
+          window.location.href = openPage;
+          return;
+        }
+
         const originalBtnText = confirmBtn.textContent;
         confirmBtn.disabled = true;
         confirmBtn.textContent = needsCard
@@ -1692,16 +1759,28 @@
           // limit, an in-flight duplicate payment) showed the same
           // generic "İşlem başlatılamadı" while the real reason only
           // lived in the console.
+          const refused = await armusEdgeErrorBody(error);
           confirmError.textContent =
-            (await armusEdgeErrorMessage(error))
+            armusTranslateServerText(refused && refused.error)
             || (data && data.error)
             || armusT("booking.genericError", "İşlem başlatılamadı. Lütfen tekrar dene.");
           confirmError.style.display = "block";
           confirmBtn.disabled = false;
           confirmBtn.textContent = originalBtnText;
+          // somebody took this time while the page was open: draw the times
+          // again without it (the message stays, under the button)
+          if (refused && refused.code === "slot_taken") {
+            const freshBusy = await armusGetTeacherBusyTimes(teacher.id).catch(() => null);
+            if (freshBusy && !freshBusy.failed) {
+              busyTimes = freshBusy;
+              selectedTime = null;
+              if (lastSlotArgs) renderSlots(...lastSlotArgs);
+              confirmBtn.disabled = true;
+            }
+          }
           // a trial with this teacher got booked in the meantime (another
           // tab) - same switch to a regular lesson as on page load
-          if (bookingType === "trial" && /deneme dersi aldın|already had a trial/i.test(confirmError.textContent)) {
+          if (bookingType === "trial" && refused && (refused.trialAlreadyTaken || /deneme dersi aldın/i.test(refused.error || ""))) {
             const switchLink = document.createElement("a");
             switchLink.href = `booking?teacher=${encodeURIComponent(teacher.id)}&type=lesson&trial_taken=1&date=${encodeURIComponent(selectedDate)}&time=${encodeURIComponent(selectedTime)}`;
             switchLink.textContent = " " + armusT("booking.bookAsLessonLink", "Normal ders olarak devam et →");
@@ -1722,6 +1801,7 @@
           return;
         }
 
+        rememberCheckout(checkoutKey, data.paymentPageUrl);
         window.location.href = data.paymentPageUrl;
       }
     }

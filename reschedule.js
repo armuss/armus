@@ -29,6 +29,8 @@ function armusInjectRescheduleStyles() {
     .rs-slot { padding: 9px 6px; border-radius: 10px; border: 1px solid var(--armus-border, #2e2a22); background: transparent; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
     .rs-slot[aria-pressed="true"] { border-color: var(--armus-gold-text, #8c1c24); box-shadow: inset 0 0 0 1px var(--armus-gold-text, #8c1c24); font-weight: 700; }
     .rs-empty { grid-column: 1 / -1; font-size: 12.5px; color: var(--armus-muted, #a3a3a6); }
+    .rs-picked { font-size: 13.5px; font-weight: 700; margin: 0; }
+    .rs-picked:empty { display: none; }
     .rs-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
     .rs-btn { padding: 10px 16px; border-radius: 10px; border: 1px solid var(--armus-border, #2e2a22); background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
     .rs-btn-primary { border: none; background: var(--armus-gold-gradient, linear-gradient(90deg, #a54e54, #8c1c24)); color: var(--armus-on-gold, #faf5e2); }
@@ -53,14 +55,22 @@ function armusTeacherToday(timeZone) {
 // options:
 //   teacher      - { id, availabilityDates, weeklyAvailability } whose
 //                  open hours to offer, or null for "any free time"
-//   timeZone     - the teacher's timezone (lesson times are wall-clock in it)
-//   busyTimes    - { date, time, status? }[] already taken
+//   timeZone     - the zone the lesson was booked in (its date and time,
+//                  and the ones this resolves with, are wall-clock in it)
+//   teacherZone  - the zone the teacher is in now: their open hours and
+//                  busyTimes are wall-clock in this one
+//   busyTimes    - { date, time, minutes?, status? }[] already taken
 //   current      - { date, time } the lesson's current slot (never offered)
+//   minutes      - how long the lesson is (25 for a short trial)
 //   title, note, confirmLabel
 // Resolves { date, time } once picked and confirmed, or null if closed.
 function armusOpenReschedulePicker(options) {
   armusInjectRescheduleStyles();
-  const { teacher, timeZone, busyTimes, current } = options;
+  const { teacher, busyTimes } = options;
+  const bookedZone = options.timeZone || "Europe/Istanbul";
+  const timeZone = options.teacherZone || bookedZone;
+  const lessonMinutes = Number(options.minutes) === 25 ? 25 : ARMUS_LESSON_MINUTES;
+  const current = options.current ? armusMoveToZone(options.current.date, options.current.time, bookedZone, timeZone) : null;
   const slotSource = teacher || {
     id: "any",
     availabilityDates: Object.assign({ _set: true }, ...[0, 1, 2, 3, 4, 5, 6].map(d => ({ [d]: armusAllTimeSlots() }))),
@@ -79,6 +89,7 @@ function armusOpenReschedulePicker(options) {
         <p class="rs-note"></p>
         <div class="rs-dates" role="group"></div>
         <div class="rs-slots" role="group"></div>
+        <p class="rs-picked" aria-live="polite"></p>
         <div class="rs-actions">
           <button type="button" class="rs-btn" data-rs-close></button>
           <button type="button" class="rs-btn rs-btn-primary" data-rs-confirm disabled></button>
@@ -94,6 +105,7 @@ function armusOpenReschedulePicker(options) {
 
     const datesEl = overlay.querySelector(".rs-dates");
     const slotsEl = overlay.querySelector(".rs-slots");
+    const pickedEl = overlay.querySelector(".rs-picked");
     let picked = null;
 
     function finish(result) {
@@ -110,12 +122,13 @@ function armusOpenReschedulePicker(options) {
 
     function renderSlots(dateKey, dayOfWeek) {
       picked = null;
+      pickedEl.textContent = "";
       confirmBtn.disabled = true;
       slotsEl.innerHTML = "";
       // a student moving a lesson keeps to the teacher's notice
       // (migration_144.sql); a teacher proposing a time has none
       const earliest = Date.now() + ((teacher && teacher.minNoticeHours) || 0) * 3_600_000;
-      const open = armusSlotsForDate(slotSource, dateKey, dayOfWeek, busy).filter(s =>
+      const open = armusSlotsForDate(slotSource, dateKey, dayOfWeek, busy, lessonMinutes).filter(s =>
         s.available
         && !(current && dateKey === current.date && s.time === current.time)
         && armusZonedTimeToUtc(dateKey, s.time, timeZone).getTime() > earliest
@@ -131,11 +144,15 @@ function armusOpenReschedulePicker(options) {
         btn.className = "rs-slot";
         btn.dataset.time = slot.time;
         btn.setAttribute("aria-pressed", "false");
-        btn.textContent = armusFormatSlotTimeRangeForViewer(dateKey, slot.time, timeZone);
+        btn.textContent = armusFormatSlotTimeRangeForViewer(dateKey, slot.time, timeZone, lessonMinutes);
         btn.addEventListener("click", () => {
           slotsEl.querySelectorAll(".rs-slot").forEach(b => b.setAttribute("aria-pressed", "false"));
           btn.setAttribute("aria-pressed", "true");
-          picked = { date: dateKey, time: slot.time };
+          picked = armusMoveToZone(dateKey, slot.time, timeZone, bookedZone);
+          // the days above are the teacher's; far from their zone the lesson
+          // falls on the day before or after for the person reading this
+          pickedEl.textContent = armusT("reschedule.picked", "Yeni saat: {when}")
+            .replace("{when}", armusFormatRescheduleSlot(dateKey, slot.time, timeZone, lessonMinutes));
           confirmBtn.disabled = false;
         });
         slotsEl.appendChild(btn);
@@ -171,7 +188,7 @@ function armusOpenReschedulePicker(options) {
 
 // "14 Eki Çar, 15:00 – 15:50" in the viewer's own time, for a request's
 // new slot
-function armusFormatRescheduleSlot(dateKey, time, teacherTimezone) {
-  const when = armusFormatLessonWhen({ date: dateKey, time, teacherTimezone });
+function armusFormatRescheduleSlot(dateKey, time, teacherTimezone, durationMinutes) {
+  const when = armusFormatLessonWhen({ date: dateKey, time, teacherTimezone, durationMinutes });
   return `${when.dateLabel}, ${when.timeRange}`;
 }
