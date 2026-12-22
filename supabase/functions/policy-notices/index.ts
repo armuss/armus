@@ -58,10 +58,21 @@ function shortDisplayName(fullName: string) {
   return `${parts[0]} ${parts[parts.length - 1][0]}.`;
 }
 
+// profiles.timezone is whatever the browser (or a hand-made request) saved:
+// a name Intl doesn't know used to throw here and stop every email after it
+function safeZone(zone: unknown): string {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: String(zone || "Europe/Istanbul") });
+    return String(zone || "Europe/Istanbul");
+  } catch {
+    return "Europe/Istanbul";
+  }
+}
+
 function wallClock(instant: Date, timeZone: string) {
   return Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
-      timeZone: timeZone || "Europe/Istanbul",
+      timeZone: safeZone(timeZone),
       hour12: false,
       year: "numeric", month: "2-digit", day: "2-digit",
       hour: "2-digit", minute: "2-digit", second: "2-digit", weekday: "short",
@@ -98,8 +109,10 @@ function timeLabel(instant: Date, timeZone: string) {
 }
 
 function dateLabel(iso: string) {
-  const d = new Date(iso);
-  return `${d.getUTCDate()} ${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  // the day in Turkey, not in UTC: credits run out at the end of a day
+  // there (migration_145.sql)
+  const parts = wallClock(new Date(iso), "Europe/Istanbul");
+  return `${Number(parts.day)} ${MONTH_NAMES[Number(parts.month) - 1]} ${parts.year}`;
 }
 
 function emailHtml(recipientName: string, bodyHtml: string, ctaPath = "my-lessons.html", ctaLabel = "Derslerimi Gör") {
@@ -149,7 +162,7 @@ async function sendExpiryReminders(supabaseAdmin: any) {
   const soon = new Date(Date.now() + EXPIRY_REMINDER_DAYS * 86_400_000).toISOString();
   const { data: credits } = await supabaseAdmin
     .from("lesson_credits")
-    .select("id, student_id, teacher_name, expires_at")
+    .select("id, student_id, teacher_id, teacher_name, expires_at")
     .eq("status", "available")
     .is("expiry_reminder_sent_at", null)
     .lte("expires_at", soon)
@@ -161,9 +174,20 @@ async function sendExpiryReminders(supabaseAdmin: any) {
   }
 
   let sent = 0;
-  for (const [studentId, list] of byStudent) {
+  for (const [studentId, all] of byStudent) {
     const student = await loadProfile(supabaseAdmin, studentId);
     if (!student?.email) continue;
+    // a credit tied to a teacher who is gone (or blocked the student) isn't
+    // expired by the daily job either (expire_lesson_credits) - "book
+    // before this date" would be wrong for it
+    const usable = [];
+    for (const c of all) {
+      const { data: stuck } = await supabaseAdmin
+        .rpc("lesson_credit_is_stuck", { p_student_id: studentId, p_teacher_id: c.teacher_id });
+      if (stuck !== true) usable.push(c);
+    }
+    const list = usable;
+    if (!list.length) continue;
     const lines = list
       .sort((a, b) => a.expires_at.localeCompare(b.expires_at))
       .map((c) => `${escapeHtml(shortDisplayName(c.teacher_name))} · son gün <strong style="color:#e8c777;">${dateLabel(c.expires_at)}</strong>`)
@@ -215,14 +239,14 @@ async function sendDstNotices(supabaseAdmin: any) {
   };
 
   let notified = 0;
-  for (const b of bookings || []) {
+  for (const b of bookings || []) try {
     const lesson = zonedTimeToUtc(b.lesson_date, b.lesson_time, b.teacher_timezone);
     if (lesson < from || lesson > to) continue;
 
     const student = await getProfile(b.student_id);
     const teacher = await getProfile(b.teacher_id);
-    const studentTz = student?.timezone || "Europe/Istanbul";
-    const teacherTz = b.teacher_timezone || "Europe/Istanbul";
+    const studentTz = safeZone(student?.timezone);
+    const teacherTz = safeZone(b.teacher_timezone);
     if (studentTz === teacherTz) continue;
 
     const gapNow = utcOffsetMinutes(studentTz, now) - utcOffsetMinutes(teacherTz, now);
@@ -253,6 +277,9 @@ async function sendDstNotices(supabaseAdmin: any) {
     if (!ok) continue;
     await supabaseAdmin.from("bookings").update({ dst_notice_sent: true }).eq("id", b.id);
     notified++;
+  } catch (err) {
+    // one lesson's odd data doesn't stop the notices of all the others
+    console.error("dst notice failed", b.id, err);
   }
   return notified;
 }
@@ -322,7 +349,7 @@ Deno.serve(async (req) => {
           teacher.email,
           "Teknik sorun bildirimi sonuçlandı - ARMUS",
           emailHtml(teacher.name,
-            `${escapeHtml(booking.student_name)} ile ${dateTimeLabel(lesson, teacher.timezone)} dersinde senin tarafında teknik bir sorun yaşandığı ve dersin 25 dakikadan az yapılabildiği doğrulandı. Ders öğrenciye iade edildi ve bu ders için ödeme yapılmaz. Bu bir ceza değildir, profilin etkilenmez.`,
+            `${escapeHtml(booking.student_name)} ile ${dateTimeLabel(lesson, teacher.timezone)} dersinde senin tarafında teknik bir sorun yaşandığı ve dersin ${Number(booking.duration_minutes) === 25 ? 13 : 25} dakikadan az yapılabildiği doğrulandı. Ders öğrenciye iade edildi ve bu ders için ödeme yapılmaz. Bu bir ceza değildir, profilin etkilenmez.`,
             "dashboard.html", "Paneline Git"),
         );
       }

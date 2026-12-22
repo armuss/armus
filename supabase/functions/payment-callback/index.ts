@@ -66,6 +66,17 @@ function redirectTo(path: string) {
   return new Response(null, { status: 302, headers: { Location: `${SITE_URL}/${path}` } });
 }
 
+// profiles.timezone is whatever the browser (or a hand-made request) saved:
+// a name Intl doesn't know used to throw here and stop every email after it
+function safeZone(zone: unknown): string {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: String(zone || "Europe/Istanbul") });
+    return String(zone || "Europe/Istanbul");
+  } catch {
+    return "Europe/Istanbul";
+  }
+}
+
 // mirrors send-lesson-reminder's zonedTimeToUtc/formatDateTimeLabel - see
 // that file for why the "double conversion" trick is needed and why this
 // formats back out in each RECIPIENT's own timezone, not the teacher's.
@@ -75,7 +86,7 @@ function zonedTimeToUtc(dateKey: string, time: string, teacherTimezone: string):
   const offsetAt = (instant: Date) => {
     const parts = Object.fromEntries(
       new Intl.DateTimeFormat("en-US", {
-        timeZone: teacherTimezone || "Europe/Istanbul",
+        timeZone: safeZone(teacherTimezone),
         hour12: false,
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit", second: "2-digit",
@@ -99,7 +110,7 @@ function zonedTimeToUtc(dateKey: string, time: string, teacherTimezone: string):
 function formatDateTimeLabel(lessonInstant: Date, recipientTimezone: string) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
-      timeZone: recipientTimezone || "Europe/Istanbul",
+      timeZone: safeZone(recipientTimezone),
       hour12: false,
       year: "numeric", month: "2-digit", day: "2-digit",
       hour: "2-digit", minute: "2-digit", weekday: "short",
@@ -229,6 +240,12 @@ async function creditForUnbookedPayment(supabaseAdmin: any, pending: any) {
           teacher_id: pending.teacher_id,
           teacher_name: pending.teacher_name,
           transferred_at: null,
+          // at least 30 days left, like refund_booking_to_credit: the card's
+          // part would otherwise run out with a credit about to expire
+          expires_at: new Date(Math.max(
+            Date.parse(credit.expires_at || "") || 0,
+            Date.now() + 30 * 86_400_000,
+          )).toISOString(),
           // migration_142.sql: it now stands for this lesson, at its length
           duration_minutes: Number(pending.duration_minutes) === 25 ? 25 : 50,
         })
@@ -347,6 +364,11 @@ async function settlePaidCheckout(supabaseAdmin: any, pending: any, result: any)
       .maybeSingle();
     teacherProfile = data;
     teacherTimezone = teacherProfile?.timezone || "Europe/Istanbul";
+  }
+  // the zone the student chose the time in (migration_145.sql): the
+  // teacher's may have changed while the student was on the card page
+  if (pending.teacher_timezone) {
+    teacherTimezone = pending.teacher_timezone;
   }
 
   // create-payment already rejected a past slot at the moment the charge
@@ -535,6 +557,84 @@ async function settlePaidCheckout(supabaseAdmin: any, pending: any, result: any)
   return { outcome: "success", bookedType: booking.type };
 }
 
+// A row left in 'processing': the run that claimed it was stopped halfway
+// (a deploy, a time limit, a crash). Whatever it managed to write is found
+// first, so nothing is granted twice; null means nothing was written yet
+// and the row can be settled from the start.
+async function finishInterrupted(supabaseAdmin: any, pending: any, result: any): Promise<string | null> {
+  const paidFields = {
+    iyzico_payment_id: result.paymentId ?? null,
+    iyzico_payment_transaction_id: Array.isArray(result.itemTransactions) && result.itemTransactions[0]
+      ? result.itemTransactions[0].paymentTransactionId
+      : null,
+    card_fingerprint: result.binNumber && result.lastFourDigits ? `${result.binNumber}-${result.lastFourDigits}` : null,
+  };
+  const close = async (status: string, more: Record<string, unknown> = {}) => {
+    await supabaseAdmin.from("pending_payments").update({ status, ...paidFields, ...more }).eq("id", pending.id);
+    return status;
+  };
+
+  const { count: granted } = await supabaseAdmin
+    .from("lesson_credits")
+    .select("id", { count: "exact", head: true })
+    .eq("pending_payment_id", pending.id);
+  if (pending.type === "package") return granted ? await close("succeeded") : null;
+  // the paid lesson couldn't be booked and its credit was already given
+  if (granted) return await close("slot_taken");
+
+  // the lesson itself was booked, only the link to the payment is missing
+  const { data: booked } = await supabaseAdmin
+    .from("bookings")
+    .select("id")
+    .eq("student_id", pending.student_id)
+    .eq("teacher_id", pending.teacher_id)
+    .eq("lesson_date", pending.lesson_date)
+    .eq("lesson_time", pending.lesson_time)
+    .gte("created_at", pending.created_at)
+    .order("created_at", { ascending: false });
+  for (const b of booked || []) {
+    const { count: linked } = await supabaseAdmin
+      .from("pending_payments")
+      .select("id", { count: "exact", head: true })
+      .eq("booking_id", b.id);
+    const { count: byCredit } = await supabaseAdmin
+      .from("lesson_credits")
+      .select("id", { count: "exact", head: true })
+      .eq("used_booking_id", b.id);
+    if (linked || (byCredit && !pending.credit_id)) continue;
+    if (pending.credit_id) {
+      await supabaseAdmin
+        .from("lesson_credits")
+        .update({ used_booking_id: b.id })
+        .eq("id", pending.credit_id)
+        .eq("status", "used")
+        .is("used_booking_id", null);
+    }
+    return await close("succeeded", { booking_id: b.id });
+  }
+
+  if (pending.credit_id) {
+    // taken for the lesson, then nothing: hold it again for this payment
+    await supabaseAdmin
+      .from("lesson_credits")
+      .update({ status: "reserved", used_at: null, reserved_payment_id: pending.id })
+      .eq("id", pending.credit_id)
+      .eq("status", "used")
+      .is("used_booking_id", null);
+    const { data: credit } = await supabaseAdmin
+      .from("lesson_credits")
+      .select("status, reserved_payment_id")
+      .eq("id", pending.credit_id)
+      .maybeSingle();
+    // back on the balance already, with or without the card's part in it:
+    // not something to guess about
+    if (credit?.status !== "reserved" || credit?.reserved_payment_id !== pending.id) {
+      return await close("paid_no_booking");
+    }
+  }
+  return null;
+}
+
 // The armus-reconcile-payments cron (migration_110.sql), every 15
 // minutes: checkouts 35 minutes to 48 hours old that never got a working
 // callback (the student closed the tab after paying, a network blip) are
@@ -542,13 +642,15 @@ async function settlePaidCheckout(supabaseAdmin: any, pending: any, result: any)
 // then the answer is final: paid -> settled exactly like the redirect
 // would have; not paid -> 'expired' (a held credit goes back). Each row
 // is looked at once (last_reconciled_at); a row iyzico couldn't be asked
-// about stays for the next run.
+// about stays for the next run. Rows stuck in 'processing' are finished
+// here too (finishInterrupted), 45 minutes on: the page's token is long
+// dead by then, so no live callback can still be working on one.
 async function reconcile(supabaseAdmin: any) {
   const now = Date.now();
   const { data: rows } = await supabaseAdmin
     .from("pending_payments")
     .select("*")
-    .in("status", ["pending", "failed"])
+    .in("status", ["pending", "failed", "processing"])
     .is("last_reconciled_at", null)
     .lt("created_at", new Date(now - 35 * 60_000).toISOString())
     .gt("created_at", new Date(now - 48 * 3_600_000).toISOString())
@@ -558,6 +660,8 @@ async function reconcile(supabaseAdmin: any) {
   const summary = { checked: 0, settled: 0, expired: 0 };
 
   for (const row of rows || []) {
+    const interrupted = row.status === "processing";
+    if (interrupted && Date.parse(row.created_at) > now - 45 * 60_000) continue;
     summary.checked++;
     const stamp = new Date().toISOString();
 
@@ -584,7 +688,7 @@ async function reconcile(supabaseAdmin: any) {
     if (!isPaid(result)) {
       await supabaseAdmin
         .from("pending_payments")
-        .update({ status: row.status === "pending" ? "expired" : row.status, last_reconciled_at: stamp })
+        .update({ status: row.status === "failed" ? "failed" : "expired", last_reconciled_at: stamp })
         .eq("id", row.id)
         .eq("status", row.status);
       await releaseHeldCredit(supabaseAdmin, row);
@@ -596,10 +700,16 @@ async function reconcile(supabaseAdmin: any) {
       .from("pending_payments")
       .update({ status: "processing", last_reconciled_at: stamp })
       .eq("id", row.id)
-      .in("status", ["pending", "failed"])
+      .eq("status", row.status)
+      .is("last_reconciled_at", null)
       .select()
       .maybeSingle();
     if (!claimed) continue;
+
+    if (interrupted && await finishInterrupted(supabaseAdmin, claimed, result)) {
+      summary.settled++;
+      continue;
+    }
 
     await settlePaidCheckout(supabaseAdmin, claimed, result);
     summary.settled++;
@@ -748,7 +858,9 @@ Deno.serve(async (req) => {
       // still "processing" - give the winner a moment to finish
       await new Promise(resolve => setTimeout(resolve, 400));
     }
-    return redirectTo(failedPath);
+    // still not settled: the card may well have been charged, so never
+    // "payment failed" - that invites paying a second time
+    return redirectTo(errorPath);
   }
 
   let result: any;

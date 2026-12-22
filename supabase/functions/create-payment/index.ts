@@ -82,10 +82,21 @@ const MONTH_NAMES = [
 ];
 const EN_WEEKDAY_ORDER = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+// profiles.timezone is whatever the browser (or a hand-made request) saved:
+// a name Intl doesn't know used to throw here and stop every email after it
+function safeZone(zone: unknown): string {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: String(zone || "Europe/Istanbul") });
+    return String(zone || "Europe/Istanbul");
+  } catch {
+    return "Europe/Istanbul";
+  }
+}
+
 function formatDateTimeLabel(lessonInstant: Date, recipientTimezone: string) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
-      timeZone: recipientTimezone || "Europe/Istanbul",
+      timeZone: safeZone(recipientTimezone),
       hour12: false,
       year: "numeric", month: "2-digit", day: "2-digit",
       hour: "2-digit", minute: "2-digit", weekday: "short",
@@ -203,7 +214,7 @@ function zonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string): Dat
   const offsetAt = (instant: Date) => {
     const parts = Object.fromEntries(
       new Intl.DateTimeFormat("en-US", {
-        timeZone: timeZone || "Europe/Istanbul",
+        timeZone: safeZone(timeZone),
         hour12: false,
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit", second: "2-digit",
@@ -318,8 +329,14 @@ function creditCoverage(credit: any, teacherId: string, type: string, price: num
   // migration_142.sql: a credit paid for a 25-minute trial covers a longer
   // lesson only for what it's worth - the card pays the rest
   const creditMinutes = Number(credit.duration_minutes) === 25 ? 25 : 50;
-  if (sameTeacher && !credit.transferred_at && creditMinutes >= minutes) {
+  if (sameTeacher && !credit.transferred_at && creditMinutes === minutes) {
     return { credit, bookingPrice: value, topUp: 0, leftover: 0 };
+  }
+  // a whole lesson's credit on a 25-minute trial: covered too, but at the
+  // trial's own price, and the page says the rest isn't paid back (it was
+  // booked at the full lesson's price without a word)
+  if (sameTeacher && !credit.transferred_at && creditMinutes > minutes) {
+    return { credit, bookingPrice: Math.min(value, price), topUp: 0, leftover: Math.max(0, Math.round((value - price) * 100) / 100) };
   }
   const topUp = Math.round((price - value) * 100) / 100;
   if (topUp >= MIN_TOPUP) return { credit, bookingPrice: price, topUp, leftover: 0 };
@@ -419,7 +436,7 @@ Deno.serve(async (req) => {
     if (type !== "trial" && type !== "lesson" && type !== "package") {
       return jsonResponse({ error: "Geçersiz ders tipi." }, 400);
     }
-    if (!teacherId || !teacherName) {
+    if (!teacherId || typeof teacherId !== "string" || !teacherName) {
       return jsonResponse({ error: "Eksik bilgi." }, 400);
     }
     // a teacher paying for lessons with themselves: the "lessons" would
@@ -471,6 +488,21 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Çok fazla ödeme denemesi yaptın. Lütfen bir süre sonra tekrar dene." }, 429);
     }
 
+    // a lesson booked with a credit writes no pending_payments row, so the
+    // limit above never saw it: one credit, booked and cancelled in a loop,
+    // sent three emails a round to any teacher. Cancelled lessons stay in
+    // the table; planning a whole package (up to 20) in one go still fits.
+    const { data: recentBookings } = await supabaseAdmin
+      .from("bookings")
+      .select("status")
+      .eq("student_id", user.id)
+      .gte("created_at", new Date(Date.now() - 60 * 60_000).toISOString())
+      .limit(100);
+    const recentlyCancelled = (recentBookings || []).filter((b: any) => b.status === "cancelled").length;
+    if (recentlyCancelled >= 6 || (recentBookings || []).length >= 40) {
+      return jsonResponse({ error: "Kısa sürede çok fazla ders alıp iptal ettin. Lütfen bir süre sonra tekrar dene." }, 429);
+    }
+
     // The client used to just send `price` and this function trusted it
     // outright - anyone could tamper with the request and pay whatever
     // they wanted for any lesson. Price is now always resolved here,
@@ -511,13 +543,17 @@ Deno.serve(async (req) => {
     } else {
       const { data: teacherProfile } = await supabaseAdmin
         .from("profiles")
-        .select("price, status, timezone, weekly_availability, availability_dates, email, name, is_banned, hidden_from_new_students, hidden_until, min_booking_notice_hours")
+        .select("id, price, status, timezone, weekly_availability, availability_dates, email, name, is_banned, hidden_from_new_students, hidden_until, min_booking_notice_hours")
         .eq("id", teacherId)
         .maybeSingle();
 
       if (!teacherProfile || teacherProfile.status !== "approved" || !(Number(teacherProfile.price) > 0)) {
         return jsonResponse({ error: "Öğretmen bulunamadı ya da şu anda ders vermiyor." }, 400);
       }
+      // bookings.teacher_id is text, profiles.id a uuid: the same id written
+      // in capitals or without dashes found the teacher here but was stored
+      // as sent, so the slot, overlap and one-trial rules never matched it
+      teacherId = teacherProfile.id;
       // migration_144.sql: how far ahead this teacher wants lessons booked
       noticeHours = teacherProfile.min_booking_notice_hours === 24 ? 24 : 12;
 
@@ -611,6 +647,48 @@ Deno.serve(async (req) => {
       }
     }
 
+    // the picker's list of taken times can be minutes old (or have failed to
+    // load): without this the card was charged for a time somebody else
+    // already had, and the student got a credit instead of the lesson. Two
+    // students paying at the same moment still end in payment-callback's
+    // slot_taken. The same check as reschedule-booking's.
+    if (type !== "package") {
+      const newStart = zonedTimeToUtc(String(date), String(time), teacherTimezone).getTime();
+      const { data: nearby } = await supabaseAdmin
+        .from("bookings")
+        .select("lesson_date, lesson_time, teacher_timezone, duration_minutes")
+        .eq("teacher_id", teacherId)
+        .neq("status", "cancelled")
+        .gte("lesson_date", new Date(newStart - 2 * 86_400_000).toISOString().slice(0, 10))
+        .lte("lesson_date", new Date(newStart + 2 * 86_400_000).toISOString().slice(0, 10));
+      const taken = (nearby || []).some((b: any) => {
+        const start = zonedTimeToUtc(b.lesson_date, b.lesson_time, b.teacher_timezone).getTime();
+        const minutes = Number(b.duration_minutes) === 25 ? 25 : 50;
+        return start < newStart + durationMinutes * 60_000 && start + minutes * 60_000 > newStart;
+      });
+      if (taken) {
+        return jsonResponse({ error: "Bu saat başka bir öğrenci tarafından alındı. Lütfen başka bir saat seç.", code: "slot_taken" }, 409);
+      }
+
+      // the student's own lessons, with any teacher: nothing stopped two
+      // lessons at the same time, one of them lost for sure
+      const { data: ownNearby } = await supabaseAdmin
+        .from("bookings")
+        .select("lesson_date, lesson_time, teacher_timezone, duration_minutes")
+        .eq("student_id", user.id)
+        .neq("status", "cancelled")
+        .gte("lesson_date", new Date(newStart - 2 * 86_400_000).toISOString().slice(0, 10))
+        .lte("lesson_date", new Date(newStart + 2 * 86_400_000).toISOString().slice(0, 10));
+      const busyMyself = (ownNearby || []).some((b: any) => {
+        const start = zonedTimeToUtc(b.lesson_date, b.lesson_time, b.teacher_timezone).getTime();
+        const minutes = Number(b.duration_minutes) === 25 ? 25 : 50;
+        return start < newStart + durationMinutes * 60_000 && start + minutes * 60_000 > newStart;
+      });
+      if (busyMyself) {
+        return jsonResponse({ error: "Bu saatte zaten başka bir dersin var. Lütfen başka bir saat seç.", code: "own_lesson" }, 409);
+      }
+    }
+
     // one trial per teacher (migration_110.sql's has_taken_trial - the
     // bookings_enforce_one_trial trigger is the real gate; this just
     // refuses before any card step instead of after)
@@ -660,6 +738,27 @@ Deno.serve(async (req) => {
     const appliedCredit = coverage && coverage.topUp === 0 ? coverage.credit : null;
     // a credit worth less than this trial: it pays its part, the card the rest
     const topUpCredit = coverage && coverage.topUp > 0 ? coverage.credit : null;
+
+    // the student's own unfinished card page can be holding a credit that
+    // would have paid for this one (a top-up, released by the reconcile run
+    // 35-50 minutes later). It can't be handed back sooner - that page can
+    // still be paid - so say what's going on instead of asking for the full
+    // price as if the credit were gone.
+    if (type !== "package" && !appliedCredit) {
+      const { data: heldCredits } = await supabaseAdmin
+        .from("lesson_credits")
+        .select("*")
+        .eq("student_id", user.id)
+        .eq("status", "reserved")
+        .not("reserved_payment_id", "is", null);
+      const held = pickCreditForBooking(heldCredits || [], teacherId, type, numericPrice, durationMinutes);
+      if (held && (!topUpCredit || held.topUp < (coverage?.topUp ?? 0))) {
+        return jsonResponse({
+          error: "Ders hakkın, tamamlamadığın bir ödeme sayfasında bekliyor. O ödemeyi tamamlayabilir ya da ders hakkın geri gelince (en geç 1 saat içinde) tekrar deneyebilirsin.",
+          code: "credit_held",
+        }, 409);
+      }
+    }
 
     // a credit covers this booking - book it now, no card charge, no
     // iyzico step, and deliberately no pending_payments row at all (see
@@ -819,19 +918,35 @@ Deno.serve(async (req) => {
       ? { teacher_id: teacherId, quantity: numericQuantity }
       : { teacher_id: teacherId, lesson_date: date, lesson_time: time };
 
-    const { data: inFlight } = await supabaseAdmin
+    const { data: inFlightRows } = await supabaseAdmin
       .from("pending_payments")
-      .select("id")
+      .select("id, status, created_at, iyzico_token")
       .eq("student_id", user.id)
       .eq("type", type)
       .match(duplicateMatch)
       .in("status", ["pending", "processing"])
-      .gte("created_at", new Date(Date.now() - 20 * 60_000).toISOString())
-      .limit(1)
-      .maybeSingle();
+      .gte("created_at", new Date(Date.now() - 60 * 60_000).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(5);
 
+    const inFlight = (inFlightRows || []).some((p: any) =>
+      p.status === "processing" || Date.parse(p.created_at) > Date.now() - 20 * 60_000
+    );
     if (inFlight) {
       return jsonResponse({ error: "Bu işlem için zaten bir ödemen devam ediyor. Diğer sekmeyi tamamla ya da birkaç dakika sonra tekrar dene." }, 409);
+    }
+    // older than 20 minutes: usually just abandoned, but it can also be paid
+    // with the way back to ARMUS lost (closed tab, no connection). The
+    // reconcile run only gets to it after 35 minutes, and until then the
+    // same lesson could be paid for a second time - so iyzico is asked.
+    for (const older of inFlightRows || []) {
+      if (!older.iyzico_token) continue;
+      const earlier: any = await new Promise((resolve) => {
+        iyzipay.checkoutForm.retrieve({ locale: Iyzipay.LOCALE.TR, token: older.iyzico_token }, (_err: unknown, res: unknown) => resolve(res));
+      });
+      if (earlier?.status === "success" && earlier?.paymentStatus === "SUCCESS") {
+        return jsonResponse({ error: "Bu işlem için ödemen alınmış, kaydı birkaç dakika içinde tamamlanacak. Tekrar ödeme yapma; biraz sonra Derslerim sayfana bak." }, 409);
+      }
     }
 
     // with a top-up, the card only pays the difference; booking_price is
@@ -853,6 +968,8 @@ Deno.serve(async (req) => {
         type,
         lesson_date: type === "package" ? null : date,
         lesson_time: type === "package" ? null : time,
+        // the zone this time was chosen in (migration_145.sql)
+        teacher_timezone: type === "package" ? null : teacherTimezone,
         quantity: type === "package" ? numericQuantity : null,
         price: chargeAmount,
         booking_price: topUpCredit && coverage ? coverage.bookingPrice : null,

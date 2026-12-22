@@ -288,8 +288,14 @@ function armusCreditCoverage(credit, teacherId, type, price, minutes = 50) {
   // migration_142.sql: a credit paid for a 25-minute trial covers a longer
   // lesson only for what it's worth - the card pays the rest
   const creditMinutes = Number(credit.duration_minutes) === 25 ? 25 : 50;
-  if (sameTeacher && !credit.transferred_at && creditMinutes >= minutes) {
+  if (sameTeacher && !credit.transferred_at && creditMinutes === minutes) {
     return { credit, bookingPrice: value, topUp: 0, leftover: 0 };
+  }
+  // a whole lesson's credit on a 25-minute trial: covered too, but at the
+  // trial's own price, and the page says the rest isn't paid back (it was
+  // booked at the full lesson's price without a word)
+  if (sameTeacher && !credit.transferred_at && creditMinutes > minutes) {
+    return { credit, bookingPrice: Math.min(value, price), topUp: 0, leftover: Math.max(0, Math.round((value - price) * 100) / 100) };
   }
   const topUp = Math.round((price - value) * 100) / 100;
   if (topUp >= ARMUS_MIN_TOPUP) return { credit, bookingPrice: price, topUp, leftover: 0 };

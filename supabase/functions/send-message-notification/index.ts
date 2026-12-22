@@ -21,12 +21,10 @@
 //   EMAIL_FROM - defaults to "ARMUS <onboarding@resend.dev>"
 //   SITE_URL - defaults to "https://armus.com.tr"
 //
-// This sends one email per message with no debounce - a fast back-and-
-// forth conversation means one email per reply. Fine for now; if that
-// turns out to be too noisy in practice, the fix is a short delay/batch
-// window in this function (e.g. skip sending if this recipient already
-// got one for this conversation in the last few minutes), not a schema
-// change.
+// One email per burst: a message isn't mailed when the same person sent
+// another one in this conversation in the 10 minutes before it that is
+// still unread - that one was mailed (or belongs to a burst that was).
+// Every message still gets its phone/browser notification.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -112,6 +110,17 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (!message) return new Response("skip", { status: 200 });
+
+    const { count: justBefore } = await supabaseAdmin
+      .from("messages")
+      .select("id", { count: "exact", head: true })
+      .eq("conversation_id", message.conversation_id)
+      .eq("sender_id", message.sender_id)
+      .neq("id", message.id)
+      .is("read_at", null)
+      .lte("created_at", message.created_at)
+      .gte("created_at", new Date(Date.parse(message.created_at) - 10 * 60_000).toISOString());
+    if (justBefore) return new Response("skip", { status: 200 });
 
     const { data: conversation } = await supabaseAdmin
       .from("conversations")

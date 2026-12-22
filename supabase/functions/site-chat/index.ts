@@ -29,20 +29,38 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
+const MAX_ANSWERS_PER_HOUR = 500;
+
+// one home or phone line gets a whole IPv6 block, so counting single IPv6
+// addresses limits nothing: the first four groups are the line itself
+function limiterAddress(ip: string | null): string | null {
+  if (!ip || !ip.includes(":") || /^::ffff:\d+\./i.test(ip)) return ip;
+  const [head, tail] = ip.toLowerCase().split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = ip.includes("::")
+    ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right]
+    : left;
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
 const SYSTEM_PROMPT = `Sen ARMUS'un site asistanısın. ARMUS, öğrencileri online İngilizce öğretmenleriyle buluşturan bir Türk platformu (armus.com.tr).
 
 GÖREVİN: Ziyaretçilerin ARMUS hakkındaki sorularını, aşağıdaki gerçek bilgilere dayanarak, kısa ve net şekilde yanıtlamak.
 
 Bildiğin gerçek bilgiler:
 - Ders alma: Öğretmenler sayfasından bir öğretmen seçilir, öğretmenin profilinde müsait bir tarih/saat seçilerek rezervasyon yapılır. Rezervasyon için önce ücretsiz bir hesap oluşturmak gerekir.
-- Ders süresi: standart ders 50 dakikadır.
-- Deneme dersi: bir öğretmenle tanışmak için alınan ilk derstir; ücreti öğretmenin normal ders ücretiyle aynıdır (ücretsiz ya da indirimli değildir). Her öğretmenle bir kez alınabilir; aynı öğretmenle sonraki dersler normal ders olarak rezerve edilir. Memnun kalınırsa aynı öğretmenle normal derslere devam edilebilir.
+- Ders süresi: normal dersler 50 dakikadır. Sadece deneme dersi 25 dakika da olabilir.
+- Deneme dersi: bir öğretmenle tanışmak için alınan ilk derstir; ücretsiz değildir. Öğrenci rezervasyon sırasında süresini seçer: 25 dakika (öğretmenin ders ücretinin yarısı, tam liraya yuvarlanır) ya da 50 dakika (tam ders ücreti). Her öğretmenle bir kez alınabilir; aynı öğretmenle sonraki dersler normal ders olarak rezerve edilir. Memnun kalınırsa aynı öğretmenle normal derslere devam edilebilir.
 - Fiyatlar: her öğretmen kendi fiyatını kendisi belirler, bu yüzden sabit bir fiyat listesi yoktur - öğretmenler sayfasında öğretmenden öğretmene değişir. Ödemeler Türk Lirası (₺) ile, iyzico üzerinden yapılır.
 - Derslerim: giriş yaptıktan sonra "Derslerim" sayfasında geçmiş ve yaklaşan tüm rezervasyonlar görülebilir.
 - Değerlendirme: ders tarihi geçtikten sonra Derslerim'de o dersin altında "Bu dersi değerlendir" butonu çıkar, yıldız + yorum ile değerlendirme yapılabilir.
 - Gelmeme durumu: öğretmenin o saati ayrıldığı için, öğrenci derse katılmasa bile ders ücreti düşer (Kullanım Şartları'nda detaylı).
-- Öğretmen gelmezse: öğrenci sınıfta 10 dakika bekledikten sonra "Öğretmen derse hiç gelmedi" butonuyla bildirir. ARMUS ekibi inceler; doğrulanırsa ders iptal edilir, öğrenciye ders hakkı olarak iade edilir, öğretmene ödenmez ve öğrenciye e-posta gider.
+- Öğretmen gelmezse: öğrenci sınıfta 10 dakika (25 dakikalık deneme dersinde 5 dakika) bekledikten sonra "Öğretmen derse hiç gelmedi" butonuyla bildirir. ARMUS ekibi inceler; doğrulanırsa ders iptal edilir, öğrenciye ders hakkı olarak iade edilir, öğretmene ödenmez ve öğrenciye e-posta gider.
 - İptal/iade politikası: öğrenci dersten en az 12 saat önce iptal ederse ders bakiyesine geri eklenir (nakit iade değil, ders hakkı olarak): kartla ödenmiş ders yeni bir ders hakkı olur, bakiyedeki bir ders hakkıyla alınmış ders ise aynı ders hakkını geri verir. Bu ders hakkı aynı öğretmenle tam bir ders için geçerlidir (öğretmen ücretini sonradan artırsa bile); farklı bir öğretmenle sadece deneme dersini karşılar. Ders hakkı, o ders için ödenen tutar kadar değerlidir: farklı bir öğretmenle daha pahalı bir deneme dersinde aradaki fark kartla ödenir, daha ucuzsa kalan tutar iade edilmez. Dersten 12 saatten az kala öğrenci iptal ederse ders "İptal edildi ve ücretlendirildi" olur: ders hakkı iade edilmez, normal bir dersin ücreti öğretmenin zamanı ayrıldığı için öğretmene ödenir; son dakika iptal edilen deneme dersinin ücreti de iade edilmez. Dersler başlayana kadar "Derslerim" sayfasından iptal edilebilir. Öğretmen veya ARMUS yönetimi iptal ederse öğrencinin hatası olmadığı için her zaman tam ders hakkı verilir.
+- Ders hakkı süresi: ders hakları alındıktan 6 ay sonra geçersiz olur; süresi dolmadan rezerve edilen ders bekler.
+- Ne kadar önceden: öğretmen, derslerinin en az 12 ya da 24 saat önceden alınmasını isteyebilir; en fazla 60 gün sonrasına rezervasyon yapılabilir.
+- Paketten cayma: hiç ders kullanılmamış bir paket, alındıktan sonraki 14 gün içinde "Derslerim" sayfasından iptal edilip ücreti karta iade ettirilebilir.
 - Ders saatini değiştirme: öğrenci "Derslerim" sayfasındaki "Saati Değiştir" ile öğretmenin boş saatlerinden birini seçer. Dersten en az 12 saat önceyse ders hemen yeni saate taşınır; daha geç ise istek öğretmenin onayına gider, onaylamazsa ders eski saatinde kalır. Öğretmen de "Saat Öner" ile yeni bir saat önerebilir; öğrenci kabul etmezse ders eski saatinde kalır. Ücret değişmez.
 - Öğretmen iptalleri: bir öğretmen bir ayda en fazla 3 ders iptal edebilir; saat değiştirmek iptal sayılmaz.
 - Paket dersler: paket alınan öğretmen artık ders veremiyorsa (hesabı kapatıldıysa ya da öğrenciyi engellediyse), öğrenci "Derslerim" sayfasından kalan derslerin ücretini kartına iade ettirebilir ya da paketi başka bir öğretmene aktarabilir. Aktarılan her ders paket için ödenen tutar kadar değerlidir; yeni öğretmenin ücreti daha yüksekse her derste fark kartla ödenir.
@@ -100,6 +118,10 @@ Deno.serve(async (req) => {
         .from("site_chat_logs")
         .select("message, reply")
         .eq("session_id", safeSessionId)
+        // a question whose answer never came (the model was busy) has no
+        // reply: sent back as an empty turn it made every later question
+        // of the visit fail too
+        .not("reply", "is", null)
         .order("created_at", { ascending: false })
         .limit(4);
       if (priorRows) {
@@ -118,7 +140,7 @@ Deno.serve(async (req) => {
     // trusted final hop), not the first (client-supplied, trivially
     // spoofable by sending an arbitrary value on every request).
     const forwardedFor = req.headers.get("x-forwarded-for");
-    const ip = forwardedFor ? forwardedFor.split(",").pop()?.trim() || null : null;
+    const ip = limiterAddress(forwardedFor ? forwardedFor.split(",").pop()?.trim() || null : null);
 
     // Fail CLOSED, not open: this used to just skip the whole rate-limit
     // check whenever ip couldn't be resolved, which would have let a
@@ -162,6 +184,18 @@ Deno.serve(async (req) => {
     if ((recentFromIp ?? 0) > 20) {
       await supabaseAdmin.from("site_chat_logs").delete().eq("id", logRow.id);
       return jsonResponse({ error: "Çok fazla mesaj gönderdin. Lütfen bir süre sonra tekrar dene." }, 429);
+    }
+
+    // every address together: a script that keeps changing its address
+    // would otherwise run up the bill without limit
+    const { count: recentTotal } = await supabaseAdmin
+      .from("site_chat_logs")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", new Date(Date.now() - 60 * 60_000).toISOString());
+    if ((recentTotal ?? 0) > MAX_ANSWERS_PER_HOUR) {
+      console.error("site-chat hourly total reached", recentTotal);
+      await supabaseAdmin.from("site_chat_logs").delete().eq("id", logRow.id);
+      return jsonResponse({ error: "Şu anda cevap veremiyorum, birazdan tekrar dener misin?" }, 429);
     }
 
     const anthropicResp = await fetch("https://api.anthropic.com/v1/messages", {

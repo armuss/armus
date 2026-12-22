@@ -70,6 +70,17 @@ function escapeHtml(str: string) {
     .replace(/>/g, "&gt;");
 }
 
+// profiles.timezone is whatever the browser (or a hand-made request) saved:
+// a name Intl doesn't know used to throw here and stop every email after it
+function safeZone(zone: unknown): string {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: String(zone || "Europe/Istanbul") });
+    return String(zone || "Europe/Istanbul");
+  } catch {
+    return "Europe/Istanbul";
+  }
+}
+
 // mirrors cancel-booking/index.ts's armusZonedTimeToUtc: a lesson's
 // date + time in the teacher's zone -> the real instant
 function zonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string): Date {
@@ -78,7 +89,7 @@ function zonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string): Dat
   const offsetAt = (instant: Date) => {
     const parts = Object.fromEntries(
       new Intl.DateTimeFormat("en-US", {
-        timeZone: timeZone || "Europe/Istanbul",
+        timeZone: safeZone(timeZone),
         hour12: false,
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit", second: "2-digit",
@@ -276,6 +287,19 @@ Deno.serve(async (req) => {
     // the email for a fresh sign-up - support handles it
     if (me?.is_banned || me?.account_locked) {
       return jsonResponse({ error: "Hesabın kapatıldı ya da kilitlendi; silme talebin için bize ulaş." }, 403);
+    }
+
+    // a card page opened moments ago can still be paid: the money would
+    // arrive for an account that no longer exists. The reconcile run
+    // settles or expires every such page within the hour.
+    const { count: openPayments } = await supabaseAdmin
+      .from("pending_payments")
+      .select("id", { count: "exact", head: true })
+      .eq("student_id", user.id)
+      .in("status", ["pending", "processing"])
+      .gte("created_at", new Date(Date.now() - 35 * 60_000).toISOString());
+    if (openPayments) {
+      return jsonResponse({ error: "Tamamlanmamış bir ödeme sayfan var. Ödeme kapandıktan sonra (yaklaşık yarım saat) hesabını silebilirsin." }, 409);
     }
 
     // the files to remove are listed now, while storage.objects.owner still

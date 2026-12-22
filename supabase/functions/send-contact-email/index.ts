@@ -37,6 +37,21 @@ function escapeHtml(str: string) {
     .replace(/>/g, "&gt;");
 }
 
+const MAX_EMAILS_PER_HOUR = 60;
+
+// one home or phone line gets a whole IPv6 block, so counting single IPv6
+// addresses limits nothing: the first four groups are the line itself
+function limiterAddress(ip: string | null): string | null {
+  if (!ip || !ip.includes(":") || /^::ffff:\d+\./i.test(ip)) return ip;
+  const [head, tail] = ip.toLowerCase().split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = ip.includes("::")
+    ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right]
+    : left;
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
 function contactEmailHtml(name: string, email: string, message: string) {
   return `
   <div style="background:#0d0d0f;padding:40px 20px;font-family:Arial,sans-serif;">
@@ -88,7 +103,7 @@ Deno.serve(async (req) => {
     // trusted final hop, so it's the one this per-IP limiter can
     // actually trust.
     const forwardedFor = req.headers.get("x-forwarded-for");
-    const ip = forwardedFor ? forwardedFor.split(",").pop()?.trim() || null : null;
+    const ip = limiterAddress(forwardedFor ? forwardedFor.split(",").pop()?.trim() || null : null);
 
     // Fail CLOSED, not open: this used to just skip the whole rate-limit
     // check whenever ip couldn't be resolved, which would have let a
@@ -125,6 +140,18 @@ Deno.serve(async (req) => {
     if ((recentFromIp ?? 0) > 5) {
       await supabaseAdmin.from("contact_messages").delete().eq("id", saved.id);
       return jsonResponse({ error: "Çok fazla mesaj gönderdin. Lütfen bir süre sonra tekrar dene." }, 429);
+    }
+
+    // every address together: the message stays in contact_messages, only
+    // the email is skipped - the same Resend quota carries the verification
+    // codes and the lesson reminders
+    const { count: recentTotal } = await supabaseAdmin
+      .from("contact_messages")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", new Date(Date.now() - 60 * 60_000).toISOString());
+    if ((recentTotal ?? 0) > MAX_EMAILS_PER_HOUR) {
+      console.error("contact form hourly total reached, saved without an email", saved.id);
+      return jsonResponse({ ok: true });
     }
 
     const resendResp = await fetch("https://api.resend.com/emails", {

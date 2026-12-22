@@ -70,10 +70,21 @@ function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
+// profiles.timezone is whatever the browser (or a hand-made request) saved:
+// a name Intl doesn't know used to throw here and stop every email after it
+function safeZone(zone: unknown): string {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: String(zone || "Europe/Istanbul") });
+    return String(zone || "Europe/Istanbul");
+  } catch {
+    return "Europe/Istanbul";
+  }
+}
+
 function formatDateTimeLabel(lessonInstant: Date, recipientTimezone: string) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
-      timeZone: recipientTimezone || "Europe/Istanbul",
+      timeZone: safeZone(recipientTimezone),
       hour12: false,
       year: "numeric", month: "2-digit", day: "2-digit",
       hour: "2-digit", minute: "2-digit", weekday: "short",
@@ -149,7 +160,7 @@ function armusZonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string)
   const offsetAt = (instant: Date) => {
     const parts = Object.fromEntries(
       new Intl.DateTimeFormat("en-US", {
-        timeZone: timeZone || "Europe/Istanbul",
+        timeZone: safeZone(timeZone),
         hour12: false,
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit", second: "2-digit",
@@ -283,20 +294,22 @@ Deno.serve(async (req) => {
       countsAsTeacherCancel = !block;
     }
 
-    const { data: claimedBooking, error: claimError } = await supabaseAdmin
-      .from("bookings")
-      .update({
-        status: "cancelled",
-        cancelled_at: new Date().toISOString(),
-        cancelled_by: cancelledBy,
-        late_cancel: lateCancel,
-        counts_as_teacher_cancel: countsAsTeacherCancel,
-        cancel_weight: cancelWeight,
-      })
-      .eq("id", booking.id)
-      .eq("status", "confirmed")
-      .select()
-      .maybeSingle();
+    // migration_145.sql: the cancellation and the student's credit are one
+    // step in the database. They used to be two calls, and a lost
+    // connection between them left the lesson cancelled and the credit
+    // gone, with nothing that ever repaired it. The credit itself is still
+    // refund_booking_to_credit (migration_110.sql) - card-paid: a new
+    // credit with this teacher worth what was paid; credit-paid: that same
+    // credit back; a card top-up on a credit: that credit back worth the
+    // whole lesson, with this teacher.
+    const { data: outcome, error: claimError } = await supabaseAdmin.rpc("cancel_booking_with_credit", {
+      p_booking_id: booking.id,
+      p_cancelled_by: cancelledBy,
+      p_late_cancel: lateCancel,
+      p_counts_as_teacher_cancel: countsAsTeacherCancel,
+      p_cancel_weight: cancelWeight,
+      p_give_credit: refundEligible,
+    });
 
     if (claimError?.code === "AR003") {
       return jsonResponse({
@@ -307,24 +320,17 @@ Deno.serve(async (req) => {
       }, 409);
     }
 
-    if (!claimedBooking) {
+    if (claimError) {
+      // nothing was changed - the lesson is still on
+      console.error("cancel_booking_with_credit failed", claimError);
+      return jsonResponse({ error: "Ders şu anda iptal edilemedi. Lütfen biraz sonra tekrar dene." }, 500);
+    }
+
+    if (!outcome?.cancelled) {
       return jsonResponse({ error: "Bu rezervasyon zaten iptal edilmiş." }, 400);
     }
 
-    let refunded = false;
-
-    if (refundEligible) {
-      // migration_110.sql's refund_booking_to_credit - the same rule an
-      // upheld no-show and a ban use: card-paid -> a new credit with this
-      // teacher worth what was paid; credit-paid -> that same credit back
-      // (conditional on it still being "used" by THIS booking, so two
-      // racing calls can't both count it); a card top-up on a credit ->
-      // that credit back worth the whole lesson, with this teacher.
-      const { data: done, error: refundError } = await supabaseAdmin
-        .rpc("refund_booking_to_credit", { p_booking_id: booking.id });
-      if (refundError) console.error("lesson credit refund failed", refundError);
-      else refunded = done === true;
-    }
+    const refunded = outcome.refunded === true;
 
     // blocking a student cancels their lessons through here; package
     // lessons with this teacher can't be used anymore, so say what the

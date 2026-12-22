@@ -99,20 +99,38 @@ Deno.serve(async (req) => {
 
     // the actual password check - GoTrue's own token endpoint, the same
     // one the client's signInWithPassword would otherwise call directly
-    const tokenResp = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-      method: "POST",
-      headers: {
-        apikey: anonKey,
-        "Content-Type": "application/json",
-        // the person's own address, for Turnstile's check of the token
-        ...(ip ? { "X-Forwarded-For": ip } : {}),
-      },
-      body: JSON.stringify(
-        captchaToken
-          ? { email, password, gotrue_meta_security: { captcha_token: captchaToken } }
-          : { email, password },
-      ),
-    });
+    //
+    // When the password was never looked at (junk anon_key, a failed
+    // security check, Supabase Auth busy or down) the attempt keeps
+    // counting for the address, but not against the email: anyone could
+    // otherwise lock a chosen person out with 60 junk requests, without
+    // knowing or trying a single password.
+    const passwordNotChecked = async () => {
+      if (!throttleWorking || !attemptId) return;
+      const { error } = await supabaseAdmin.from("login_attempts").update({ email: "not_checked" }).eq("id", attemptId);
+      if (error) console.error("releasing the email of an unchecked attempt failed", error);
+    };
+
+    let tokenResp: Response;
+    try {
+      tokenResp = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+        method: "POST",
+        headers: {
+          apikey: anonKey,
+          "Content-Type": "application/json",
+          // the person's own address, for Turnstile's check of the token
+          ...(ip ? { "X-Forwarded-For": ip } : {}),
+        },
+        body: JSON.stringify(
+          captchaToken
+            ? { email, password, gotrue_meta_security: { captcha_token: captchaToken } }
+            : { email, password },
+        ),
+      });
+    } catch (err) {
+      await passwordNotChecked();
+      throw err;
+    }
 
     const succeeded = tokenResp.ok;
     const tokenData = await tokenResp.json().catch(() => ({}));
@@ -120,13 +138,18 @@ Deno.serve(async (req) => {
     if (!succeeded) console.error("GoTrue token request failed", tokenResp.status, tokenData);
 
     // a missing or failed security check says nothing about the password:
-    // it isn't counted as a wrong one, and the person is told what it was
+    // it isn't counted against the email, and the person is told what it was
     if (!succeeded && tokenData?.error_code === "captcha_failed") {
-      if (throttleWorking && attemptId) {
-        const { error: dropError } = await supabaseAdmin.from("login_attempts").delete().eq("id", attemptId);
-        if (dropError) console.error("dropping the captcha-failed attempt failed", dropError);
-      }
+      await passwordNotChecked();
       return jsonResponse({ error: "Güvenlik doğrulaması tamamlanamadı. Lütfen tekrar dene.", code: "captcha_failed" }, 400);
+    }
+
+    // Supabase Auth refusing the request itself (a bad key), too busy, or
+    // down: also not a wrong password, and saying so sent people to reset
+    // one that was right - and locked them out on the 7th try
+    if (tokenResp.status === 401 || tokenResp.status === 429 || tokenResp.status >= 500) {
+      await passwordNotChecked();
+      return jsonResponse({ error: "Şu anda giriş yapılamıyor. Lütfen birazdan tekrar dene." }, 503);
     }
 
     if (throttleWorking && attemptId) {
