@@ -1,11 +1,6 @@
 // Regression tests for messages.js's armusMessageViolatesContactPolicy -
 // this has to agree with the messages_block_contact_sharing DB trigger
-// (enforce_no_contact_sharing in schema.sql), which is the real,
-// unbypassable enforcement. These guard the two ways it previously
-// drifted from the trigger: blocking ordinary words that only happen to
-// contain a flagged substring (over-blocking, the trigger would have
-// allowed them), and missing Turkish phone-sharing inflections the
-// trigger's unanchored stems do catch (under-blocking).
+// (armus_has_contact_info), which is the real, unbypassable enforcement.
 //
 // Run: node --test tests/
 
@@ -29,24 +24,23 @@ test("armusMessageViolatesContactPolicy - flags whatsapp/instagram/telegram by n
   assert.equal(ctx.armusMessageViolatesContactPolicy("telegramda da varım"), true);
 });
 
-test("armusMessageViolatesContactPolicy - flags insta/imo only as whole words, matching the DB trigger", () => {
-  assert.equal(ctx.armusMessageViolatesContactPolicy("beni insta'dan ekle"), true);
-  assert.equal(ctx.armusMessageViolatesContactPolicy("imo'dan yazarım"), true);
+// the same examples go through the database's armus_has_contact_info
+// (migration_145.sql) when that rule changes
+const CONTACT_BLOCKED = [
+  "beni insta'dan ekle", "instadan yaz", "wpden yaz", "wp", "WhatsApp'ım var", "bana whatsapptan yaz", "telegrama geçelim",
+  "skypetan görüşelim", "discorddan gel", "gmailden yaz", "ali at gmail dot com", "ali (at) ornek.com", "numaram 5", "NUMARAM var", "telefonumu vereyim",
+  "0532 111 22 33", "+90-532-111-22-33", "05321112233", "0\u200b532 111 22 33", "０５３２１１１２２３３", "5 0 5 1 1 1 2 2 3 3 4",
+];
+const CONTACT_ALLOWED = [
+  "14.00-15.00", "15.12.2026 saat 18.00", "15.12.2026-20.12.2026", "2026-12-15", "1000-1500 TL", "signal words", "the outlook is good",
+  "sayfa numarası 12", "e-postamı kontrol ettim", "1990-2024 yılları arası", "I'll call you instantly", "installment plan works for me",
+  "we took a limousine", "Yarın saat 5'te görüşelim, hazırlık yapar mısın?", "",
+];
+test("armusMessageViolatesContactPolicy - contact details and outside apps are refused", () => {
+  CONTACT_BLOCKED.forEach(text => assert.equal(ctx.armusMessageViolatesContactPolicy(text), true, text));
 });
-
-test("armusMessageViolatesContactPolicy - does not flag ordinary words that merely contain insta/imo as a substring", () => {
-  assert.equal(ctx.armusMessageViolatesContactPolicy("I'll call you instantly"), false);
-  assert.equal(ctx.armusMessageViolatesContactPolicy("installment plan works for me"), false);
-  assert.equal(ctx.armusMessageViolatesContactPolicy("we took a limousine"), false);
-});
-
-test("armusMessageViolatesContactPolicy - catches Turkish phone-sharing inflections beyond the exact base word", () => {
-  assert.equal(ctx.armusMessageViolatesContactPolicy("numarayla yazabilirsin"), true);
-  assert.equal(ctx.armusMessageViolatesContactPolicy("numarasıyla arayabilirsin"), true);
-});
-
-test("armusMessageViolatesContactPolicy - an ordinary lesson-related message is never flagged", () => {
-  assert.equal(ctx.armusMessageViolatesContactPolicy("Yarın saat 5'te görüşelim, hazırlık yapar mısın?"), false);
+test("armusMessageViolatesContactPolicy - ordinary messages with dates, prices and lesson words go through", () => {
+  CONTACT_ALLOWED.forEach(text => assert.equal(ctx.armusMessageViolatesContactPolicy(text), false, text));
 });
 
 // PDFs in chats (migration_138.sql): the name rides in the file's path

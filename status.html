@@ -76,15 +76,15 @@
   <nav>
     <div class="nav-inner">
       <a href="/" class="logo"><img src="logo-black.png" alt="ARMUS" class="logo-img"></a>
-      <a href="/" class="back">← Ana sayfa</a>
+      <a href="/" class="back" data-i18n="status.back">← Ana sayfa</a>
     </div>
   </nav>
 
   <main class="container">
 
-    <div class="eyebrow">DURUM</div>
-    <h1>Sistem Durumu</h1>
-    <p class="intro">
+    <div class="eyebrow" data-i18n="status.eyebrow">DURUM</div>
+    <h1 data-i18n="status.title">Sistem Durumu</h1>
+    <p class="intro" data-i18n="status.intro">
       ARMUS'un web sitesi, veritabanı ve rezervasyon sisteminin şu anki
       canlı durumu. Bir sorun yaşıyorsan ve aşağıda da bir sorun
       görünüyorsa, bilgimiz var demektir - görünmüyorsa <a href="iletisim" style="color: var(--armus-gold-3);">bize yaz</a>.
@@ -97,15 +97,15 @@
 
     <div class="status-card">
       <div>
-        <div class="label">Web Sitesi</div>
-        <div class="detail">Bu sayfanın yüklenmiş olması, web sitesinin erişilebilir olduğunu gösterir.</div>
+        <div class="label" data-i18n="status.siteLabel">Web Sitesi</div>
+        <div class="detail" data-i18n="status.siteDetail">Bu sayfanın yüklenmiş olması, web sitesinin erişilebilir olduğunu gösterir.</div>
       </div>
-      <span class="status-badge ok">Çalışıyor</span>
+      <span class="status-badge ok" data-i18n="status.working">Çalışıyor</span>
     </div>
 
     <div class="status-card">
       <div>
-        <div class="label">Veritabanı ve Rezervasyon Sistemi</div>
+        <div class="label" data-i18n="status.dbLabel">Veritabanı ve Rezervasyon Sistemi</div>
         <div class="detail" id="dbDetail">Kontrol ediliyor...</div>
       </div>
       <span class="status-badge unknown" id="dbBadge">—</span>
@@ -113,19 +113,20 @@
 
     <div class="status-card">
       <div>
-        <div class="label">Genel Hata Oranı</div>
+        <div class="label" data-i18n="status.errorLabel">Genel Hata Oranı</div>
         <div class="detail" id="errorDetail">Kontrol ediliyor...</div>
       </div>
       <span class="status-badge unknown" id="errorBadge">—</span>
     </div>
 
     <div class="checked-at" id="checkedAt"></div>
-    <button type="button" class="refresh-btn" id="refreshBtn">Yeniden Kontrol Et</button>
+    <button type="button" class="refresh-btn" id="refreshBtn" data-i18n="status.refresh">Yeniden Kontrol Et</button>
 
   </main>
 
+  <script src="i18n.js?v=61"></script>
   <script src="/vendor/supabase-js-2.112.3.js"></script>
-  <script src="supabase-config.js?v=4"></script>
+  <script src="supabase-config.js?v=5"></script>
   <script>
 
     const ERROR_RATE_THRESHOLD = 20; // errors/hour above this reads as degraded - arbitrary but generous
@@ -140,8 +141,8 @@
       document.getElementById("dbBadge").textContent = "—";
       document.getElementById("errorBadge").className = "status-badge unknown";
       document.getElementById("errorBadge").textContent = "—";
-      document.getElementById("dbDetail").textContent = "Kontrol ediliyor...";
-      document.getElementById("errorDetail").textContent = "Kontrol ediliyor...";
+      document.getElementById("dbDetail").textContent = armusT("status.checking", "Kontrol ediliyor...");
+      document.getElementById("errorDetail").textContent = armusT("status.checking", "Kontrol ediliyor...");
 
       const { data, error } = await armusSupabase.functions.invoke("system-status");
 
@@ -149,42 +150,42 @@
       const overallText = document.getElementById("overallText");
 
       if (error || !data) {
-        setBadge(document.getElementById("dbBadge"), "degraded", "Erişilemiyor");
-        document.getElementById("dbDetail").textContent = "Şu anda durum servisine erişilemiyor.";
-        setBadge(document.getElementById("errorBadge"), "unknown", "Bilinmiyor");
-        document.getElementById("errorDetail").textContent = "Kontrol edilemedi.";
+        setBadge(document.getElementById("dbBadge"), "degraded", armusT("status.unreachable", "Erişilemiyor"));
+        document.getElementById("dbDetail").textContent = armusT("status.unreachableDetail", "Şu anda durum servisine erişilemiyor.");
+        setBadge(document.getElementById("errorBadge"), "unknown", armusT("status.unknown", "Bilinmiyor"));
+        document.getElementById("errorDetail").textContent = armusT("status.notChecked", "Kontrol edilemedi.");
         overallBanner.className = "overall-banner degraded";
-        overallText.textContent = "Bir şeyler çalışmıyor olabilir";
+        overallText.textContent = armusT("status.maybeDown", "Bir şeyler çalışmıyor olabilir");
         document.getElementById("checkedAt").textContent = "";
         return;
       }
 
       if (data.db_ok) {
-        setBadge(document.getElementById("dbBadge"), "ok", "Çalışıyor");
+        setBadge(document.getElementById("dbBadge"), "ok", armusT("status.working", "Çalışıyor"));
         document.getElementById("dbDetail").textContent = data.checkout_ok
-          ? "Veritabanına erişim normal · son 24 saatte rezervasyon tamamlandı."
-          : "Veritabanına erişim normal.";
+          ? armusT("status.dbOkBooked", "Veritabanına erişim normal · son 24 saatte rezervasyon tamamlandı.")
+          : armusT("status.dbOk", "Veritabanına erişim normal.");
       } else {
-        setBadge(document.getElementById("dbBadge"), "degraded", "Sorun var");
-        document.getElementById("dbDetail").textContent = "Veritabanına erişimde bir sorun tespit edildi.";
+        setBadge(document.getElementById("dbBadge"), "degraded", armusT("status.problem", "Sorun var"));
+        document.getElementById("dbDetail").textContent = armusT("status.dbProblem", "Veritabanına erişimde bir sorun tespit edildi.");
       }
 
       if (data.errors_last_hour === null) {
-        setBadge(document.getElementById("errorBadge"), "unknown", "Bilinmiyor");
-        document.getElementById("errorDetail").textContent = "Şu an için ölçülemiyor.";
+        setBadge(document.getElementById("errorBadge"), "unknown", armusT("status.unknown", "Bilinmiyor"));
+        document.getElementById("errorDetail").textContent = armusT("status.notMeasured", "Şu an için ölçülemiyor.");
       } else if (data.errors_last_hour <= ERROR_RATE_THRESHOLD) {
-        setBadge(document.getElementById("errorBadge"), "ok", "Normal");
-        document.getElementById("errorDetail").textContent = `Son 1 saatte ${data.errors_last_hour} farklı kaynaktan hata kaydı.`;
+        setBadge(document.getElementById("errorBadge"), "ok", armusT("status.normal", "Normal"));
+        document.getElementById("errorDetail").textContent = armusT("status.errors", "Son 1 saatte {n} farklı kaynaktan hata kaydı.").replace("{n}", data.errors_last_hour);
       } else {
-        setBadge(document.getElementById("errorBadge"), "degraded", "Yüksek");
-        document.getElementById("errorDetail").textContent = `Son 1 saatte ${data.errors_last_hour} farklı kaynaktan hata kaydı - normalin üzerinde.`;
+        setBadge(document.getElementById("errorBadge"), "degraded", armusT("status.high", "Yüksek"));
+        document.getElementById("errorDetail").textContent = armusT("status.errorsHigh", "Son 1 saatte {n} farklı kaynaktan hata kaydı - normalin üzerinde.").replace("{n}", data.errors_last_hour);
       }
 
       const allOk = data.db_ok && (data.errors_last_hour === null || data.errors_last_hour <= ERROR_RATE_THRESHOLD);
       overallBanner.className = allOk ? "overall-banner ok" : "overall-banner degraded";
-      overallText.textContent = allOk ? "Her şey normal çalışıyor" : "Bir şeylerde sorun olabilir";
+      overallText.textContent = allOk ? armusT("status.allOk", "Her şey normal çalışıyor") : armusT("status.maybeProblem", "Bir şeylerde sorun olabilir");
 
-      document.getElementById("checkedAt").textContent = `Son kontrol: ${new Date(data.checked_at || Date.now()).toLocaleString("tr-TR")}`;
+      document.getElementById("checkedAt").textContent = `${armusT("status.lastChecked", "Son kontrol:")} ${new Date(data.checked_at || Date.now()).toLocaleString(armusGetLang() === "en" ? "en-US" : "tr-TR")}`;
     }
 
     runStatusCheck();

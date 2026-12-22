@@ -209,6 +209,57 @@ const ARMUS_I18N_EN = {
   "teacherDash.notice12": "12 hours",
   "teacherDash.notice24": "24 hours",
   "captcha.failed": "The security check didn't go through. Please try again.",
+  "common.scrollTop": "Back to top",
+  "levelTest.exitAria": "Leave the test",
+  "applyTeacher.phCertificateName": "e.g. CELTA",
+  "applyTeacher.phCertificateYears": "e.g. 2021",
+  "applyTeacher.phUniversity": "e.g. Boğaziçi University",
+  "applyTeacher.phGraduationYear": "e.g. 2019",
+  "applyTeacher.phSpecialization": "e.g. English Language and Literature",
+  "applyTeacher.phPrice": "e.g. 500",
+  "admin.applicationChanged": "This application changed while you were reviewing it. Refresh the page and review the new version.",
+  "admin.applicationsChanged": "{n} application(s) changed while you were reviewing and weren't approved. Refresh the page and review the new versions.",
+  "admin.presenceSelfReported": "How long the page was open, as reported by the person's own device; it doesn't prove they really joined the video call. Don't base a false-report decision on this alone.",
+  "admin.withdrawalPayable": "Payable: ₺{n}",
+  "admin.withdrawalOverBalance": "This amount is more than the teacher's payable balance right now. Mark it as paid anyway?",
+  "admin.paymentSlotTaken": "Paid, the time was already taken (credit given)",
+  "admin.paymentTimePassed": "Paid, the time had passed (credit given)",
+  "admin.paymentNoBooking": "Paid, no lesson was created: check by hand",
+  "admin.paymentProcessing": "Processing",
+  "status.back": "← Home",
+  "status.eyebrow": "STATUS",
+  "status.title": "System Status",
+  "status.intro": "The live state of ARMUS's website, database and booking system. If something isn't working for you and a problem shows below too, we already know about it. If nothing shows, <a href=\"iletisim\" style=\"color: var(--armus-gold-3);\">write to us</a>.",
+  "status.siteLabel": "Website",
+  "status.siteDetail": "This page having loaded means the website can be reached.",
+  "status.working": "Working",
+  "status.dbLabel": "Database and Booking System",
+  "status.errorLabel": "Overall Error Rate",
+  "status.refresh": "Check Again",
+  "status.checking": "Checking...",
+  "status.unreachable": "Unreachable",
+  "status.unreachableDetail": "The status service can't be reached right now.",
+  "status.unknown": "Unknown",
+  "status.notChecked": "Couldn't be checked.",
+  "status.maybeDown": "Something may not be working",
+  "status.dbOkBooked": "Database access is normal · a booking was completed in the last 24 hours.",
+  "status.dbOk": "Database access is normal.",
+  "status.problem": "Problem",
+  "status.dbProblem": "A problem was found with database access.",
+  "status.notMeasured": "Can't be measured right now.",
+  "status.normal": "Normal",
+  "status.high": "High",
+  "status.errors": "Errors recorded from {n} different sources in the last hour.",
+  "status.errorsHigh": "Errors recorded from {n} different sources in the last hour, above normal.",
+  "status.allOk": "Everything is working normally",
+  "status.maybeProblem": "Something may have a problem",
+  "status.lastChecked": "Last checked:",
+  "messages.recordingDropped": "Your voice recording was cancelled because you switched to another chat.",
+  "messages.threadLoadFailed": "The messages couldn't be loaded. Check your connection and refresh the page.",
+  "messages.listLoadFailed": "Your conversations couldn't be loaded. Refresh the page and try again.",
+  "messages.sendFailedTo": "Your message to {name} couldn't be sent. The text is still in that chat.",
+  "messages.cantOpen": "The conversation couldn't be opened. Their account may be closed, or they may not be taking messages right now.",
+  "levelTest.notSaved": "Your result couldn't be saved.",
   "teacherDash.gateSettings": "Account settings",
   "teacherDash.notesFailed": "Your notes couldn't be loaded, refresh the page.",
   "teacherDash.withdrawLoadFailed": "Your balance couldn't be loaded. Refresh the page and try again.",
@@ -2111,7 +2162,7 @@ const ARMUS_I18N_EN = {
   "faq.q36": "How do I react or reply to a message?",
   "faq.a36": "In the app, press and hold a message: seven reactions (👍 ❤️ 😂 😮 🙏 👏 🔥) appear on top, and options such as Reply below. You can give one reaction per message; picking another replaces it, and you can remove yours. With \"Reply\", a short quote of the message you're answering shows above yours, so the other person knows what you're replying to. Reacting and replying are done in the app for now; reactions and quotes show on the website too.",
   "faq.q37": "Why can't I send my phone number or email in a message?",
-  "faq.a37": "Until a student and a teacher have a valid (not cancelled) booking together, messages can't contain a phone number, an email address, or the name of an outside app such as WhatsApp, Telegram, Instagram, Snapchat, Viber, Signal or imo. Such a message isn't sent and you're shown a warning; this also applies when editing a message or sending a file. The point is that payments and lessons go through ARMUS, under rules that protect both sides. Once you have a booking together, the block lifts. But paying outside ARMUS, or asking for or offering it, is always forbidden and gets the account closed. Lessons take place in ARMUS's lesson room. The block can sometimes stop an innocent message that just contains a long run of digits; if that happens, write the numbers differently.",
+  "faq.a37": "Until a student and a teacher have a valid (not cancelled) booking together, messages can't contain a phone number, an email address, or the name of an outside app such as WhatsApp, Telegram, Instagram, Snapchat, Viber, Skype or Discord. Such a message isn't sent and you're shown a warning; this also applies when editing a message or sending a file. The point is that payments and lessons go through ARMUS, under rules that protect both sides. Once you have a booking together, the block lifts. But paying outside ARMUS, or asking for or offering it, is always forbidden and gets the account closed. Lessons take place in ARMUS's lesson room. The block can sometimes stop an innocent message that just contains a long run of digits; if that happens, write the numbers differently.",
   "faq.q38": "How do I get lesson reminders and notifications?",
   "faq.a38": "About 1 hour before each lesson, both you and the other person get a \"Your lesson starts soon\" email. If you've allowed notifications in the app, the same reminder also comes to your phone. When you get a new message, we let you know by email, and the app sends a notification. Teachers get a notification for a new booking and can turn on browser notifications on the website too. 10–40 minutes after a lesson ends, an email asks whether it took place. An email also reminds you 2 weeks before your lesson credits expire. To turn phone notifications on or off, go to your phone's Settings → Notifications → ARMUS. If our emails don't arrive, check your spam folder.",
   "faq.q39": "How do I change the language of the website or the app?",
@@ -2746,6 +2797,17 @@ function armusApplyTranslations() {
     el.setAttribute("title", (lang === "en" && value !== undefined) ? value : el.dataset.trTitle);
   });
 
+  // the name a screen reader says for an icon button
+  document.querySelectorAll("[data-i18n-aria]").forEach(el => {
+
+    if (el.dataset.trAria === undefined) el.dataset.trAria = el.getAttribute("aria-label") || "";
+
+    const key = el.dataset.i18nAria;
+    const value = ARMUS_I18N_EN[key];
+
+    el.setAttribute("aria-label", (lang === "en" && value !== undefined) ? value : el.dataset.trAria);
+  });
+
   document.querySelectorAll("[data-lang-toggle]").forEach(el => {
     el.textContent = lang === "tr" ? "EN" : "TR";
   });
@@ -2871,7 +2933,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (document.getElementById("armusChatRoot")) return;
     // Visitor-facing support bubble - doesn't belong on the internal
     // admin panel, where it would just float over admin's own tools.
-    if (/(^|\/)admin(\.html)?\/?$/.test(location.pathname)) return;
+    // On the messages page it covered part of the "Gönder" button on phones.
+    if (/(^|\/)(admin|mesajlar)(\.html)?\/?$/.test(location.pathname)) return;
     // the blog articles and the 404 page don't load the Supabase client,
     // so the bubble could only ever answer "not available" there
     if (typeof armusSupabase === "undefined") return;

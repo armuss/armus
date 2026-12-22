@@ -154,6 +154,9 @@ function armusMapBookingRow(row) {
     refunded: row.refunded,
     lateCancel: row.late_cancel === true,
     teacherNoShow: row.teacher_no_show === true,
+    // migration_145.sql: the student went on to a paid lesson with this
+    // teacher and then deleted the account - the trial stays earned
+    trialConverted: row.trial_converted === true,
     cancelledAt: row.cancelled_at || null,
     countsAsTeacherCancel: row.counts_as_teacher_cancel === true,
     cancelWeight: Number(row.cancel_weight) || 1,
@@ -241,6 +244,7 @@ function armusFormatLessonWhen(booking) {
 function armusTrialCountsAsEarned(booking, allBookings, credits) {
 
   if (booking.type !== "trial") return true;
+  if (booking.trialConverted) return true;
 
   const hasRealLesson = (allBookings || []).some(b =>
     b.id !== booking.id &&

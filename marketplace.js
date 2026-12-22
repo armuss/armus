@@ -38,6 +38,7 @@ function armusBuildTeacherFromParts(profile, rawReviews, stats) {
 
   const completedCount = stats ? stats.completed_count : 0;
   const studentCount = stats ? stats.student_count : 0;
+  const isNew = Number(completedCount) < 20;
 
   return {
     id: profile.id,
@@ -51,14 +52,15 @@ function armusBuildTeacherFromParts(profile, rawReviews, stats) {
     reviewCount: reviews.length,
     tags: [
       profile.subject_taught || armusT("marketplace.generalEnglish", "Genel İngilizce"),
-      armusT("marketplace.newTeacherTag", "Yeni Öğretmen"),
+      // not for someone who has taught here for a while
+      ...(isNew ? [armusT("marketplace.newTeacherTag", "Yeni Öğretmen")] : []),
     ],
     level: "",
     availability: profile.availability || "Şu anda ders almaya uygun",
     about: profile.bio
       ? [profile.bio]
       : [armusT("marketplace.noBioYet", "Bu öğretmen henüz bir tanıtım yazısı eklemedi.")],
-    experience: armusT("marketplace.newExperience", "Yeni"),
+    experience: isNew ? armusT("marketplace.newExperience", "Yeni") : "",
     completedLessons: String(completedCount),
     students: studentCount,
     languages: Array.isArray(profile.languages) && profile.languages.length

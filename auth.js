@@ -586,7 +586,7 @@ async function armusRenderGnavBell(session) {
         ? (c.lastMessage.body || armusT("studentDash.navBellAttachment", "📎 Ek gönderdi"))
         : "";
       items.push(`
-        <a class="gnav-bell-item" href="mesajlar">
+        <a class="gnav-bell-item" href="mesajlar?c=${encodeURIComponent(c.id)}">
           <strong>${armusEscapeHtml(armusShortDisplayName(c.otherName))}</strong>
           <span>${armusEscapeHtml(preview.length > 60 ? preview.slice(0, 60) + "…" : preview)}</span>
         </a>

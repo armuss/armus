@@ -44,6 +44,17 @@ self.addEventListener("notificationclick", event => {
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clientsArr => {
       const strip = u => u.replace(/\.html(?=$|[?#])/, "").replace(/#.*$/, "");
       const wanted = strip(target.href);
+      // a message: an open messages tab is told which conversation to show
+      // (it keeps what's half-written per conversation)
+      const conversationId = target.searchParams.get("c");
+      const isMessages = u => new URL(strip(u)).pathname === "/mesajlar";
+      if (conversationId && isMessages(target.href)) {
+        const tab = clientsArr.find(client => isMessages(client.url) && "focus" in client);
+        if (tab) {
+          tab.postMessage({ type: "armus:open-conversation", id: conversationId });
+          return tab.focus();
+        }
+      }
       for (const client of clientsArr) {
         if (strip(client.url) === wanted && "focus" in client) return client.focus();
       }
