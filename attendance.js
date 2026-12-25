@@ -408,7 +408,7 @@ function armusRenderAttendanceFlow(container, opts) {
     });
     if (!report) {
       container.innerHTML = `
-        <p>${t("attendance.failed", "Bildirim gönderilemedi. Ders bitiminden sonraki 24 saat içinde ve sadece bir kez bildirim yapılabilir - lütfen tekrar dene.")}</p>
+        <p>${t("attendance.failed", "Bildirim gönderilemedi. Ders bitiminden sonraki 24 saat içinde ve sadece bir kez bildirim yapılabilir. Lütfen tekrar dene.")}</p>
         ${actions(backBtn, `<button type="button" class="${ui.primary}" data-retry>${t("class.reportRetry", "Tekrar dene")}</button>`)}
       `;
       wireCommon();

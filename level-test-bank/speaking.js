@@ -21,9 +21,9 @@ armusAddLevelTestBank("speaking", {
       ["A: Do you want some water? B: Yes, ___.", "please", "thanks you", "welcome", "sorry"],
     ],
     reading: [
-      ["Hi Ece! Are you free on Saturday? Let's go to the cinema at 6. – Leo", "What does Leo want to do?", "Go to the cinema", "Go shopping", "Play football", "Study together"],
+      ["Hi Ece! Are you free on Saturday? Let's go to the cinema at 6. Leo", "What does Leo want to do?", "Go to the cinema", "Go shopping", "Play football", "Study together"],
       ["Mum: Dinner is ready! Come downstairs, please. Can: OK, I'm coming. Two minutes!", "What is Can going to do?", "Go downstairs for dinner", "Make dinner", "Go to bed", "Call his mum"],
-      ["Sorry, I can't come to your party tonight. I'm ill. Have fun! – Zeynep", "Why can't Zeynep go to the party?", "She is ill.", "She is busy at work.", "She is on holiday.", "She doesn't like parties."],
+      ["Sorry, I can't come to your party tonight. I'm ill. Have fun! Zeynep", "Why can't Zeynep go to the party?", "She is ill.", "She is busy at work.", "She is on holiday.", "She doesn't like parties."],
     ],
   },
   A2: {
@@ -72,7 +72,7 @@ armusAddLevelTestBank("speaking", {
     ],
     reading: [
       ["Emre: Are we still meeting at the café at 4? Lara: Can we make it 5? My lesson finishes late today. Emre: No problem, see you then.", "When will they meet?", "At 5", "At 4", "After dinner", "Tomorrow"],
-      ["Hi Tom, I'm so sorry, but I won't be able to make it to your housewarming on Saturday. My cousin is getting married and I promised I'd help. Can we get together next week instead? – Jess", "Why can't Jess go to the housewarming?", "She is helping at her cousin's wedding.", "She is moving house.", "She is ill.", "She has to work."],
+      ["Hi Tom, I'm so sorry, but I won't be able to make it to your housewarming on Saturday. My cousin is getting married and I promised I'd help. Can we get together next week instead? Jess", "Why can't Jess go to the housewarming?", "She is helping at her cousin's wedding.", "She is moving house.", "She is ill.", "She has to work."],
       ["Mia: I've finally decided to quit my job and travel for a year. Dan: Wow, that's brave! Aren't you worried about money? Mia: A bit, but I've been saving for ages.", "How does Mia feel about money?", "A little worried, but she has savings", "Not worried at all, because she is rich", "So worried that she will stay", "She will borrow money from Dan"],
     ],
   },
