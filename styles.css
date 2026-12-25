@@ -374,7 +374,9 @@ html.nav-sheet-open body {
 .nav-sheet-card small {
   font-size: 13px;
 }
-.nav-sheet-test {
+/* .nav-sheet in front: a page's own link colour (blog.html's
+   ".blog-page a") was stronger and turned this card's text black */
+.nav-sheet .nav-sheet-test {
   background: var(--armus-gold-gradient);
   color: var(--armus-on-gold);
 }
