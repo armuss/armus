@@ -118,7 +118,7 @@ export default function TeacherAttendanceBanner({ reloadKey }: { reloadKey?: num
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.shade} onPress={() => setOpen(false)} />
-        <KeyboardAvoidingView behavior="padding">
+        <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
           <View style={styles.sheet}>
             <View style={styles.grab} />
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -312,6 +312,9 @@ const styles = StyleSheet.create({
   bannerTitle: { fontFamily: fonts.bodyExtraBold, fontSize: 14, color: colors.ink },
   bannerSub: { fontFamily: fonts.body, fontSize: 12.5, color: colors.muted, marginTop: 2 },
   shade: { flex: 1, backgroundColor: 'rgba(10,10,10,0.45)' },
+  // the limit is on this, not on the sheet: 88% of a box as tall as the sheet
+  // cut its buttons off and left a gap below
+  keyboard: { maxHeight: '88%' },
   sheet: {
     backgroundColor: colors.bg,
     borderTopLeftRadius: 8,
@@ -319,7 +322,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingTop: 10,
     paddingBottom: 34,
-    maxHeight: '88%',
+    flexShrink: 1,
   },
   grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 16 },
   title: { fontFamily: fonts.display, fontSize: 19, lineHeight: 25, color: colors.ink, letterSpacing: -0.3 },

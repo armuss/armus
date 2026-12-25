@@ -48,7 +48,7 @@ export default function ReasonSheet<R extends string>({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={close}>
       <Pressable style={styles.shade} onPress={close} accessibilityRole="button" accessibilityLabel={t('Kapat')} />
-      <KeyboardAvoidingView behavior="padding">
+      <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
         <View style={styles.sheet}>
           <View style={styles.grab} />
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -100,6 +100,9 @@ export default function ReasonSheet<R extends string>({
 
 const styles = StyleSheet.create({
   shade: { flex: 1, backgroundColor: 'rgba(10,10,10,0.45)' },
+  // the limit is on this, not on the sheet: 88% of a box as tall as the sheet
+  // cut its buttons off and left a gap below
+  keyboard: { maxHeight: '88%' },
   sheet: {
     backgroundColor: colors.bg,
     borderTopLeftRadius: 8,
@@ -107,7 +110,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingTop: 10,
     paddingBottom: 34,
-    maxHeight: '88%',
+    flexShrink: 1,
   },
   grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 16 },
   title: { fontFamily: fonts.display, fontSize: 20, color: colors.ink, letterSpacing: -0.3 },

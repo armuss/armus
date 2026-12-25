@@ -148,9 +148,11 @@ function ApprovedTeacherHome() {
   const studentCount = new Set(active.map((b) => b.studentId)).size;
   const cancelsLeft = Math.max(0, TEACHER_MONTHLY_CANCEL_LIMIT - teacherCancelsThisMonth(bookings, timeZone));
 
+  // nothing read yet: no zeros in the numbers either
+  const unknown = loadFailed && !bookings.length;
   const rows: Row[] = [
     { kind: 'heading', key: 'h-today', title: t("Bugünkü derslerin") },
-    ...(loadFailed && !bookings.length
+    ...(unknown
       ? [{ kind: 'empty' as const, key: 'e-failed', text: t("Derslerin yüklenemedi. Aşağı çekerek tekrar dene.") }]
       : today.length
         ? today.map((b) => ({ kind: 'lesson' as const, key: b.id, booking: b, compact: false }))
@@ -323,15 +325,15 @@ function ApprovedTeacherHome() {
 
             <View style={styles.statRow} onLayout={bandLayout}>
               <View style={styles.statCard}>
-                <Text style={styles.statValue}>{today.length}</Text>
+                <Text style={styles.statValue}>{unknown ? '–' : today.length}</Text>
                 <Text style={styles.statLabel}>{t("Bugünkü ders")}</Text>
               </View>
               <View style={styles.statCard}>
-                <Text style={styles.statValue}>{studentCount}</Text>
+                <Text style={styles.statValue}>{unknown ? '–' : studentCount}</Text>
                 <Text style={styles.statLabel}>{t("Öğrenci", studentCount)}</Text>
               </View>
               <View style={styles.statCard}>
-                <Text style={styles.statValue}>{active.length}</Text>
+                <Text style={styles.statValue}>{unknown ? '–' : active.length}</Text>
                 <Text style={styles.statLabel}>{t("Toplam ders")}</Text>
               </View>
             </View>

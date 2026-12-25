@@ -1182,4 +1182,5 @@ export const EN_APP: Record<string, string | [string, string]> = {
   'Kısaca açıklar mısın? (isteğe bağlı)': 'Can you explain briefly? (optional)',
   'Engellersen bu öğrenci seninle yeni bir ders rezervasyonu yapamaz, sana mesaj gönderemez ve aranızdaki henüz başlamamış dersler otomatik iptal edilip kendisine ders hakkı olarak geri verilir.': 'Once blocked, this student can\'t book a new lesson with you, can\'t message you, and any lessons you already have scheduled together that haven\'t started yet are automatically cancelled and given back to them as a lesson credit.',
   'Belge gönderilemedi: adında telefon numarası, e-posta veya platform dışı iletişim bilgisi var. Adını değiştirip tekrar dene.': 'The document wasn\'t sent: its name has a phone number, an email address or another contact detail. Rename it and try again.',
+  'Yüklenemedi': 'Couldn\'t load',
 };

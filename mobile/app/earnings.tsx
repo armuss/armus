@@ -180,7 +180,8 @@ export default function Earnings() {
 
           <View style={styles.balanceCard}>
             <Text style={styles.balanceLabel}>{t("Çekilebilir bakiye (tahmini)")}</Text>
-            <Text style={styles.balanceValue}>{formatMoney(summary.withdrawableBalance)}</Text>
+            {/* without the earlier requests this would count money already asked for */}
+            <Text style={styles.balanceValue}>{requestsFailed ? t("Yüklenemedi") : formatMoney(summary.withdrawableBalance)}</Text>
             {summary.heldNet > 0 && (
               <Text style={styles.held}>
                 {t(
