@@ -18,13 +18,17 @@ export type LessonCredit = {
 };
 
 // The student's lesson credits still on their balance. Purely for the UI -
-// create-payment re-checks everything itself before waiving a charge.
+// create-payment re-checks everything itself before waiving a charge. One
+// that has run out stays 'available' until the nightly job (or longer, stuck
+// with a teacher who can't teach anymore): create-payment refuses it, so it
+// isn't offered here either.
 export async function getAvailableCredits(studentId: string): Promise<LessonCredit[] | null> {
   const { data, error } = await supabase
     .from('lesson_credits')
     .select('*')
     .eq('student_id', studentId)
-    .eq('status', 'available');
+    .eq('status', 'available')
+    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
   if (error || !data) return null;
   return data as LessonCredit[];
 }

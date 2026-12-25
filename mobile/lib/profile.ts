@@ -31,17 +31,27 @@ export function deviceTimeZone(): string | null {
   }
 }
 
+// "Istanbul (GMT+3)", for the line in Programım. "" for an unknown zone.
+export function zoneLabel(zone: string): string {
+  try {
+    const offset = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' })
+      .formatToParts(new Date())
+      .find((p) => p.type === 'timeZoneName')?.value;
+    return `${(zone.split('/').pop() || zone).replace(/_/g, ' ')}${offset ? ` (${offset})` : ''}`;
+  } catch {
+    return '';
+  }
+}
+
 // Keeps profiles.timezone (migration_37.sql) on the zone the person is in
 // now, like the website does on every visit (auth.js
-// armusRefreshOwnTimezone); the app never wrote it. It matters most for a
-// teacher: their weekly hours (availability_dates) are wall-clock times in
-// this zone - the hours they tick in Programım on this phone's clock - and
-// new bookings take it as their teacher_timezone, so a teacher abroad who
-// only used the app was bookable at Istanbul-time hours they never meant.
-// It also sets the time shown in lesson emails and reminders. Existing
-// bookings keep the zone they were made in. Silent and best-effort: true
-// when the row was changed.
-export async function syncOwnTimezone(profile: { id: string; timezone?: string | null }): Promise<boolean> {
+// armusRefreshOwnTimezone). It sets the time shown in lesson emails and
+// reminders. An approved teacher's is left alone: their weekly hours are
+// wall-clock times in it, so opening the app on a trip moved every open
+// hour - they change it themselves in Programım. Silent and best-effort:
+// true when the row was changed.
+export async function syncOwnTimezone(profile: { id: string; timezone?: string | null; role?: string; status?: string | null }): Promise<boolean> {
+  if (profile.role === 'teacher' && profile.status === 'approved') return false;
   const detected = deviceTimeZone();
   if (!detected || detected === profile.timezone) return false;
   const { error } = await supabase.from('profiles').update({ timezone: detected }).eq('id', profile.id);

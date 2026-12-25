@@ -117,7 +117,7 @@ function useTeacherPresence(teacherId: string | null) {
 // profiles.timezone follows the phone (lib/profile.ts syncOwnTimezone):
 // checked when the app opens and each time it comes back to the front -
 // a phone that crossed time zones while the app was in the background.
-function useOwnTimezoneSync(profile: { id: string; timezone?: string | null } | null, refreshProfile: () => Promise<void>) {
+function useOwnTimezoneSync(profile: { id: string; timezone?: string | null; role?: string; status?: string | null } | null, refreshProfile: () => Promise<void>) {
   const latest = useRef(profile);
   latest.current = profile;
   const refresh = useRef(refreshProfile);

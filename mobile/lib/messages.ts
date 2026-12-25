@@ -366,24 +366,40 @@ export async function hasBookingWithOtherParty(
   return Boolean(data && data.length);
 }
 
-// Same heuristic the messages_block_contact_sharing DB trigger enforces
-// (enforce_no_contact_sharing) - checked client-side too so a blocked
-// message shows a clear inline reason instead of a generic send failure.
-// Word for word the website's armusMessageViolatesContactPolicy
-// (messages.js), which matches the trigger's own regex: "insta" and "imo"
-// only as whole words (so "instant", "limousine" pass), and the
-// "numaray"/"numaras" stems (so "numarayla" is caught too).
+// Same rule as the database's armus_has_contact_info (migration_145.sql),
+// which the messages_block_contact_sharing trigger enforces - checked here
+// too, so a refused message says why right away. The trigger is what counts;
+// this one only has to agree with it: stricter here, it stopped ordinary
+// messages ("14.00-15.00", "1000-1500 TL", "signal words") that the server
+// allows. Word for word the website's (messages.js).
+// No lookbehind and no \p{..}: older Safari and the app's engine lack them.
+const CONTACT_START = "(^|[^a-z0-9_çğöşüâîû])";
+const CONTACT_END = "(?![a-z0-9_çğöşüâîû])";
+const CONTACT_PATTERNS = [
+  // an email address, written out or spelled ("ali at gmail dot com")
+  "[a-z0-9._%+-]+\\s*(@|\\(at\\)|\\[at\\])\\s*[a-z0-9.-]+\\s*\\.\\s*[a-z]{2,}",
+  CONTACT_START + "(gmail|hotmail|outlook|yahoo|yandex|icloud)\\s*(\\.|dot|nokta)\\s*(com|net)" + CONTACT_END,
+  // a Turkish mobile number with any separators, or any 10+ digit number
+  "5\\d{2}[\\s\\-./,()]*\\d{3}[\\s\\-./,()]*\\d{2}[\\s\\-./,()]*\\d{2}",
+  "(\\d[\\s\\-./,()]{0,2}){9,}\\d",
+  // outside apps, and "my number" / "my phone"
+  CONTACT_START + "(whatsapp|whatsap|watsapp|telegram|instagram|snapchat|viber|skype|discord)",
+  CONTACT_START + "(insta|wp)('?(m|im|dan|den|da|de|ya|ye|yi|dayim|deyim|mdan|imden))?" + CONTACT_END,
+  CONTACT_START + "gmail('?(den|im|imden|e|de))" + CONTACT_END,
+  CONTACT_START + "(numaram|telefonum)",
+].map(source => new RegExp(source));
+
 export function messageViolatesContactPolicy(text: string): boolean {
-  if (/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(text)) return true;
-
-  // a run of 8+ digits, allowing up to 2 non-digit separators between
-  // consecutive digits - catches phone numbers written as "0532 111 22 33",
-  // "+90-532-111-22-33", etc. without flagging unrelated short numbers.
-  if (/(\d[\s\-.()]{0,2}){7,}\d/.test(text)) return true;
-
-  if (/whatsapp|telegram|instagram|\binsta\b|snapchat|\bimo\b|viber|signal|numaram|numaray|numaras|telefonum|e-?posta|eposta|gmail|hotmail|outlook/i.test(text)) return true;
-
-  return false;
+  const t = String(text || "")
+    .replace(/[\u200b-\u200f\u2060\ufeff\u00ad]/g, "")
+    .replace(/[０-９＠]/g, ch => (ch === "＠" ? "@" : String(ch.charCodeAt(0) - 0xff10)))
+    .replace(/[İIı]/g, "i")
+    .replace(/%20/g, " ").replace(/%2B/g, "+").replace(/%40/g, "@")
+    .toLowerCase()
+    // full dates aren't phone numbers
+    .replace(/(^|[^0-9])[0-9]{1,2}[./-][0-9]{1,2}[./-](19|20)[0-9]{2}(?![0-9])/g, "$1 ")
+    .replace(/(^|[^0-9])(19|20)[0-9]{2}-[0-9]{1,2}-[0-9]{1,2}(?![0-9])/g, "$1 ");
+  return CONTACT_PATTERNS.some(pattern => pattern.test(t));
 }
 
 // ---------- reactions (migration_139.sql) ----------

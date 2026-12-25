@@ -25,6 +25,9 @@ export type Booking = {
   lateCancel: boolean;
   // an upheld teacher no-show (migration_106.sql)
   teacherNoShow: boolean;
+  // migration_145.sql: the student went on to a paid lesson with this
+  // teacher and then deleted the account - the trial stays earned
+  trialConverted: boolean;
   // a teacher's own cancellation counted toward their monthly cap
   // (migration_107.sql)
   countsAsTeacherCancel: boolean;
@@ -101,7 +104,8 @@ function hashCode(str: string) {
 }
 
 export type Slot = { time: string; available: boolean };
-export type BusyTime = { date: string; time: string; status?: string };
+/** minutes: how long that lesson is (25 for a short trial); left out, 50 */
+export type BusyTime = { date: string; time: string; status?: string; minutes?: number };
 
 // The web app used to key this same precedence check off
 // Object.keys(availabilityDates).length - which can't tell "teacher never
@@ -133,16 +137,19 @@ export function slotsForDate(
   teacher: { id: string; weeklyAvailability?: string[][] | null; availabilityDates?: AvailabilityDates | null },
   dateKey: string,
   dayOfWeek: number,
-  busyTimes?: BusyTime[]
+  busyTimes?: BusyTime[],
+  /** how long the new lesson is (25 for a short trial) */
+  newLessonMinutes = LESSON_MINUTES
 ): Slot[] {
   const allSlots = allTimeSlots();
 
   // A lesson runs 50 minutes on a 30-minute grid, so a lesson booked at
   // 10:00 (until 10:50) also overlaps the 10:30 slot - an exact-time match
   // alone left every slot 30 minutes after a booking looking open, and
-  // booking it only failed server-side (AR001). Same-day slots overlap when
-  // they're 0 or 30 minutes apart; a slot near midnight can also overlap
-  // the adjacent date's. Mirrors armusSlotsForDate (bookings.js) exactly.
+  // booking it only failed server-side (AR001). Each side counts with its
+  // own length: after a 25-minute trial at 10:00 the 10:30 slot is free. A
+  // slot near midnight can also overlap the adjacent date's. Mirrors
+  // armusSlotsForDate (bookings.js) exactly.
   const minutesOf = (time: string) => {
     const [h, m] = time.split(':').map(Number);
     return h * 60 + m;
@@ -155,18 +162,17 @@ export function slotsForDate(
   const prevDateKey = shiftDateKey(dateKey, -1);
   const nextDateKey = shiftDateKey(dateKey, 1);
   const DAY_MINUTES = 24 * 60;
-  const busyMinutesByDate = new Map<string, number[]>();
+  const busyMinutesByDate = new Map<string, { start: number; length: number }[]>();
   (busyTimes || []).forEach((b) => {
     if (b.status === 'cancelled') return;
     if (b.date !== dateKey && b.date !== prevDateKey && b.date !== nextDateKey) return;
-    busyMinutesByDate.set(b.date, [...(busyMinutesByDate.get(b.date) || []), minutesOf(b.time)]);
+    busyMinutesByDate.set(b.date, [...(busyMinutesByDate.get(b.date) || []), { start: minutesOf(b.time), length: Number(b.minutes) || LESSON_MINUTES }]);
   });
   const overlapsBusySlot = (time: string) => {
     const m = minutesOf(time);
-    if ((busyMinutesByDate.get(dateKey) || []).some((busyM) => Math.abs(busyM - m) < LESSON_MINUTES)) return true;
-    if ((busyMinutesByDate.get(prevDateKey) || []).some((busyM) => Math.abs(busyM - DAY_MINUTES - m) < LESSON_MINUTES)) return true;
-    if ((busyMinutesByDate.get(nextDateKey) || []).some((busyM) => Math.abs(busyM + DAY_MINUTES - m) < LESSON_MINUTES)) return true;
-    return false;
+    const hits = (key: string, shift: number) =>
+      (busyMinutesByDate.get(key) || []).some((b) => m < b.start + shift + b.length && b.start + shift < m + newLessonMinutes);
+    return hits(dateKey, 0) || hits(prevDateKey, -DAY_MINUTES) || hits(nextDateKey, DAY_MINUTES);
   };
 
   if (teacher.availabilityDates && teacher.availabilityDates._set === true) {
@@ -222,6 +228,7 @@ function mapBookingRow(row: any): Booking {
     refunded: row.refunded === true,
     lateCancel: row.late_cancel === true,
     teacherNoShow: row.teacher_no_show === true,
+    trialConverted: row.trial_converted === true,
     countsAsTeacherCancel: row.counts_as_teacher_cancel === true,
     cancelWeight: Number(row.cancel_weight) || 1,
     payoutHold: row.payout_hold === true,
@@ -275,11 +282,13 @@ export async function getBookingsForTeacher(teacherId: string): Promise<Booking[
 // A single booking by id - RLS already restricts this to the student, the
 // teacher, or an admin, so a non-participant just gets null back, same as
 // a booking that doesn't exist at all.
-export async function getBookingById(bookingId: string): Promise<Booking | null> {
+// 'error' when it couldn't be read (no connection).
+export async function loadBookingById(bookingId: string): Promise<Booking | null | 'error'> {
   const { data, error } = await supabase.from('bookings').select('*').eq('id', bookingId).maybeSingle();
 
-  if (error || !data) return null;
-  return mapBookingRow(data);
+  // 22P02: not a booking id at all (a broken link)
+  if (error) return error.code === '22P02' ? null : 'error';
+  return data ? mapBookingRow(data) : null;
 }
 
 // A stable, hard-to-guess Jitsi Meet room name derived from the booking id
@@ -327,6 +336,20 @@ export function zonedTimeToUtc(dateStr: string, timeStr: string, timeZone: strin
   // converts it correctly, refused a report the app allowed).
   const first = new Date(guess.getTime() - offsetAt(guess));
   return new Date(guess.getTime() - offsetAt(first));
+}
+
+// The same moment's date and time on another zone's clock. A lesson keeps
+// the zone it was booked in; a teacher's open hours are in the zone they're
+// in now - to compare the two, one has to be moved. Mirrors armusMoveToZone
+// (bookings.js).
+export function moveToZone(dateKey: string, time: string, fromZone: string, toZone: string): { date: string; time: string } {
+  if (!toZone || fromZone === toZone) return { date: dateKey, time };
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: toZone, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    }).formatToParts(zonedTimeToUtc(dateKey, time, fromZone)).map((part) => [part.type, part.value])
+  );
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour === '24' ? '00' : p.hour}:${p.minute}` };
 }
 
 const JOIN_EARLY_MINUTES = 15;
