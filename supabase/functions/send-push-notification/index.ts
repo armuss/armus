@@ -322,7 +322,7 @@ Deno.serve(async (req) => {
       notices.push({
         userId: booking.teacher_id,
         title: "Yeni ders rezervasyonu",
-        body: `${booking.student_name} - ${booking.lesson_date} ${booking.lesson_time}`,
+        body: `${booking.student_name}, ${booking.lesson_date} ${booking.lesson_time}`,
         url: `${SITE_URL}/dashboard.html?panel=bookings`,
         // the teacher's "Bugün" tab lists every upcoming lesson
         path: "/",

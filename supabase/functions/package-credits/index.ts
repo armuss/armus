@@ -387,7 +387,7 @@ Deno.serve(async (req) => {
       if (studentProfile?.email) {
         await sendEmail(
           studentProfile.email,
-          "Paketin iptal edildi - ARMUS",
+          "Paketin iptal edildi | ARMUS",
           emailHtml(
             studentProfile.name,
             `${shortDisplayName(payment.teacher_name)} ile aldığın ${payment.quantity} derslik paketi iptal ettin. Ödediğin ${money(refundedAmount)} kartına iade edildi; tutarın hesabına geçmesi bankana göre birkaç iş günü sürebilir.`,
@@ -427,7 +427,7 @@ Deno.serve(async (req) => {
       if (refundedLessons > 0 && studentProfile?.email) {
         await sendEmail(
           studentProfile.email,
-          "Ders hakların iade edildi - ARMUS",
+          "Ders hakların iade edildi | ARMUS",
           emailHtml(
             studentProfile.name,
             `${shortDisplayName(ready[0].teacher_name)} ile kalan ${refundedLessons} ders hakkının ücreti (${money(refundedAmount)}) ödeme yaptığın karta iade edildi. Tutarın hesabına geçmesi bankana göre birkaç iş günü sürebilir.`,
@@ -460,7 +460,7 @@ Deno.serve(async (req) => {
       if (refundedLessons > 0 && studentProfile?.email) {
         await sendEmail(
           studentProfile.email,
-          "Paket iaden yapıldı - ARMUS",
+          "Paket iaden yapıldı | ARMUS",
           emailHtml(
             studentProfile.name,
             `${oldTeacherShort} ile paketinden kalan ${refundedLessons} dersin ücreti (${money(refundedAmount)}) ödeme yaptığın karta iade edildi. Tutarın hesabına geçmesi bankana göre birkaç iş günü sürebilir.`,
@@ -527,7 +527,7 @@ Deno.serve(async (req) => {
       if (studentProfile?.email) {
         await sendEmail(
           studentProfile.email,
-          "Paketin aktarıldı - ARMUS",
+          "Paketin aktarıldı | ARMUS",
           emailHtml(
             studentProfile.name,
             `${oldTeacherShort} ile paketinden kalan ${transferred} ders ${shortDisplayName(newTeacher.name)} ile kullanılabilir. Her ders, paketin için ödediğin tutar kadar değerinde: yeni öğretmeninin ders ücreti daha yüksekse aradaki farkı rezervasyon sırasında kartla ödersin.`,

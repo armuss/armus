@@ -376,7 +376,7 @@ Deno.serve(async (req) => {
     if (notifyStudent && studentProfile?.email) {
       await sendEmail(
         studentProfile.email,
-        "Bir dersin iptal edildi - ARMUS",
+        "Bir dersin iptal edildi | ARMUS",
         cancelledEmailHtml(
           studentProfile.name, shortDisplayName(booking.teacher_name),
           formatDateTimeLabel(lessonStart, studentProfile.timezone), studentNote,
@@ -386,7 +386,7 @@ Deno.serve(async (req) => {
     if (notifyTeacher && teacherProfile?.email) {
       await sendEmail(
         teacherProfile.email,
-        "Bir dersin iptal edildi - ARMUS",
+        "Bir dersin iptal edildi | ARMUS",
         cancelledEmailHtml(
           teacherProfile.name, booking.student_name,
           formatDateTimeLabel(lessonStart, teacherProfile.timezone), teacherNote,

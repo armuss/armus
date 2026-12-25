@@ -55,7 +55,7 @@ function approvedEmailHtml(name: string) {
       Öğretmen başvurun <strong style="color:#e8c777;">onaylandı</strong>! Profilin artık öğrenciler tarafından görülebilir ve ders rezervasyonu alabilirsin.
     </p>
     <a href="${SITE_URL}/dashboard.html" style="display:inline-block;background:linear-gradient(90deg,#e8c777,#b8860b);color:#1c1c1e;font-size:14px;font-weight:700;padding:13px 26px;border-radius:12px;text-decoration:none;">Panelime Git</a>
-    <p style="color:#66666a;font-size:11px;margin:26px 0 0;">Uygunluk saatlerini panelinden ayarlamayı unutma - saat belirlemeden öğrenciler seni rezerve edemez.</p>
+    <p style="color:#66666a;font-size:11px;margin:26px 0 0;">Uygunluk saatlerini panelinden ayarlamayı unutma. Saat belirlemeden öğrenciler seni rezerve edemez.</p>
   `);
 }
 
@@ -120,9 +120,9 @@ Deno.serve(async (req) => {
     }
 
     if (status === "approved") {
-      await sendEmail(profile.email, "Öğretmen başvurun onaylandı! - ARMUS", approvedEmailHtml(profile.name));
+      await sendEmail(profile.email, "Öğretmen başvurun onaylandı! | ARMUS", approvedEmailHtml(profile.name));
     } else {
-      await sendEmail(profile.email, "Öğretmen başvurun hakkında - ARMUS", rejectedEmailHtml(profile.name));
+      await sendEmail(profile.email, "Öğretmen başvurun hakkında | ARMUS", rejectedEmailHtml(profile.name));
     }
 
     return new Response("sent", { status: 200 });

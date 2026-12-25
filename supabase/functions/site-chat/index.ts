@@ -77,7 +77,7 @@ KURALLAR:
 - Yukarıdaki bilgilerde olmayan bir şeyi (örn. kesin bir fiyat rakamı, olmayan bir kampanya) UYDURMA. Bilmediğin bir şey sorulursa, bunu netçe söyle ve destek ekibiyle iletişime geçmesini öner (iletisim.html sayfası).
 - Kullanıcı hangi dilde yazarsa o dilde cevap ver (Türkçe sorulursa Türkçe, İngilizce sorulursa İngilizce, vb.).
 - Kısa ve öz cevaplar ver (genelde 2-5 cümle), gereksiz uzatma.
-- Samimi ama profesyonel bir ton kullan.`;
+- Samimi ama profesyonel bir ton kullan. Bir insan gibi düz cümlelerle yaz: cümle içinde tire (— ya da -), emoji ve kalın yazı kullanma.`;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
@@ -223,6 +223,8 @@ Deno.serve(async (req) => {
       .filter((block: any) => block.type === "text")
       .map((block: any) => block.text)
       .join("")
+      // a dash between words reads as machine-written; number ranges stay
+      .replace(/([^\d\s])[ \t]*—[ \t]*(?=[^\d\s])/g, "$1, ")
       .trim() || "Üzgünüm, şu an cevap oluşturamadım. Tekrar dener misin?";
 
     const { error: insertError } = await supabaseAdmin.from("site_chat_logs")

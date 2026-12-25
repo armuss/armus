@@ -139,7 +139,7 @@ Deno.serve(async (req) => {
 
     const ok = await sendEmail(
       studentProfile.email,
-      "Dersin gerçekleşti mi? - ARMUS",
+      "Dersin gerçekleşti mi? | ARMUS",
       checkinEmailHtml(studentProfile.name, shortDisplayName(booking.teacher_name), booking.id),
     );
 

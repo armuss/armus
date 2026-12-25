@@ -149,12 +149,12 @@ function noteFor(reason: string, refunded: boolean) {
     // a generic "you got a credit" the student then can't use the way
     // they'd expect.
     return refunded
-      ? "Öğretmenin hesabı kapatıldığı için bu ders iptal edildi. Bu ders için bir ders hakkı kazandın - başka bir öğretmenle deneme dersi almak için kullanabilirsin."
+      ? "Öğretmenin hesabı kapatıldığı için bu ders iptal edildi. Bu ders için bir ders hakkı kazandın, başka bir öğretmenle deneme dersi almak için kullanabilirsin."
       : "Öğretmenin hesabı kapatıldığı için bu ders iptal edildi.";
   }
   if (reason === "teacher_no_show") {
     return refunded
-      ? "Öğretmenin bu derse gelmediği doğrulandı. Ders, ders hakkı olarak bakiyene geri eklendi - aynı öğretmenle ya da başka bir öğretmenle deneme dersi için kullanabilirsin."
+      ? "Öğretmenin bu derse gelmediği doğrulandı. Ders, ders hakkı olarak bakiyene geri eklendi, aynı öğretmenle ya da başka bir öğretmenle deneme dersi için kullanabilirsin."
       : "Öğretmenin bu derse gelmediği doğrulandı.";
   }
   return refunded
@@ -189,10 +189,10 @@ function packageEmailHtml(recipientName: string, teacherName: string, lessons: n
 }
 
 function subjectFor(reason: string) {
-  if (reason === "teacher_deleted") return "Öğretmenin ARMUS'tan ayrıldı - ARMUS";
+  if (reason === "teacher_deleted") return "Öğretmenin ARMUS'tan ayrıldı | ARMUS";
   return reason === "teacher_no_show"
-    ? "Dersin iade edildi - ARMUS"
-    : "Bir dersin iptal edildi - ARMUS";
+    ? "Dersin iade edildi | ARMUS"
+    : "Bir dersin iptal edildi | ARMUS";
 }
 
 // The html is built inside the try as well: one student's odd data must
@@ -311,7 +311,7 @@ Deno.serve(async (req) => {
       if (!student?.email) continue;
       await sendEmail(
         student.email,
-        reason === "teacher_deleted" ? subjectFor(reason) : "Paket derslerin hakkında - ARMUS",
+        reason === "teacher_deleted" ? subjectFor(reason) : "Paket derslerin hakkında | ARMUS",
         () => packageEmailHtml(student.name, shortDisplayName(entry.teacherName), entry.lessons, entry.other),
       );
     }

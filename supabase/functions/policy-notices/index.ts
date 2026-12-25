@@ -194,10 +194,10 @@ async function sendExpiryReminders(supabaseAdmin: any) {
       .join("<br>");
     const ok = await sendEmail(
       student.email,
-      "Ders hakların yakında sona eriyor - ARMUS",
+      "Ders hakların yakında sona eriyor | ARMUS",
       emailHtml(
         student.name,
-        `Kullanmadığın ${list.length} ders hakkının süresi 2 hafta içinde doluyor:<br>${lines}<br><br>Ders hakları alındıktan 6 ay sonra geçersiz olur. Süresi dolmadan bir ders rezerve etmen yeterli - rezerve edilen ders bekler.`,
+        `Kullanmadığın ${list.length} ders hakkının süresi 2 hafta içinde doluyor:<br>${lines}<br><br>Ders hakları alındıktan 6 ay sonra geçersiz olur. Süresi dolmadan bir ders rezerve etmen yeterli, rezerve edilen ders bekler.`,
         "teachers.html",
         "Ders Rezerve Et",
       ),
@@ -260,7 +260,7 @@ async function sendDstNotices(supabaseAdmin: any) {
     if (student?.email) {
       ok = await sendEmail(
         student.email,
-        "Saat değişikliği: dersinin saatine dikkat - ARMUS",
+        "Saat değişikliği: dersinin saatine dikkat | ARMUS",
         emailHtml(student.name,
           `${note}<br><strong style="color:#f4f4f2;">${escapeHtml(shortDisplayName(b.teacher_name))}</strong> ile dersin senin saatinle <strong style="color:#e8c777;">${dateTimeLabel(lesson, studentTz)}</strong> başlıyor. Takviminde başka bir saat yazıyorsa bu saati esas al.`),
       ) && ok;
@@ -268,9 +268,9 @@ async function sendDstNotices(supabaseAdmin: any) {
     if (teacher?.email) {
       ok = await sendEmail(
         teacher.email,
-        "Saat değişikliği: dersinin saatine dikkat - ARMUS",
+        "Saat değişikliği: dersinin saatine dikkat | ARMUS",
         emailHtml(teacher.name,
-          `${note.replace("öğretmeninle", "öğrencinle")}<br><strong style="color:#f4f4f2;">${escapeHtml(b.student_name)}</strong> ile dersin senin saatinle <strong style="color:#e8c777;">${dateTimeLabel(lesson, teacherTz)}</strong> başlıyor - öğrencinin saatiyle ${timeLabel(lesson, studentTz)}.`,
+          `${note.replace("öğretmeninle", "öğrencinle")}<br><strong style="color:#f4f4f2;">${escapeHtml(b.student_name)}</strong> ile dersin senin saatinle <strong style="color:#e8c777;">${dateTimeLabel(lesson, teacherTz)}</strong> başlıyor, öğrencinin saatiyle ${timeLabel(lesson, studentTz)}.`,
           "dashboard.html", "Paneline Git"),
       ) && ok;
     }
@@ -309,7 +309,7 @@ Deno.serve(async (req) => {
 
       await sendEmail(
         student.email,
-        "Bildirimin hakkında uyarı - ARMUS",
+        "Bildirimin hakkında uyarı | ARMUS",
         emailHtml(student.name,
           `Yaptığın bir ders bildirimini inceledik ve doğru olmadığına karar verdik (ders kayıtları bildirimle uyuşmuyor). Bu bir uyarıdır: ${FALSE_REPORT_LIMIT} asılsız bildirimde hesabın kapatılır. Şu ana kadar: <strong style="color:#e8c777;">${count} / ${FALSE_REPORT_LIMIT}</strong>.<br>Bir yanlışlık olduğunu düşünüyorsan destek ekibimize yazabilirsin.`,
           "iletisim.html", "Destek Ekibine Yaz"),
@@ -321,7 +321,7 @@ Deno.serve(async (req) => {
       const teacher = await loadProfile(supabaseAdmin, body.teacher_id);
       await sendEmail(
         SUPPORT_EMAIL,
-        `Ban önerisi: ${teacher?.name || body.teacher_id} - ARMUS`,
+        `Ban önerisi: ${teacher?.name || body.teacher_id} | ARMUS`,
         emailHtml("ARMUS ekibi",
           `<strong style="color:#f4f4f2;">${escapeHtml(teacher?.name || String(body.teacher_id))}</strong> (${escapeHtml(teacher?.email || "")}) son 30 günde ${Number(body.count) || 3} kez derse gelmedi (doğrulanmış bildirim). Profil 14 gün herkesten gizlendi. Hesabın kapatılıp kapatılmayacağına yönetim panelinden karar verebilirsin.`,
           "admin.html", "Yönetim Paneli"),
@@ -339,15 +339,15 @@ Deno.serve(async (req) => {
       if (student?.email) {
         await sendEmail(
           student.email,
-          "Teknik sorun: dersin iade edildi - ARMUS",
+          "Teknik sorun: dersin iade edildi | ARMUS",
           emailHtml(student.name,
-            `${escapeHtml(shortDisplayName(booking.teacher_name))} ile ${dateTimeLabel(lesson, student.timezone)} dersinde öğretmen tarafında yaşanan teknik sorunu inceledik. Ders yeterince yapılamadığı için ${booking.refunded ? "ders hakkın bakiyene geri eklendi - dilediğin zaman kullanabilirsin" : "ders iptal edildi"}.`),
+            `${escapeHtml(shortDisplayName(booking.teacher_name))} ile ${dateTimeLabel(lesson, student.timezone)} dersinde öğretmen tarafında yaşanan teknik sorunu inceledik. Ders yeterince yapılamadığı için ${booking.refunded ? "ders hakkın bakiyene geri eklendi, dilediğin zaman kullanabilirsin" : "ders iptal edildi"}.`),
         );
       }
       if (teacher?.email) {
         await sendEmail(
           teacher.email,
-          "Teknik sorun bildirimi sonuçlandı - ARMUS",
+          "Teknik sorun bildirimi sonuçlandı | ARMUS",
           emailHtml(teacher.name,
             `${escapeHtml(booking.student_name)} ile ${dateTimeLabel(lesson, teacher.timezone)} dersinde senin tarafında teknik bir sorun yaşandığı ve dersin ${Number(booking.duration_minutes) === 25 ? 13 : 25} dakikadan az yapılabildiği doğrulandı. Ders öğrenciye iade edildi ve bu ders için ödeme yapılmaz. Bu bir ceza değildir, profilin etkilenmez.`,
             "dashboard.html", "Paneline Git"),
@@ -361,7 +361,7 @@ Deno.serve(async (req) => {
       if (student?.email) {
         await sendEmail(
           student.email,
-          "Hesabın kapatıldı - ARMUS",
+          "Hesabın kapatıldı | ARMUS",
           emailHtml(student.name,
             `ARMUS kullanım şartlarına aykırılık nedeniyle hesabın kapatıldı. Kullanım şartlarında belirtildiği gibi planlanmış derslerin iptal edildi ve kalan ders hakların geçersiz hale geldi. Bir yanlışlık olduğunu düşünüyorsan destek ekibimize yazabilirsin.`,
             "iletisim.html", "Destek Ekibine Yaz"),
@@ -377,7 +377,7 @@ Deno.serve(async (req) => {
           const lesson = zonedTimeToUtc(b.lesson_date, b.lesson_time, b.teacher_timezone);
           await sendEmail(
             teacher.email,
-            "Bir dersin iptal edildi - ARMUS",
+            "Bir dersin iptal edildi | ARMUS",
             emailHtml(teacher.name,
               `${escapeHtml(b.student_name)} ile ${dateTimeLabel(lesson, teacher.timezone)} dersin iptal edildi: öğrencinin hesabı kapatıldı. Bu saat yeniden rezervasyona açıldı.`,
               "dashboard.html", "Paneline Git"),

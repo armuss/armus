@@ -233,8 +233,8 @@ async function notifyTeachers(supabaseAdmin: any, byTeacher: Map<string, Upcomin
     if (!lessons.length) return;
     const studentName = lessons[0].student_name || "Bir öğrencin";
     const subject = lessons.length === 1
-      ? `${studentName} hesabını sildi, bir dersin iptal oldu - ARMUS`
-      : `${studentName} hesabını sildi, ${lessons.length} dersin iptal oldu - ARMUS`;
+      ? `${studentName} hesabını sildi, bir dersin iptal oldu | ARMUS`
+      : `${studentName} hesabını sildi, ${lessons.length} dersin iptal oldu | ARMUS`;
     await Promise.all([
       t.email ? sendEmail(t.email, subject, teacherEmailHtml(t.name || "", studentName, lessons)) : Promise.resolve(),
       sendPush(t.id, studentName, lessons.length),

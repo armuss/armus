@@ -150,7 +150,7 @@ Deno.serve(async (req) => {
 
     await sendEmail(
       recipient.email,
-      "Yeni bir mesajın var - ARMUS",
+      "Yeni bir mesajın var | ARMUS",
       newMessageEmailHtml(recipient.name, senderDisplayName, preview),
     );
 

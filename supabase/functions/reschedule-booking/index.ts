@@ -403,7 +403,7 @@ Deno.serve(async (req) => {
         if (other.profile?.email) {
           await sendEmail(
             other.profile.email,
-            "Bir dersin yeni saate taşındı - ARMUS",
+            "Bir dersin yeni saate taşındı | ARMUS",
             emailHtml(other.profile.name,
               `<strong style="color:#f4f4f2;">${escapeHtml(booking.student_name)}</strong> dersini yeni bir saate taşıdı:<br>` +
               `<span style="text-decoration:line-through;">${lessonLabel(booking.lesson_date, booking.lesson_time, booking, other.profile)}</span> → ` +
@@ -457,7 +457,7 @@ Deno.serve(async (req) => {
         const verb = isStudent ? "dersin için yeni bir saat istiyor" : "dersin için yeni bir saat öneriyor";
         await sendEmail(
           other.profile.email,
-          "Ders saati değişikliği isteği - ARMUS",
+          "Ders saati değişikliği isteği | ARMUS",
           emailHtml(other.profile.name,
             `${who}, ${lessonLabel(booking.lesson_date, booking.lesson_time, booking, other.profile)} ${verb}: ` +
             `<strong style="color:#e8c777;">${lessonLabel(newDate, newTime, booking, other.profile)}</strong>.<br>` +
@@ -510,7 +510,7 @@ Deno.serve(async (req) => {
         if (requesterSide.profile?.email) {
           await sendEmail(
             requesterSide.profile.email,
-            "Ders saati değişti - ARMUS",
+            "Ders saati değişti | ARMUS",
             emailHtml(requesterSide.profile.name,
               `<strong style="color:#f4f4f2;">${escapeHtml(responderName)}</strong> saat değişikliğini kabul etti. Dersin artık ` +
               `<strong style="color:#e8c777;">${lessonLabel(request.new_date, request.new_time, booking, requesterSide.profile)}</strong>.`,
@@ -527,7 +527,7 @@ Deno.serve(async (req) => {
       if (requesterSide.profile?.email) {
         await sendEmail(
           requesterSide.profile.email,
-          "Saat değişikliği kabul edilmedi - ARMUS",
+          "Saat değişikliği kabul edilmedi | ARMUS",
           emailHtml(requesterSide.profile.name,
             `<strong style="color:#f4f4f2;">${escapeHtml(responderName)}</strong> saat değişikliğini kabul etmedi. Ders eski saatinde kalıyor: ` +
             `<strong style="color:#e8c777;">${lessonLabel(booking.lesson_date, booking.lesson_time, booking, requesterSide.profile)}</strong>.`,

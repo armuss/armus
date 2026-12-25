@@ -155,7 +155,7 @@ Deno.serve(async (req) => {
       "PRODID:-//ARMUS//Teacher Calendar//TR",
       "CALSCALE:GREGORIAN",
       "METHOD:PUBLISH",
-      foldLine(`X-WR-CALNAME:${icsEscape(`ARMUS Derslerim - ${teacher.name}`)}`),
+      foldLine(`X-WR-CALNAME:${icsEscape(`ARMUS Derslerim: ${teacher.name}`)}`),
       "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
       ...events,
       "END:VCALENDAR",

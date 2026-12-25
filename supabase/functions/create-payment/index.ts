@@ -868,7 +868,7 @@ Deno.serve(async (req) => {
       if (profile.email) {
         await sendEmail(
           profile.email,
-          "Dersin onaylandı - ARMUS",
+          "Dersin onaylandı | ARMUS",
           bookingConfirmedEmailHtml(
             profile.name, shortDisplayName(teacherName),
             formatDateTimeLabel(lessonInstant, profile.timezone), typeLabel, joinUrl,
@@ -878,7 +878,7 @@ Deno.serve(async (req) => {
       if (teacherEmail) {
         await sendEmail(
           teacherEmail,
-          "Yeni bir dersin var - ARMUS",
+          "Yeni bir dersin var | ARMUS",
           bookingConfirmedEmailHtml(
             // teacherEmail is only ever set for a real teacher, whose name
             // was already copied into teacherName - the || is for the type
@@ -1064,8 +1064,8 @@ Deno.serve(async (req) => {
         {
           id: pending.id,
           name: type === "package"
-            ? `${numericQuantity} Ders Paketi - ${teacherName}`
-            : `${type === "trial" ? "Deneme Dersi" : "Ders"}${topUpCredit ? " (ders hakkı farkı)" : ""} - ${teacherName}`,
+            ? `${numericQuantity} Ders Paketi, ${teacherName}`
+            : `${type === "trial" ? "Deneme Dersi" : "Ders"}${topUpCredit ? " (ders hakkı farkı)" : ""}, ${teacherName}`,
           category1: "Eğitim",
           itemType: Iyzipay.BASKET_ITEM_TYPE.VIRTUAL,
           price: chargeAmount.toFixed(2),

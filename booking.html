@@ -940,12 +940,12 @@
     </div>
   </main>
 
-  <script src="i18n.js?v=61"></script>
+  <script src="i18n.js?v=62"></script>
   <script src="teachers-data.js?v=4"></script>
   <script src="/vendor/supabase-js-2.112.3.js"></script>
   <script src="supabase-config.js?v=5"></script>
   <script src="site-settings.js?v=5"></script>
-  <script src="auth.js?v=19"></script>
+  <script src="auth.js?v=20"></script>
   <script src="bookings.js?v=16"></script>
   <script src="reviews.js?v=7"></script>
   <script src="marketplace.js?v=9"></script>
@@ -990,10 +990,10 @@
     }
 
     const PAYMENT_NOTICES = {
-      failed: ["booking.paymentFailed", "Ödeme tamamlanmadı ya da iptal edildi. Rezervasyon oluşturulmadı - istersen tekrar deneyebilirsin."],
+      failed: ["booking.paymentFailed", "Ödeme tamamlanmadı ya da iptal edildi. Rezervasyon oluşturulmadı, istersen tekrar deneyebilirsin."],
       error: ["booking.paymentError", "Ödemen alındı ama rezervasyon oluşturulurken bir sorun çıktı. Lütfen bizimle iletişime geç, ödemenle ilgileneceğiz."],
-      slot_taken: ["booking.paymentSlotTaken", "Bu saati sen ödemeni tamamlarken başka bir öğrenci aldı. Ödemen bir ders hakkına çevrildi - aşağıdan başka bir saat seçebilirsin."],
-      time_passed: ["booking.paymentTimePassed", "Ödemen tamamlanana kadar seçtiğin ders saati geçti. Ödemen bir ders hakkına çevrildi - aşağıdan başka bir saat seçebilirsin."],
+      slot_taken: ["booking.paymentSlotTaken", "Bu saati sen ödemeni tamamlarken başka bir öğrenci aldı. Ödemen bir ders hakkına çevrildi, aşağıdan başka bir saat seçebilirsin."],
+      time_passed: ["booking.paymentTimePassed", "Ödemen tamamlanana kadar seçtiğin ders saati geçti. Ödemen bir ders hakkına çevrildi, aşağıdan başka bir saat seçebilirsin."],
     };
     if (params.get("payment")) {
       // that card page is finished, whatever came of it

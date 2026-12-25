@@ -124,7 +124,7 @@
 
   </main>
 
-  <script src="i18n.js?v=61"></script>
+  <script src="i18n.js?v=62"></script>
   <script src="/vendor/supabase-js-2.112.3.js"></script>
   <script src="supabase-config.js?v=5"></script>
   <script>
@@ -140,7 +140,7 @@
       document.getElementById("dbBadge").className = "status-badge unknown";
       document.getElementById("dbBadge").textContent = "-";
       document.getElementById("errorBadge").className = "status-badge unknown";
-      document.getElementById("errorBadge").textContent = "—";
+      document.getElementById("errorBadge").textContent = "-";
       document.getElementById("dbDetail").textContent = armusT("status.checking", "Kontrol ediliyor...");
       document.getElementById("errorDetail").textContent = armusT("status.checking", "Kontrol ediliyor...");
 
@@ -178,7 +178,7 @@
         document.getElementById("errorDetail").textContent = armusT("status.errors", "Son 1 saatte {n} farklı kaynaktan hata kaydı.").replace("{n}", data.errors_last_hour);
       } else {
         setBadge(document.getElementById("errorBadge"), "degraded", armusT("status.high", "Yüksek"));
-        document.getElementById("errorDetail").textContent = armusT("status.errorsHigh", "Son 1 saatte {n} farklı kaynaktan hata kaydı - normalin üzerinde.").replace("{n}", data.errors_last_hour);
+        document.getElementById("errorDetail").textContent = armusT("status.errorsHigh", "Son 1 saatte {n} farklı kaynaktan hata kaydı var, bu normalin üzerinde.").replace("{n}", data.errors_last_hour);
       }
 
       const allOk = data.db_ok && (data.errors_last_hour === null || data.errors_last_hour <= ERROR_RATE_THRESHOLD);

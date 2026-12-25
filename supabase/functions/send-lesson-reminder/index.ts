@@ -210,7 +210,7 @@ Deno.serve(async (req) => {
 
     const lessonInstant = zonedTimeToUtc(booking.lesson_date, booking.lesson_time, booking.teacher_timezone);
     const joinUrl = `${SITE_URL}/class.html?booking=${booking.id}`;
-    const subject = "Dersin yaklaşıyor - ARMUS";
+    const subject = "Dersin yaklaşıyor | ARMUS";
 
     // Starts true and is only ANDed with a real send result - a student
     // or (real, non-demo) teacher profile existing but its email fetch

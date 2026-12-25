@@ -56,7 +56,7 @@ function contactEmailHtml(name: string, email: string, message: string) {
   return `
   <div style="background:#0d0d0f;padding:40px 20px;font-family:Arial,sans-serif;">
     <div style="max-width:480px;margin:0 auto;background:#1a1712;border:1px solid #2e2a22;border-radius:16px;padding:32px;">
-      <div style="font-size:22px;font-weight:800;letter-spacing:-1px;background:linear-gradient(90deg,#e8c777,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:20px;">ARMUS - Yeni İletişim Mesajı</div>
+      <div style="font-size:22px;font-weight:800;letter-spacing:-1px;background:linear-gradient(90deg,#e8c777,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:20px;">ARMUS | Yeni İletişim Mesajı</div>
       <p style="color:#f4f4f2;font-size:13px;margin:0 0 4px;"><strong>Ad Soyad:</strong> ${escapeHtml(name)}</p>
       <p style="color:#f4f4f2;font-size:13px;margin:0 0 16px;"><strong>E-posta:</strong> ${escapeHtml(email)}</p>
       <div style="background:#0d0d0f;border:1px solid #2e2a22;border-radius:10px;padding:16px;color:#d4d4d6;font-size:13px;line-height:1.6;white-space:pre-wrap;">${escapeHtml(message)}</div>

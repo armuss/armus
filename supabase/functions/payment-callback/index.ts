@@ -341,7 +341,7 @@ async function settlePaidCheckout(supabaseAdmin: any, pending: any, result: any)
     if (buyerProfile?.email) {
       await sendEmail(
         buyerProfile.email,
-        "Paketin satın alındı - ARMUS",
+        "Paketin satın alındı | ARMUS",
         packagePurchasedEmailHtml(buyerProfile.name, shortDisplayName(pending.teacher_name), quantity, `${SITE_URL}/my-lessons.html`),
       );
     }
@@ -536,7 +536,7 @@ async function settlePaidCheckout(supabaseAdmin: any, pending: any, result: any)
   if (studentProfile?.email) {
     await sendEmail(
       studentProfile.email,
-      "Dersin onaylandı - ARMUS",
+      "Dersin onaylandı | ARMUS",
       bookingConfirmedEmailHtml(
         studentProfile.name, shortDisplayName(pending.teacher_name),
         formatDateTimeLabel(lessonStart, studentProfile.timezone), typeLabel, joinUrl,
@@ -546,7 +546,7 @@ async function settlePaidCheckout(supabaseAdmin: any, pending: any, result: any)
   if (teacherProfile?.email) {
     await sendEmail(
       teacherProfile.email,
-      "Yeni bir dersin var - ARMUS",
+      "Yeni bir dersin var | ARMUS",
       bookingConfirmedEmailHtml(
         teacherProfile.name || "", pending.student_name,
         formatDateTimeLabel(lessonStart, teacherProfile.timezone || teacherTimezone), typeLabel, joinUrl,
