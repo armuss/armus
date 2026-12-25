@@ -4298,7 +4298,14 @@
         if (!threadEl) return;
 
         if (!ticketMessagesByTicket.has(ticket.id)) {
-          ticketMessagesByTicket.set(ticket.id, await armusGetTicketMessages(ticket.id));
+          const loaded = await armusGetTicketMessages(ticket.id);
+          if (!loaded) {
+            // not kept: opening the ticket again tries once more
+            threadEl.querySelector("[data-ticket-messages]").textContent =
+              armusT("teacherDash.ticketLoadFailed", "Mesajlar yüklenemedi. Talebi kapatıp tekrar aç.");
+            return;
+          }
+          ticketMessagesByTicket.set(ticket.id, loaded);
         }
         const msgs = ticketMessagesByTicket.get(ticket.id);
 

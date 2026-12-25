@@ -2436,6 +2436,11 @@
     <main>
       <div class="m-top"><img src="logo-black.png" alt="ARMUS" class="logo-img"><span data-i18n="admin.tag">ADMIN PANELİ</span></div>
 
+      <div id="loadFailedBar" role="alert" style="display:none;margin-bottom:18px;padding:14px 18px;border-radius:14px;background:#b3261e;color:#fff;font-size:14px;line-height:1.5;">
+        <span id="loadFailedText"></span>
+        <button type="button" class="btn" id="loadFailedRetry" style="margin-left:10px;" data-i18n="admin.loadFailedRetry">Yenile</button>
+      </div>
+
       <div class="panel active" id="panel-overview">
         <div class="ov-head">
           <div>
@@ -3379,8 +3384,10 @@
 
       card.querySelectorAll("[data-action]").forEach(button => {
         button.addEventListener("click", async () => {
-          button.disabled = true;
           const newStatus = button.dataset.action === "approve" ? "approved" : "rejected";
+          if (newStatus === "rejected" && user.status === "approved"
+            && !confirm(armusT("admin.removeApprovalConfirm", "{name} öğretmenler sayfasından kaldırılsın mı? Öğretmene e-posta gider ve paneline giremez. Ödenecek tutarı varsa Kazançlar'da görünmeye devam eder.").replace("{name}", user.name))) return;
+          button.disabled = true;
           const updated = newStatus === "approved"
             ? await armusAdminApproveViewedApplication(user)
             : await armusAdminUpdateProfile(user.id, { status: newStatus });
@@ -3623,14 +3630,15 @@
             : !armusBookingCancellable(b)
               ? "-"
               : `<button class="btn btn-reject" data-cancel-booking="${b.id}">${armusT("admin.cancelBtn", "İptal Et")}</button>`;
+          const when = armusAdminLessonWhen(b);
           const tr = document.createElement("tr");
           tr.dataset.id = b.id;
           tr.innerHTML = `
             <td>${armusEscapeHtml(b.studentName)}</td>
             <td>${armusEscapeHtml(b.teacherName)}</td>
             <td>${b.type === "trial" ? armusT("admin.trialLessonType", "Deneme Dersi") : armusT("admin.regularLessonType", "Ders")}</td>
-            <td>${b.dateLabel}</td>
-            <td>${b.time}</td>
+            <td>${when.date}</td>
+            <td>${when.time}${when.teacherTime ? `<br><small>${armusEscapeHtml(when.teacherTime)}</small>` : ""}</td>
             <td>₺${b.price}</td>
             <td>${actionCell}</td>
           `;
@@ -3848,6 +3856,10 @@
       const messagesRes = await armusAdminFetchAll(() => armusSupabase.from("messages").select("*")
         .eq("conversation_id", conversation.id)
         .order("created_at", { ascending: true }).order("id", { ascending: true }));
+      if (messagesRes.error) {
+        document.getElementById("detailBody").innerHTML = `<p class="empty-note">${armusT("admin.threadLoadFailed", "Mesajlar yüklenemedi. Pencereyi kapatıp tekrar aç.")}</p>`;
+        return;
+      }
       const messages = messagesRes.data || [];
 
       // message_edit_history has no conversation_id of its own, so it's
@@ -4184,7 +4196,9 @@
         ${items.length > shown.length ? `<button type="button" class="w-row" data-go="teachers"><b>${items.length - shown.length}</b>${armusT("admin.waitMore", "başvuru / değişiklik daha")}<span>→</span></button>` : ""}
         ${queues.map(q => `<button type="button" class="w-row" data-go="${q.panel}"><b>${q.n}</b>${q.label}<span>→</span></button>`).join("")}
         ${queues.length === 0
-          ? `<div class="w-ok">${total === 0
+          ? `<div class="w-ok">${armusAdminFailedLists.length
+              ? armusT("admin.waitUnknown", "Bazı listeler yüklenemedi, bekleyen iş olabilir. Sayfayı yenile.")
+              : total === 0
               ? armusT("admin.waitNone", "Bekleyen iş yok. Her şey yolunda.")
               : armusT("admin.waitOthersClear", "Para çekme, devamsızlık, anlaşmazlık, destek ve şikayetlerde bekleyen yok.")}</div>`
           : ""}
@@ -4357,6 +4371,7 @@
         announcement_save: armusT("admin.logAnnouncementSave", "Site duyurusu güncellendi"),
         feature_flag_on: armusT("admin.logFlagOn", "Ana sayfa bölümü açıldı"),
         feature_flag_off: armusT("admin.logFlagOff", "Ana sayfa bölümü kapatıldı"),
+        db_update: armusT("admin.logDbUpdate", "Doğrudan değişiklik (veritabanı)"),
       };
     }
 
@@ -4386,7 +4401,28 @@
       const more = document.getElementById("logMore");
       const locale = armusGetLang() === "en" ? "en-US" : "tr-TR";
       const labels = armusLogActionLabels();
-      const sorted = logs.slice().sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+      // The database keeps its own "db_update" row for every change an admin
+      // makes, next to the readable one the panel writes. Shown together,
+      // each action appeared and was counted twice - so the database's row
+      // is left out when the same admin's readable row for the same record
+      // is there, and one without a partner stands out.
+      // What the database saw change is kept on the readable row, so a row
+      // that names the wrong action still shows it.
+      const named = new Map();
+      logs.filter(log => log.action !== "db_update").forEach(log => {
+        const key = log.admin_id + "|" + log.target_id;
+        if (!named.has(key)) named.set(key, []);
+        named.get(key).push(log);
+      });
+      const changedBy = new Map();
+      const at = log => new Date(log.created_at).getTime();
+      const isTwin = log => {
+        if (log.action !== "db_update") return false;
+        const partner = (named.get(log.admin_id + "|" + log.target_id) || []).find(n => Math.abs(at(n) - at(log)) <= 15000);
+        if (partner) changedBy.set(partner.id, [changedBy.get(partner.id), log.details].filter(Boolean).join(", "));
+        return Boolean(partner);
+      };
+      const sorted = logs.filter(log => !isTwin(log)).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
 
       // a change made straight in Supabase has no admin behind it
       const whoKey = log => log.admin_id || "name:" + (log.admin_name || "");
@@ -4477,13 +4513,14 @@
         const isRights = ["admin_grant", "admin_revoke", "owner_grant", "owner_revoke"].includes(log.action);
         const target = isEnter ? "-" : (armusEscapeHtml(log.target_label) || armusEscapeHtml(log.target_id) || "-");
         const device = armusDescribeDevice(log.user_agent);
+        const details = [log.details, changedBy.get(log.id)].filter(Boolean).join(" · ");
 
         const tr = document.createElement("tr");
         tr.innerHTML = `
           <td>${when.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</td>
           <td>${armusEscapeHtml(whoName(log))}</td>
           <td>${isEnter || isRights ? `<span class="log-chip${isRights ? " rights" : ""}">${label}</span>` : label}</td>
-          <td>${target}${log.details ? `<span class="log-detail">${armusEscapeHtml(log.details)}</span>` : ""}</td>
+          <td>${target}${details ? `<span class="log-detail">${armusEscapeHtml(details)}</span>` : ""}</td>
           <td class="log-device">${armusEscapeHtml(device) || "-"}${log.ip ? `<small>${armusEscapeHtml(log.ip)}</small>` : ""}</td>
         `;
         body.appendChild(tr);
@@ -4577,6 +4614,7 @@
           return x;
         });
         renderAllFromState();
+        if (!ua || !ub) alert(armusT("admin.messageReportResolveFailed", "İşlem başarısız oldu, tekrar dene."));
       }
 
       const disableMoveButtons = () => {
@@ -4613,6 +4651,7 @@
             renderAllFromState();
           } else {
             button.disabled = false;
+            alert(armusT("admin.messageReportResolveFailed", "İşlem başarısız oldu, tekrar dene."));
           }
         });
       });
@@ -4629,6 +4668,7 @@
             renderAllFromState();
           } else {
             button.disabled = false;
+            alert(armusT("admin.messageReportResolveFailed", "İşlem başarısız oldu, tekrar dene."));
           }
         });
       });
@@ -4676,7 +4716,7 @@
 
     function renderBulkActionsBar() {
       const bar = document.getElementById("bulkActionsBar");
-      const count = armusBulkSelected.size;
+      const count = armusBulkTargets().length;
       if (count === 0) {
         bar.style.display = "none";
         return;
@@ -4686,13 +4726,22 @@
         armusT("admin.bulkSelectedCount", "{n} başvuru seçildi").replace("{n}", count);
     }
 
+    // Only applications that are still waiting and on screen: one that was
+    // decided on its own card, or is hidden by the search, was approved too.
+    function armusBulkTargets() {
+      return armusAdminProfiles.filter(p => armusBulkSelected.has(p.id)
+        && p.role === "teacher" && p.status === "pending"
+        && (matchesSearch(p.name, armusAdminSearch.teachers) || matchesSearch(p.email, armusAdminSearch.teachers)));
+    }
+
     async function armusRunBulkAction(newStatus) {
-      const ids = Array.from(armusBulkSelected);
+      const targets = armusBulkTargets();
+      const ids = targets.map(p => p.id);
       if (!ids.length) return;
       const confirmMsg = newStatus === "approved"
         ? armusT("admin.confirmBulkApprove", "{n} başvuruyu onaylamak istediğine emin misin?")
         : armusT("admin.confirmBulkReject", "{n} başvuruyu reddetmek istediğine emin misin?");
-      if (!confirm(confirmMsg.replace("{n}", ids.length))) return;
+      if (!confirm(`${confirmMsg.replace("{n}", ids.length)}\n\n${targets.map(p => p.name).join("\n")}`)) return;
 
       document.getElementById("bulkApproveBtn").disabled = true;
       document.getElementById("bulkRejectBtn").disabled = true;
@@ -5041,12 +5090,16 @@
         computeEarnings(armusAdminProfiles.filter(p => p.role === "teacher"), armusAdminBookings, armusAdminCredits, armusAdminWithdrawalRequests)
           .map(row => [row.teacher.id, row.payableNow])
       );
-      // null: not worked out here (the panel only covers approved teachers)
+      // null: can't be worked out (a list is missing, or the account is gone)
       const payableOf = teacherId => {
+        if (armusAdminPaymentsIncomplete) return null;
         if (payableByTeacher.has(teacherId)) return payableByTeacher.get(teacherId);
-        const teacher = profileById.get(teacherId);
-        return teacher && teacher.status === "approved" ? 0 : null;
+        return profileById.has(teacherId) ? 0 : null;
       };
+      // several open requests of one teacher share the same balance
+      const openTotalOf = teacherId => armusAdminWithdrawalRequests
+        .filter(w => w.teacher_id === teacherId && w.status === "pending")
+        .reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
 
       requests.forEach(w => {
         const teacher = profileById.get(w.teacher_id);
@@ -5056,7 +5109,7 @@
         // figure): a request can come from outside the site, for any amount
         const payable = payableOf(w.teacher_id);
         const payableNote = w.status === "pending" && payable !== null
-          ? `<br><small${Number(w.amount) > payable ? ' style="color:#b3261e;font-weight:700;"' : ""}>${armusT("admin.withdrawalPayable", "Ödenebilir: ₺{n}").replace("{n}", payable)}</small>`
+          ? `<br><small${openTotalOf(w.teacher_id) > payable ? ' style="color:#b3261e;font-weight:700;"' : ""}>${armusT("admin.withdrawalPayable", "Ödenebilir: ₺{n}").replace("{n}", payable)}</small>`
           : "";
 
         const row = document.createElement("tr");
@@ -5080,16 +5133,21 @@
 
       body.querySelectorAll("[data-withdrawal-action]").forEach(button => {
         button.addEventListener("click", async () => {
-          button.disabled = true;
           const id = button.dataset.withdrawalAction;
           const newStatus = button.dataset.newStatus;
           const request = armusAdminWithdrawalRequests.find(x => x.id === id);
-          const payable = request ? payableOf(request.teacher_id) : null;
-          if (newStatus === "paid" && payable !== null && Number(request.amount) > payable
-            && !confirm(armusT("admin.withdrawalOverBalance", "Bu tutar öğretmenin şu an ödenebilir bakiyesinden fazla. Yine de ödendi olarak işaretlensin mi?"))) {
-            button.disabled = false;
-            return;
-          }
+          if (!request) return;
+          const payable = payableOf(request.teacher_id);
+          // neither can be taken back afterwards
+          const question = newStatus === "rejected"
+            ? armusT("admin.withdrawalRejectConfirm", "Bu para çekme talebi reddedilsin mi? Geri alınamaz.")
+            : payable === null
+              ? armusT("admin.withdrawalUnknownBalance", "Bu öğretmenin ödenebilir bakiyesi şu an hesaplanamıyor. Yine de ödendi olarak işaretlensin mi?")
+              : Number(request.amount) > payable
+                ? armusT("admin.withdrawalOverBalance", "Bu tutar öğretmenin şu an ödenebilir bakiyesinden fazla. Yine de ödendi olarak işaretlensin mi?")
+                : armusT("admin.withdrawalPaidConfirm", "Parayı gönderdin mi? Ödendi olarak işaretlenirse geri alınamaz.");
+          if (!confirm(`₺${request.amount} · ${teacherIdLabel(request.teacher_id)}\n${request.iban}\n\n${question}`)) return;
+          button.disabled = true;
           const updated = await armusAdminResolveWithdrawalRequest(id, newStatus);
           if (updated === "stale") {
             alert(armusT("admin.withdrawalAlreadyProcessed", "Bu talep zaten işlenmiş (ödendi ya da reddedildi). Liste yenileniyor."));
@@ -5245,6 +5303,7 @@
             renderAllFromState();
           } else {
             button.disabled = false;
+            alert(armusT("admin.messageReportResolveFailed", "İşlem başarısız oldu, tekrar dene."));
           }
         });
       });
@@ -5706,6 +5765,10 @@
       document.getElementById("detailOverlay").classList.add("visible");
 
       const messages = await armusGetTicketMessages(ticket.id);
+      if (!messages) {
+        document.getElementById("detailBody").innerHTML = `<p class="empty-note">${armusT("admin.threadLoadFailed", "Mesajlar yüklenemedi. Pencereyi kapatıp tekrar aç.")}</p>`;
+        return;
+      }
       renderTicketDetailBody(ticket, messages, teacherLabel);
     }
 
@@ -5758,10 +5821,19 @@
       document.getElementById("ticketToggleStatusBtn").addEventListener("click", async () => {
         const newStatus = ticket.status === "closed" ? "open" : "closed";
         const btn = document.getElementById("ticketToggleStatusBtn");
+        // the dialog is redrawn afterwards, which threw the answer away
+        if (document.getElementById("ticketReplyBody").value.trim()) {
+          document.getElementById("ticketReplyStatus").textContent =
+            armusT("admin.ticketReplyUnsent", "Yazdığın yanıt henüz gönderilmedi. Önce gönder ya da sil.");
+          return;
+        }
         btn.disabled = true;
         const ok = await armusSetTicketStatus(ticket.id, newStatus);
         btn.disabled = false;
-        if (!ok) return;
+        if (!ok) {
+          document.getElementById("ticketReplyStatus").textContent = armusT("admin.messageReportResolveFailed", "İşlem başarısız oldu, tekrar dene.");
+          return;
+        }
 
         ticket.status = newStatus;
         armusAdminSupportTickets = armusAdminSupportTickets.map(t => t.id === ticket.id ? { ...t, status: newStatus } : t);
@@ -5803,6 +5875,10 @@
       };
     }
 
+    // notes typed but not saved yet, by complaint: every redraw of the list
+    // (a status button, the search box) emptied them
+    const armusDisputeDrafts = new Map();
+
     function renderDisputesPanel(disputes) {
       const list = document.getElementById("disputesList");
       const empty = document.getElementById("disputesEmpty");
@@ -5825,8 +5901,21 @@
       empty.style.display = "none";
 
       const statusLabels = disputeStatusLabels();
+      const profileById = new Map(armusAdminProfiles.map(p => [p.id, p]));
+      const bookingById = new Map(armusAdminBookings.map(b => [b.id, b]));
 
       disputes.forEach(d => {
+        // the name on the complaint is text its sender supplied; the account
+        // and the lesson behind it aren't
+        const reporter = profileById.get(d.reporter_id);
+        const lesson = d.booking_id ? bookingById.get(d.booking_id) : null;
+        const lessonWhen = lesson ? armusAdminLessonWhen(lesson) : null;
+        const source = [
+          reporter ? reporter.email : "",
+          lessonWhen
+            ? armusT("admin.disputeLesson", "Ders: {when}").replace("{when}", `${lessonWhen.date} ${lessonWhen.time}`)
+            : armusT("admin.disputeNoLesson", "Bir derse bağlı değil"),
+        ].filter(Boolean).join(" · ");
         const card = document.createElement("div");
         card.className = "app-card";
         card.dataset.id = d.id;
@@ -5835,6 +5924,7 @@
             <div>
               <div class="app-name">${armusEscapeHtml(d.subject)}</div>
               <div class="app-email">${armusEscapeHtml(d.reporter_name)} (${d.reporter_role === "teacher" ? armusT("admin.roleTeacher", "öğretmen") : armusT("admin.roleStudent", "öğrenci")})${d.other_party_name ? ` · ${armusT("admin.regarding", "{name} ile ilgili").replace("{name}", armusEscapeHtml(d.other_party_name))}` : ""}</div>
+              <div class="app-email">${armusEscapeHtml(source)}</div>
               <span class="app-badge dispute-${d.status}">${statusLabels[d.status] || d.status}</span>
             </div>
             <div class="app-actions">
@@ -5846,12 +5936,16 @@
             <div class="app-full"><h4>${armusT("admin.description", "Açıklama")}</h4><p>${armusEscapeHtml(d.description)}</p></div>
             <div class="app-full">
               <h4>${armusT("admin.adminNote", "Admin notu")}</h4>
-              <textarea class="admin-search" data-dispute-notes="${d.id}" style="min-height: 50px; resize: vertical; margin-bottom: 8px;">${armusEscapeHtml(d.admin_notes)}</textarea>
+              <textarea class="admin-search" data-dispute-notes="${d.id}" style="min-height: 50px; resize: vertical; margin-bottom: 8px;">${armusEscapeHtml(armusDisputeDrafts.has(d.id) ? armusDisputeDrafts.get(d.id) : d.admin_notes)}</textarea>
               <button class="btn" data-save-notes="${d.id}">${armusT("admin.saveNote", "Notu Kaydet")}</button>
             </div>
           </div>
         `;
         list.appendChild(card);
+      });
+
+      list.querySelectorAll("[data-dispute-notes]").forEach(textarea => {
+        textarea.addEventListener("input", () => armusDisputeDrafts.set(textarea.dataset.disputeNotes, textarea.value));
       });
 
       list.querySelectorAll("[data-dispute-status]").forEach(button => {
@@ -5861,8 +5955,12 @@
           const newStatus = button.dataset.newStatus;
           const updates = { status: newStatus };
           if (newStatus === "resolved") updates.resolved_at = new Date().toISOString();
+          // a note typed above the button goes with it
+          const draft = armusDisputeDrafts.get(id);
+          if (draft !== undefined) updates.admin_notes = draft.trim();
           const updated = await armusAdminUpdateDispute(id, updates);
           if (updated) {
+            if (armusDisputeDrafts.get(id) === draft) armusDisputeDrafts.delete(id);
             armusAdminDisputes = armusAdminDisputes.map(x => x.id === id ? updated : x);
             armusLogAdminAction(
               newStatus === "resolved" ? "dispute_resolve" : "dispute_in_progress",
@@ -5871,6 +5969,7 @@
             renderAllFromState();
           } else {
             button.disabled = false;
+            alert(armusT("admin.messageReportResolveFailed", "İşlem başarısız oldu, tekrar dene."));
           }
         });
       });
@@ -5880,9 +5979,14 @@
           const id = button.dataset.saveNotes;
           const textarea = list.querySelector(`[data-dispute-notes="${id}"]`);
           button.disabled = true;
-          const updated = await armusAdminUpdateDispute(id, { admin_notes: textarea.value.trim() });
+          const typed = textarea.value;
+          const updated = await armusAdminUpdateDispute(id, { admin_notes: typed.trim() });
           button.disabled = false;
-          if (updated) {
+          if (!updated) {
+            alert(armusT("admin.messageReportResolveFailed", "İşlem başarısız oldu, tekrar dene."));
+          } else {
+            // typed on while it was being saved: that part is still a draft
+            if ((armusDisputeDrafts.get(id) ?? typed) === typed) armusDisputeDrafts.delete(id);
             armusLogAdminAction("dispute_note", "dispute", id, updated.subject);
             armusAdminDisputes = armusAdminDisputes.map(x => x.id === id ? updated : x);
             button.textContent = armusT("admin.savedNote", "Kaydedildi");
@@ -5990,8 +6094,10 @@
     }
 
     function computeEarnings(teachers, bookings, credits, withdrawals) {
+      // every teacher, not only the approved ones: a teacher whose approval
+      // was removed is still owed what they taught (the ones without any
+      // lesson are dropped at the end)
       return teachers
-        .filter(t => t.status === "approved")
         .map(teacher => {
           const teacherBookings = bookings.filter(b => b.teacherId === teacher.id && b.status !== "cancelled");
           const completed = teacherBookings.filter(armusIsBookingPast);
@@ -6045,14 +6151,16 @@
       rows.forEach(row => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
-          <td>${armusEscapeHtml(row.teacher.name)}</td>
+          <td>${armusEscapeHtml(row.teacher.name)}${row.teacher.is_banned
+            ? ` <small>(${armusT("admin.earningsBanned", "hesabı kapalı")})</small>`
+            : row.teacher.status !== "approved" ? ` <small>(${armusT("admin.earningsNotApproved", "onaylı değil")})</small>` : ""}</td>
           <td>${row.completedCount}</td>
           <td>${row.hours}</td>
           <td>₺${row.gross}</td>
           <td>%${row.tier.rate} <span style="color:var(--armus-muted);">(${row.tier.range})</span></td>
           <td>₺${row.commission}</td>
           <td>₺${row.payout}</td>
-          <td>₺${row.payableNow}</td>
+          <td>${armusAdminPaymentsIncomplete ? "-" : `₺${row.payableNow}`}</td>
           <td>₺${row.heldPayout}</td>
         `;
         body.appendChild(tr);
@@ -6165,7 +6273,13 @@
     // Requires the site_settings table from migration_8.sql
 
     async function loadAnnouncementIntoForm() {
-      const setting = await armusGetSiteSetting("announcement");
+      const { value: setting, failed } = await armusReadSiteSetting("announcement");
+      // saving over a banner that couldn't be read would replace it unseen
+      document.getElementById("saveAnnouncementBtn").disabled = failed;
+      if (failed) {
+        document.getElementById("announcementMessage").placeholder = armusT("admin.settingLoadFailed", "Yüklenemedi. Sayfayı yenile.");
+        return;
+      }
       document.getElementById("announcementMessage").value = setting ? (setting.message || "") : "";
       document.getElementById("announcementActive").checked = Boolean(setting && setting.active);
     }
@@ -6206,12 +6320,19 @@
       const weekAgoKey = localDateKey(new Date(Date.now() - 7 * 86400000));
 
       const newToday = profiles.filter(p => p.created_at && localDateKey(new Date(p.created_at)) === todayKey).length;
-      const bookingsToday = bookings.filter(b => b.date === todayKey).length;
-      const bookingsThisWeek = bookings.filter(b => b.date >= weekAgoKey);
+      // made today, whatever day the lesson is on
+      const bookingsToday = bookings.filter(b => b.createdAt && localDateKey(new Date(b.createdAt)) === todayKey).length;
+      // lessons that took place in the last 7 days, by account (two teachers
+      // can share a name)
+      const taughtThisWeek = bookings.filter(b => b.status !== "cancelled" && b.date >= weekAgoKey && armusIsBookingPast(b));
 
-      const teacherCounts = {};
-      bookingsThisWeek.forEach(b => { teacherCounts[b.teacherName] = (teacherCounts[b.teacherName] || 0) + 1; });
-      const topTeacherEntry = Object.entries(teacherCounts).sort((a, b) => b[1] - a[1])[0];
+      const teacherCounts = new Map();
+      taughtThisWeek.forEach(b => {
+        const entry = teacherCounts.get(b.teacherId) || [b.teacherName, 0];
+        entry[1] += 1;
+        teacherCounts.set(b.teacherId, entry);
+      });
+      const topTeacherEntry = Array.from(teacherCounts.values()).sort((a, b) => b[1] - a[1])[0];
 
       const openDisputes = (disputes || []).filter(d => d.status !== "resolved").length;
 
@@ -6245,7 +6366,9 @@
       const teacherBookings = bookings.filter(b => b.teacherId === teacher.id);
       const teacherReviews = reviews.filter(r => r.teacher_id === teacher.id);
       const openDisputesAboutTeacher = (disputes || []).filter(d =>
-        d.status !== "resolved" && (d.other_party_name || "").toLowerCase() === (teacher.name || "").toLowerCase()
+        d.status !== "resolved" && d.reporter_id !== teacher.id && (d.booking_id
+          ? teacherBookings.some(b => b.id === d.booking_id)
+          : (d.other_party_name || "").toLowerCase() === (teacher.name || "").toLowerCase())
       );
 
       const ratingScore = teacherReviews.length
@@ -6377,8 +6500,12 @@
     let armusFeatureFlags = {};
 
     async function loadFlagsIntoPanel() {
-      const saved = await armusGetSiteSetting("feature_flags");
-      armusFeatureFlags = saved || {};
+      const { value, failed } = await armusReadSiteSetting("feature_flags");
+      if (failed) {
+        document.getElementById("flagsCard").textContent = armusT("admin.settingLoadFailed", "Yüklenemedi. Sayfayı yenile.");
+        return;
+      }
+      armusFeatureFlags = value || {};
       renderFlagsPanel();
     }
 
@@ -6401,8 +6528,11 @@
           const newValue = !(armusFeatureFlags[key] !== false);
           button.disabled = true;
           const previous = armusFeatureFlags;
-          armusFeatureFlags = { ...armusFeatureFlags, [key]: newValue };
-          const saved = await armusSetSiteSetting("feature_flags", armusFeatureFlags);
+          // the five switches are saved together: only this one changes, on
+          // top of what is stored now (another admin may have changed one)
+          const current = await armusReadSiteSetting("feature_flags");
+          if (!current.failed) armusFeatureFlags = { ...(current.value || {}), [key]: newValue };
+          const saved = !current.failed && await armusSetSiteSetting("feature_flags", armusFeatureFlags);
           button.disabled = false;
           if (saved) {
             const flag = featureFlagsList().find(f => f.key === key);
@@ -6647,6 +6777,22 @@
     // kept at module scope so an approve/reject action can patch a single
     // profile locally and re-render, instead of re-fetching every table
     // from Supabase on every click
+    // A lesson's day and time on the admin's own clock, with the year. The
+    // stored time is the teacher's: 20:00 in New York is already the next
+    // day here, and the list showed "20:00" without saying whose.
+    function armusAdminLessonWhen(b) {
+      const locale = armusGetLang() === "en" ? "en-US" : "tr-TR";
+      const start = armusFormatLessonWhen(b).start;
+      const date = start.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric", weekday: "short" });
+      const time = start.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      const sameClock = localDateKey(start) === b.date && time === b.time;
+      return {
+        date, time,
+        teacherTime: sameClock ? "" : armusT("admin.teacherClock", "öğretmende {when} ({zone})")
+          .replace("{when}", `${b.dateLabel} ${b.time}`).replace("{zone}", b.teacherTimezone),
+      };
+    }
+
     let armusAdminProfiles = [];
     let armusAdminBookings = [];
     let armusAdminReviews = [];
@@ -6749,6 +6895,7 @@
       armusAdminProfiles = armusAdminProfiles.map(p =>
         p.id === updatedProfile.id ? updatedProfile : p
       );
+      armusBulkSelected.delete(updatedProfile.id);
       renderAllFromState();
     }
 
@@ -6776,10 +6923,10 @@
     document.getElementById("exportBookingsBtn").addEventListener("click", () => {
       const rows = armusAdminBookings
         .filter(b => matchesSearch(b.studentName, armusAdminSearch.bookings) || matchesSearch(b.teacherName, armusAdminSearch.bookings))
-        .map(b => [b.studentName, b.teacherName, b.type === "trial" ? armusT("admin.trialLessonType", "Deneme Dersi") : armusT("admin.regularLessonType", "Ders"), b.dateLabel, b.time, b.price]);
+        .map(b => [b.studentName, b.teacherName, b.type === "trial" ? armusT("admin.trialLessonType", "Deneme Dersi") : armusT("admin.regularLessonType", "Ders"), b.date, b.time, b.teacherTimezone, b.price]);
       armusDownloadCsv("rezervasyonlar.csv", [
         armusT("admin.colStudent", "Öğrenci"), armusT("admin.colTeacher", "Öğretmen"), armusT("admin.colType", "Tür"),
-        armusT("admin.colDate", "Tarih"), armusT("admin.colTime", "Saat"), armusT("admin.colPrice", "Ücret"),
+        armusT("admin.colDate", "Tarih"), armusT("admin.colTime", "Saat"), armusT("admin.colTimezone", "Saat dilimi"), armusT("admin.colPrice", "Ücret"),
       ], rows);
     });
 
@@ -6810,7 +6957,9 @@
       while (rows.length < max) {
         const want = Math.min(ARMUS_ADMIN_PAGE_SIZE, max - rows.length);
         const { data, error } = await build().range(rows.length, rows.length + want - 1);
-        if (error) return rows.length ? { data: rows, error: null } : { data: null, error };
+        // a later page that failed is a failure too: the rows so far would
+        // give counts and earnings that are too low
+        if (error) return { data: rows.length ? rows : null, error };
         (data || []).forEach(row => {
           // a row written while paging can shift a later page by one
           if (row && row.id !== undefined) {
@@ -6836,6 +6985,25 @@
       const parts = await armusAdminInChunks(bookingIds, ids => armusGetLessonPresence(ids).catch(() => ({})));
       return Object.assign({}, ...parts);
     }
+
+    let armusAdminFailedLists = [];
+    // one of the lists the payable amounts are worked out from is missing
+    let armusAdminPaymentsIncomplete = false;
+
+    function renderLoadFailedBar() {
+      const bar = document.getElementById("loadFailedBar");
+      bar.style.display = armusAdminFailedLists.length ? "block" : "none";
+      document.getElementById("loadFailedText").textContent = armusT("admin.loadFailedBar",
+        "Bazı listeler yüklenemedi: {lists}. Buradaki sayılar ve tutarlar eksik olabilir.")
+        .replace("{lists}", armusAdminFailedLists.join(", "));
+    }
+
+    document.getElementById("loadFailedRetry").addEventListener("click", async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      await loadAll();
+      button.disabled = false;
+    });
 
     async function loadAll() {
 
@@ -6868,6 +7036,26 @@
           .order("created_at", { ascending: false }).order("id", { ascending: true })),
         all("teacher_reports", "created_at", false),
       ]);
+
+      // A list that couldn't be read looked empty: the overview said
+      // "everything is fine" and money already paid out looked payable
+      // again. Now the panel says which lists are missing.
+      armusAdminFailedLists = [
+        [profilesRes, armusT("admin.listProfiles", "kullanıcılar")],
+        [bookingsRaw, armusT("admin.listBookings", "rezervasyonlar")],
+        [creditsRes, armusT("admin.listCredits", "ders hakları")],
+        [withdrawalsRes, armusT("admin.listWithdrawals", "para çekme talepleri")],
+        [attendanceRaw, armusT("admin.listAttendance", "katılım bildirimleri")],
+        [disputesRes, armusT("admin.listDisputes", "anlaşmazlıklar")],
+        [supportTicketsRes, armusT("admin.listTickets", "destek talepleri")],
+        [messageReportsRes, armusT("admin.listMessageReports", "mesaj şikayetleri")],
+        [teacherReportsRes, armusT("admin.listTeacherReports", "öğretmen şikayetleri")],
+        [conversationsRes, armusT("admin.listConversations", "mesajlar")],
+        [reviewsRes, armusT("admin.listReviews", "yorumlar")],
+        [{ error: !testimonialsRes }, armusT("admin.listTestimonials", "ana sayfa yorumları")],
+      ].filter(([res]) => res.error).map(([, label]) => label);
+      armusAdminPaymentsIncomplete = [profilesRes, bookingsRaw, creditsRes, withdrawalsRes].some(res => res.error);
+      renderLoadFailedBar();
       const attendanceRes = (attendanceRaw.data || []).map(armusMapAttendanceReportRow);
       armusAdminTeacherReports = teacherReportsRes.data || [];
       armusAdminPresence = await armusAdminLessonPresence(attendanceRes.map(r => r.bookingId));

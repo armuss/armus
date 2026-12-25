@@ -493,7 +493,7 @@ async function armusAdminUpdateProfile(profileId, updates) {
 // unseen. Returns the updated row, "changed" or false.
 async function armusAdminApproveViewedApplication(viewed) {
   let query = armusSupabase.from("profiles").update({ status: "approved" }).eq("id", viewed.id);
-  for (const field of ["applied_at", "name", "photo_url", "video_url", "certificate_file_url"]) {
+  for (const field of ["status", "applied_at", "name", "photo_url", "video_url", "certificate_file_url"]) {
     if (!(field in viewed)) continue;
     query = viewed[field] === null ? query.is(field, null) : query.eq(field, viewed[field]);
   }

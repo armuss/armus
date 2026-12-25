@@ -4,6 +4,18 @@
  * loaded before this file.
  */
 
+// { value, failed }: for the admin panel, which must not take "couldn't be
+// read" for "never saved" - saving on top of that switched hidden homepage
+// sections back on.
+async function armusReadSiteSetting(key) {
+  const { data, error } = await armusSupabase
+    .from("site_settings")
+    .select("value")
+    .eq("key", key)
+    .maybeSingle();
+  return { value: data ? data.value : null, failed: Boolean(error) };
+}
+
 async function armusGetSiteSetting(key) {
   const { data, error } = await armusSupabase
     .from("site_settings")
