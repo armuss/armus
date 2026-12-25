@@ -36,6 +36,10 @@ function PushNotifications() {
   // a new account is asked about notifications once its email code is done,
   // not over the code screen
   const ready = !!profile && !needsEmailVerification(profile);
+  // the start screen (no segment) is about to redirect to the tabs: a
+  // screen opened now (the app was closed) would be replaced by that
+  const first = useSegments()[0] as string | undefined;
+  const atStart = !first;
 
   useEffect(() => {
     if (!ready) return;
@@ -57,7 +61,7 @@ function PushNotifications() {
       Notifications.clearLastNotificationResponse();
       return;
     }
-    if (!ready) return;
+    if (!ready || atStart) return;
     const path = lastResponse.notification.request.content.data?.path;
     // a screen of this app only: expo-router hands "//host/..." to the OS
     // as an outside web link (hasUrlProtocolPrefix)
@@ -67,12 +71,14 @@ function PushNotifications() {
       // second copy of the tabs over the first. Go back to the tabs
       // instead; other screens (a chat) are opened on top.
       const bare = path.split('?')[0].replace(/\/+$/, '') || '/';
-      if (bare === '/') router.navigate('/(tabs)');
-      else if (TAB_PATHS.has(bare)) router.navigate(path as any);
-      else router.push(path as any);
+      if (bare === '/' || TAB_PATHS.has(bare)) {
+        const tab = bare === '/' ? '/(tabs)' : path;
+        if (first === '(tabs)') router.navigate(tab as any);
+        else router.dismissTo(tab as any);
+      } else router.push(path as any);
     }
     Notifications.clearLastNotificationResponse();
-  }, [lastResponse, profile?.id, ready, loading, !!session]);
+  }, [lastResponse, profile?.id, ready, loading, !!session, atStart, first]);
 
   return null;
 }
@@ -96,6 +102,41 @@ function EmailVerificationGate() {
     if (!first || OPEN_BEFORE_VERIFYING.has(first)) return;
     router.replace('/verify-email');
   }, [navReady, session, profile, segments]);
+
+  return null;
+}
+
+// Screens that are someone's own: when the session ends while one is open
+// (signed out on another phone), or a link opens one while signed out, they
+// stayed there, empty, with no way to sign in. The tabs, the lesson room and
+// Kazançlarım redirect by themselves.
+const NEEDS_SESSION = new Set(['chat', 'settings', 'words', 'profile', 'referral', 'booking', 'package', 'your-name']);
+
+function SignedOutGate() {
+  const { session, loading } = useAuth();
+  const segments = useSegments() as string[];
+  const navReady = !!useRootNavigationState()?.key;
+  const own = NEEDS_SESSION.has(segments[0]) || (segments[0] === 'help' && segments[1] === 'contact');
+
+  useEffect(() => {
+    if (navReady && !loading && !session && own) router.replace('/welcome');
+  }, [navReady, loading, session, own]);
+
+  return null;
+}
+
+// Apple gives the name only on the very first sign-in; missed then, the
+// account stayed nameless and teachers saw a lesson without a name.
+function NameGate() {
+  const { session, profile } = useAuth();
+  const first = useSegments()[0] as string | undefined;
+  const navReady = !!useRootNavigationState()?.key;
+  const nameless = !!session && profile?.role === 'student' && !needsEmailVerification(profile) && !profile.name?.trim();
+
+  useEffect(() => {
+    if (!navReady || !nameless || !first || first === 'your-name' || OPEN_BEFORE_VERIFYING.has(first)) return;
+    router.replace('/your-name');
+  }, [navReady, nameless, first]);
 
   return null;
 }
@@ -161,6 +202,8 @@ export default function RootLayout() {
       <AuthProvider>
         <PushNotifications />
         <EmailVerificationGate />
+        <SignedOutGate />
+        <NameGate />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
         {/* over everything until it has played; it also lets go of the native launch screen */}
         <LaunchAnimation />

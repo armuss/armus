@@ -109,7 +109,8 @@ export default function Class() {
 
   // a teacher's lessons live on the "Bugün" tab, a student's on "Derslerim"
   function goBackToLessons() {
-    router.replace((me?.role ?? profile?.role) === 'teacher' ? '/(tabs)' : '/(tabs)/lessons');
+    // the tabs already open under this screen (replace opened a second copy)
+    router.dismissTo((me?.role ?? profile?.role) === 'teacher' ? '/(tabs)' : '/(tabs)/lessons');
   }
 
   // the first lesson with this teacher: six short questions before

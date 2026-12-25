@@ -1165,4 +1165,7 @@ export const EN_APP: Record<string, string | [string, string]> = {
   'Programın başka bir yerde değişmiş': 'Your schedule changed elsewhere',
   'Bu sayfayı açtıktan sonra programını başka bir cihazda ya da sitede değiştirmişsin. Buradakini kaydedersen oradaki değişiklikler silinir. Yine de kaydedilsin mi?': 'You changed your schedule on another device or on the website after opening this page. Saving this one removes the changes made there. Save anyway?',
   'Yine de kaydet': 'Save anyway',
+  'Bağlantı kurulamadı. Lütfen tekrar dene.': 'Couldn\'t connect. Please try again.',
+  'Adın ne?': 'What\'s your name?',
+  'Öğretmenin derslerinde bu adı görür.': 'Your teacher sees this name on your lessons.',
 };

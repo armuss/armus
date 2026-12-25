@@ -94,7 +94,8 @@ export default function PackageOffer() {
   }, [teacherId, attempt]);
 
   function close() {
-    router.replace('/(tabs)/lessons');
+    // the tabs already open under this screen (replace opened a second copy)
+    router.dismissTo('/(tabs)/lessons');
   }
 
   function pickOption(option: PackageOption) {

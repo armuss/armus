@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 
 import { invokeEdge } from './edge';
 import { releasePushToken, unregisterPushNotifications } from './push';
-import { supabase } from './supabase';
+import { forgetStoredSession, supabase } from './supabase';
 import { useT, tr } from './i18n';
 
 export type Profile = {
@@ -108,7 +108,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // nobody signed in: this phone takes no more notifications for the
         // last person, also when their session ended without the app's own
         // sign-out (and theirs already on it are cleared)
-        releasePushToken();
+        // (a stored session that couldn't be renewed, without a connection,
+        // is still theirs: the notifications stay)
+        supabase.auth.getSession().then(({ error }) => {
+          if (!error) releasePushToken();
+        });
         return;
       }
       if (nextId === userIdRef.current) return; // a token refresh: same person, same profile
@@ -135,6 +139,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // This phone only, like the website: signing out here ended the session on
+  // every other device too. Without a connection an expired session couldn't
+  // be ended at all and "Çıkış Yap" did nothing - then it's taken off the
+  // phone, so whoever holds it next isn't signed in.
+  async function endSession() {
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (!error) return;
+    await forgetStoredSession().catch(() => {});
+    userIdRef.current = null;
+    setSession(null);
+    setProfile(null);
+    releasePushToken();
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -144,7 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signOut: async () => {
           // while still signed in - the token row is the user's own (RLS)
           await unregisterPushNotifications();
-          await supabase.auth.signOut();
+          await endSession();
         },
         refreshProfile: async () => {
           if (userIdRef.current) await loadProfile(userIdRef.current);
@@ -156,7 +174,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!res.ok) {
             return { ok: false, error: res.error || t("Hesap silinemedi. Lütfen tekrar dene.") };
           }
-          await supabase.auth.signOut();
+          await endSession();
           return { ok: true };
         },
       }}

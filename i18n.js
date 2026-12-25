@@ -2669,6 +2669,7 @@ function armusSafeUrl(value) {
 // armusTranslateServerText (auth.js) - the same words as the app's
 // (mobile/lib/translations/en-app.ts).
 const ARMUS_SERVER_TEXT_EN = {
+  "Bağlantı kurulamadı. Lütfen tekrar dene.": "Couldn't connect. Please try again.",
   "Bu öğretmenle daha önce deneme dersi aldın. Aynı öğretmenle normal ders rezerve edebilirsin.": "You've already had a trial lesson with this teacher. You can book a regular lesson with them.",
   "Hesabın şu anda inceleme nedeniyle kilitli, bu yüzden ders alamazsın. Bilgi için destek ekibimize yazabilirsin.": "Your account is locked for a review right now, so you can't book lessons. You can write to our support team for details.",
   "Bu öğretmen seni engelledi. Artık ona mesaj gönderemez ya da onunla yeni bir ders rezervasyonu yapamazsın.": "This teacher has blocked you. You can no longer message them or book a new lesson with them.",

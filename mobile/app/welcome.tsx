@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useAuth } from '../lib/auth';
 import { select } from '../lib/haptics';
 import Photo from '../components/Photo';
 import Button from '../components/Button';
@@ -84,7 +85,15 @@ const SPOTS: { left?: number; right?: number; top: number; from: number; to: num
   { left: 0.3, top: 0.44, from: -12, to: -2 },
 ];
 
-export default function Welcome() {
+// Opened without a connection, the app can't renew an old session and lands
+// here; once it is renewed, straight to the tabs (it stayed here until the
+// app was restarted).
+export default function WelcomeScreen() {
+  const { session } = useAuth();
+  return session ? <Redirect href="/(tabs)" /> : <Welcome />;
+}
+
+function Welcome() {
   const t = useT();
   const { lang, setLang } = useLang();
   const { width } = useWindowDimensions();

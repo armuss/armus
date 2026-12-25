@@ -575,7 +575,7 @@ export default function Booking() {
         </Text>
         {creditApplied && <Text style={styles.creditNote}>{t("Ders hakkınla ödeme yapılmadan tamamlandı.")}</Text>}
         <View style={{ width: '100%', marginTop: 28 }}>
-          <Button label={t("Derslerime Git")} onPress={() => router.replace('/(tabs)/lessons')} />
+          <Button label={t("Derslerime Git")} onPress={() => router.dismissTo('/(tabs)/lessons')} />
         </View>
       </SafeAreaView>
     );

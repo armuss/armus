@@ -112,7 +112,11 @@ async function armusSignIn({ email, password, captchaToken }) {
   });
 
   if (error || !data || !data.access_token) {
-    const message = (data && data.error) || (await armusEdgeErrorMessage(error)) || "E-posta veya şifre hatalı.";
+    // no answer at all (no connection) isn't a wrong password
+    const message = (data && data.error) || (await armusEdgeErrorMessage(error))
+      || (error && error.name === "FunctionsFetchError"
+        ? armusTranslateServerText("Bağlantı kurulamadı. Lütfen tekrar dene.")
+        : "E-posta veya şifre hatalı.");
     return { error: { message } };
   }
 

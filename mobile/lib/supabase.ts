@@ -24,6 +24,15 @@ export const ARMUS_SUPABASE_ANON_KEY = 'sb_publishable_JpGfg8-vY2dJf-2XOa3Law_o4
 // session blob in AsyncStorage - so what's on disk outside the OS
 // keystore is useless without it.
 class LargeSecureStore {
+  // one at a time: a read between the two writes of setItem got the new key
+  // with the old data - "not signed in" for a moment, about once an hour
+  private queue: Promise<unknown> = Promise.resolve();
+  private inOrder<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(job, job);
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
   private async _encrypt(key: string, value: string) {
     const encryptionKey = crypto.getRandomValues(new Uint8Array(256 / 8));
 
@@ -47,28 +56,44 @@ class LargeSecureStore {
     return aesjs.utils.utf8.fromBytes(decryptedBytes);
   }
 
-  async getItem(key: string) {
-    const encrypted = await AsyncStorage.getItem(key);
-    if (!encrypted) return encrypted;
-    return await this._decrypt(key, encrypted);
+  getItem(key: string) {
+    return this.inOrder(async () => {
+      const encrypted = await AsyncStorage.getItem(key);
+      if (!encrypted) return encrypted;
+      return await this._decrypt(key, encrypted);
+    });
   }
 
-  async removeItem(key: string) {
-    await AsyncStorage.removeItem(key);
-    await SecureStore.deleteItemAsync(key);
+  removeItem(key: string) {
+    return this.inOrder(async () => {
+      await AsyncStorage.removeItem(key);
+      await SecureStore.deleteItemAsync(key);
+    });
   }
 
-  async setItem(key: string, value: string) {
-    const encrypted = await this._encrypt(key, value);
-    await AsyncStorage.setItem(key, encrypted);
+  setItem(key: string, value: string) {
+    return this.inOrder(async () => {
+      const encrypted = await this._encrypt(key, value);
+      await AsyncStorage.setItem(key, encrypted);
+    });
   }
 }
 
+const sessionStore = new LargeSecureStore();
+const SESSION_KEY = 'sb-rwdxubadjbwdsmrmgmkr-auth-token';
+
 export const supabase = createClient(ARMUS_SUPABASE_URL, ARMUS_SUPABASE_ANON_KEY, {
   auth: {
-    storage: new LargeSecureStore() as any,
+    storage: sessionStore as any,
+    // supabase-js's own name for this project, spelled out for the line below
+    storageKey: SESSION_KEY,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
   },
 });
+
+// Takes the session off this phone without asking the server.
+export function forgetStoredSession(): Promise<void> {
+  return sessionStore.removeItem(SESSION_KEY);
+}

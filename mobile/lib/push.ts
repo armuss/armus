@@ -39,7 +39,12 @@ export async function registerForPushNotifications() {
   try {
     if (Platform.OS === 'web' || !Device.isDevice) return;
     // switched off in Profil > Bildirimler: this phone stays unregistered
-    if (!(await getPushEnabled())) return;
+    if (!(await getPushEnabled())) {
+      // switched off without a connection: still on the account, so the
+      // notifications kept coming
+      if (await readKey(UNBIND_KEY)) await unregisterPushNotifications();
+      return;
+    }
 
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
