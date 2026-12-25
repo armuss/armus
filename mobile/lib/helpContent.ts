@@ -140,8 +140,8 @@ export const HELP_FAQ: HelpFaqGroup[] = [
      "en": "Can I cancel my lesson?"
     },
     "a": {
-     "tr": "Evet, \"Derslerim\" sayfasından ders başlayana kadar iptal edebilirsin. Dersten en az 12 saat önce iptal edersen ders bakiyene geri eklenir; bu ders hakkını aynı öğretmenle ya da başka bir öğretmenle deneme dersi için kullanabilirsin. Ders hakkı, o ders için ödediğin tutar kadar değerlidir: başka bir öğretmenle daha pahalı bir deneme dersinde aradaki farkı kartla ödersin, daha ucuzsa kalan tutar iade edilmez. Dersten 12 saatten az kala iptal edersen ders \"İptal edildi ve ücretlendirildi\" olarak işaretlenir ve ders hakkı iade edilmez - öğretmen o saati senin için ayırdığı için ücreti öğretmene ödenir. Öğretmen ya da ARMUS dersi iptal ederse her zaman tam ders hakkı alırsın.",
-     "en": "Yes, you can cancel from the \"My Lessons\" page any time before the lesson starts. If you cancel at least 12 hours before the lesson, it goes back to your balance; you can use that credit with the same teacher, or for a trial lesson with another teacher. A lesson credit is worth what you paid for that lesson: for a more expensive trial with another teacher you pay the difference by card, and if it costs less the rest isn't refunded. If you cancel less than 12 hours before the lesson, it's marked \"Cancelled and paid\" and no credit is returned - the teacher reserved that hour for you, so the fee is paid to them. If the teacher or ARMUS cancels a lesson, you always get a full lesson credit."
+     "tr": "Evet, \"Derslerim\" sayfasından ders başlayana kadar iptal edebilirsin. Dersten en az 12 saat önce iptal edersen ders bakiyene geri eklenir; bu ders hakkını aynı öğretmenle ya da başka bir öğretmenle deneme dersi için kullanabilirsin. Ders hakkı, o ders için ödediğin tutar kadar değerlidir: başka bir öğretmenle daha pahalı bir deneme dersinde aradaki farkı kartla ödersin, daha ucuzsa kalan tutar iade edilmez. Dersten 12 saatten az kala iptal edersen ders \"İptal edildi ve ücretlendirildi\" olarak işaretlenir ve ders hakkı iade edilmez; öğretmen o saati senin için ayırdığı için ücreti öğretmene ödenir. Öğretmen ya da ARMUS dersi iptal ederse her zaman tam ders hakkı alırsın.",
+     "en": "Yes, you can cancel from the \"My Lessons\" page any time before the lesson starts. If you cancel at least 12 hours before the lesson, it goes back to your balance; you can use that credit with the same teacher, or for a trial lesson with another teacher. A lesson credit is worth what you paid for that lesson: for a more expensive trial with another teacher you pay the difference by card, and if it costs less the rest isn't refunded. If you cancel less than 12 hours before the lesson, it's marked \"Cancelled and paid\" and no credit is returned; the teacher reserved that hour for you, so the fee is paid to them. If the teacher or ARMUS cancels a lesson, you always get a full lesson credit."
     }
    },
    {
@@ -151,8 +151,8 @@ export const HELP_FAQ: HelpFaqGroup[] = [
      "en": "Why don't I see the \"Cancel Lesson\" button?"
     },
     "a": {
-     "tr": "Bir ders sadece henüz başlamadıysa iptal edilebilir - ders saati geldiğinde ya da ders zaten iptal edildiyse buton kaybolur. Ders gerçekleştiyse ve bir şeyler planlandığı gibi gitmediyse, \"Derslerim\" sayfasında o dersin altındaki \"Bir sorun bildir\" butonunu kullan.",
-     "en": "A lesson can only be cancelled before it starts - the button disappears once the lesson time arrives, or if the lesson was already cancelled. If the lesson took place and something didn't go as planned, use the \"Report an issue\" button under that lesson on the \"My Lessons\" page."
+     "tr": "Bir ders sadece henüz başlamadıysa iptal edilebilir; ders saati geldiğinde ya da ders zaten iptal edildiyse buton kaybolur. Ders gerçekleştiyse ve bir şeyler planlandığı gibi gitmediyse, \"Derslerim\" sayfasında o dersin altındaki \"Bir sorun bildir\" butonunu kullan.",
+     "en": "A lesson can only be cancelled before it starts; the button disappears once the lesson time arrives, or if the lesson was already cancelled. If the lesson took place and something didn't go as planned, use the \"Report an issue\" button under that lesson on the \"My Lessons\" page."
     }
    },
    {
@@ -162,8 +162,8 @@ export const HELP_FAQ: HelpFaqGroup[] = [
      "en": "What happens if my teacher doesn't show up?"
     },
     "a": {
-     "tr": "Sınıfta 10 dakika (25 dakikalık deneme dersinde 5 dakika) bekledikten sonra \"Öğretmen derse gelmedi\" butonuna bas - ya da dersten sonraki 24 saat içinde \"Derslerim\" sayfasından veya dersten sonra gelen e-postadaki \"Bir sorun oldu\" bağlantısından bildir. ARMUS ekibi ders odası kayıtlarına (kimin derse ne zaman girdiğine) bakar, öğretmen de açıklama yapabilir. Doğrulanırsa ders iptal edilir ve ders hakkı olarak bakiyene geri eklenir, öğretmene bu ders için ödeme yapılmaz. Öğretmen 15 dakikaya kadar (25 dakikalık deneme dersinde 7 dakikaya kadar) geç kaldıysa bu öğretmene uyarı olarak kaydedilir; daha fazla geç kaldıysa dersi kalan sürede yapabilir ya da \"yapılmamış say\" diyerek ders hakkını geri isteyebilirsin. 24 saat içinde bildirim yapılmazsa ders yapılmış sayılır. Asılsız bildirimler uyarı alır; 3. asılsız bildirimde hesap kapatılır.",
-     "en": "After waiting 10 minutes in the classroom (5 in a 25-minute trial), press \"The teacher didn't come\" - or report it within 24 hours after the lesson from \"My Lessons\" or the \"There was a problem\" link in the email you get after the lesson. The ARMUS team checks the lesson room records (who joined and when), and the teacher can explain. If confirmed, the lesson is cancelled and given back to your balance as a lesson credit, and the teacher isn't paid for it. If the teacher was up to 15 minutes late (up to 7 in a 25-minute trial), it's recorded as a warning for them; if later than that, you can hold the lesson in the time left or choose \"count it as not held\" to get your lesson credit back. Without a report within 24 hours the lesson counts as held. False reports get a warning; a third false report closes the account."
+     "tr": "Sınıfta 10 dakika (25 dakikalık deneme dersinde 5 dakika) bekledikten sonra \"Öğretmen derse gelmedi\" butonuna bas ya da dersten sonraki 24 saat içinde \"Derslerim\" sayfasından veya dersten sonra gelen e-postadaki \"Bir sorun oldu\" bağlantısından bildir. ARMUS ekibi ders odası kayıtlarına (kimin derse ne zaman girdiğine) bakar, öğretmen de açıklama yapabilir. Doğrulanırsa ders iptal edilir ve ders hakkı olarak bakiyene geri eklenir, öğretmene bu ders için ödeme yapılmaz. Öğretmen 15 dakikaya kadar (25 dakikalık deneme dersinde 7 dakikaya kadar) geç kaldıysa bu öğretmene uyarı olarak kaydedilir; daha fazla geç kaldıysa dersi kalan sürede yapabilir ya da \"yapılmamış say\" diyerek ders hakkını geri isteyebilirsin. 24 saat içinde bildirim yapılmazsa ders yapılmış sayılır. Asılsız bildirimler uyarı alır; 3. asılsız bildirimde hesap kapatılır.",
+     "en": "After waiting 10 minutes in the classroom (5 in a 25-minute trial), press \"The teacher didn't come\" or report it within 24 hours after the lesson from \"My Lessons\" or the \"There was a problem\" link in the email you get after the lesson. The ARMUS team checks the lesson room records (who joined and when), and the teacher can explain. If confirmed, the lesson is cancelled and given back to your balance as a lesson credit, and the teacher isn't paid for it. If the teacher was up to 15 minutes late (up to 7 in a 25-minute trial), it's recorded as a warning for them; if later than that, you can hold the lesson in the time left or choose \"count it as not held\" to get your lesson credit back. Without a report within 24 hours the lesson counts as held. False reports get a warning; a third false report closes the account."
     }
    },
    {
@@ -173,8 +173,8 @@ export const HELP_FAQ: HelpFaqGroup[] = [
      "en": "Can I change the time of my lesson?"
     },
     "a": {
-     "tr": "Evet, \"Derslerim\" sayfasında dersin altındaki \"Saati Değiştir\" ile öğretmeninin boş saatlerinden birini seç. Dersten en az 12 saat önceyse ders hemen yeni saate taşınır; daha geç ise istek öğretmenin onayına gider, onaylamazsa ders eski saatinde kalır. Ücret değişmez. Bir ders en fazla 2 kez taşınabilir. Öğretmenin de bir ders için en fazla 2 kez yeni saat önerebilir - kabul edersen ders taşınır, etmezsen eski saatinde kalır.",
-     "en": "Yes - on \"My Lessons\", use \"Change Time\" under the lesson and pick one of your teacher's free times. At least 12 hours before the lesson it moves right away; later, the request goes to your teacher, and if they don't accept, the lesson stays at its time. The price doesn't change. A lesson can be moved at most 2 times. Your teacher can also propose a new time, at most 2 times per lesson - if you accept, the lesson moves; if not, it stays at its time."
+     "tr": "Evet, \"Derslerim\" sayfasında dersin altındaki \"Saati Değiştir\" ile öğretmeninin boş saatlerinden birini seç. Dersten en az 12 saat önceyse ders hemen yeni saate taşınır; daha geç ise istek öğretmenin onayına gider, onaylamazsa ders eski saatinde kalır. Ücret değişmez. Bir ders en fazla 2 kez taşınabilir. Öğretmenin de bir ders için en fazla 2 kez yeni saat önerebilir; kabul edersen ders taşınır, etmezsen eski saatinde kalır.",
+     "en": "Yes, on \"My Lessons\" use \"Change Time\" under the lesson and pick one of your teacher's free times. At least 12 hours before the lesson it moves right away; later, the request goes to your teacher, and if they don't accept, the lesson stays at its time. The price doesn't change. A lesson can be moved at most 2 times. Your teacher can also propose a new time, at most 2 times per lesson; if you accept, the lesson moves; if not, it stays at its time."
     }
    },
    {
@@ -347,8 +347,8 @@ export const HELP_FAQ: HelpFaqGroup[] = [
      "en": "What happens if a student doesn't show up to a trial lesson?"
     },
     "a": {
-     "tr": "Aynı öğrenciyle tekrarlanan deneme dersi gelmemeleri olursa, profilin kademeli olarak sadece YENİ öğrencilerin aramasından gizlenir - mevcut öğrencilerin seni her zaman görmeye ve rezervasyon yapmaya devam edebilir, bu durum onları hiçbir zaman etkilemez. Her seviyenin kendi bekleme süresi vardır; süre dolduğunda panelindeki \"Profilimi Görünür Yap\" butonuyla kendini tekrar görünür yapabilirsin (bazı seviyelerde önce kuralları onaylaman istenir).",
-     "en": "If trial no-shows keep happening with the same student, your profile is gradually hidden from NEW students searching the marketplace - your EXISTING students can always still see and book you, this never affects them. Each level has its own waiting period; once it's passed, you can make yourself visible again from the \"Make myself visible\" button on your dashboard (some levels also ask you to acknowledge the rules first)."
+     "tr": "Aynı öğrenciyle tekrarlanan deneme dersi gelmemeleri olursa, profilin kademeli olarak sadece YENİ öğrencilerin aramasından gizlenir. Mevcut öğrencilerin seni her zaman görmeye ve rezervasyon yapmaya devam edebilir, bu durum onları hiçbir zaman etkilemez. Her seviyenin kendi bekleme süresi vardır; süre dolduğunda panelindeki \"Profilimi Görünür Yap\" butonuyla kendini tekrar görünür yapabilirsin (bazı seviyelerde önce kuralları onaylaman istenir).",
+     "en": "If trial no-shows keep happening with the same student, your profile is gradually hidden from NEW students searching the marketplace. Your EXISTING students can always still see and book you, this never affects them. Each level has its own waiting period; once it's passed, you can make yourself visible again from the \"Make myself visible\" button on your dashboard (some levels also ask you to acknowledge the rules first)."
     }
    },
    {
@@ -380,8 +380,8 @@ export const HELP_FAQ: HelpFaqGroup[] = [
      "en": "What should I do if I get an inappropriate or spam message?"
     },
     "a": {
-     "tr": "Mesajlaşma ekranında, karşı tarafın her mesajının yanındaki bayrak ikonuna basarak o mesajı taciz veya spam olarak ARMUS ekibine bildirebilirsin. Hemen iletişimi tamamen kesmek istersen, panelindeki \"Engelle\" butonunu da kullanabilirsin - bildirme ve engelleme birbirinden bağımsız iki ayrı işlemdir.",
-     "en": "On the messages screen, click the flag icon next to any message from the other person to report it to the ARMUS team as harassment or spam. If you want to cut off contact right away, you can also use the \"Block\" button on your dashboard - reporting and blocking are two separate, independent actions."
+     "tr": "Mesajlaşma ekranında, karşı tarafın her mesajının yanındaki bayrak ikonuna basarak o mesajı taciz veya spam olarak ARMUS ekibine bildirebilirsin. Hemen iletişimi tamamen kesmek istersen, panelindeki \"Engelle\" butonunu da kullanabilirsin; bildirme ve engelleme birbirinden bağımsız iki ayrı işlemdir.",
+     "en": "On the messages screen, click the flag icon next to any message from the other person to report it to the ARMUS team as harassment or spam. If you want to cut off contact right away, you can also use the \"Block\" button on your dashboard; reporting and blocking are two separate, independent actions."
     }
    },
    {
@@ -391,8 +391,8 @@ export const HELP_FAQ: HelpFaqGroup[] = [
      "en": "What happens if a student cancels my lesson at the last minute?"
     },
     "a": {
-     "tr": "Öğrenci normal bir dersi başlangıca 12 saatten az kala iptal ederse, o saati onun için ayırdığın için dersin ücreti sana ödenir: ders saati geçtiğinde panelindeki kazançlarına eklenir (tamamlanan ders saatine sayılmaz). Deneme dersleri bu kuralın dışındadır - son dakika iptal edilen bir deneme dersinin ücreti ARMUS'ta kalır. 12 saatten önce yapılan iptallerde öğrenci ders hakkını geri alır.",
-     "en": "If a student cancels a regular lesson less than 12 hours before it starts, you're paid for it since you reserved that hour for them: once the lesson time has passed, it's added to the earnings on your panel (it doesn't count toward your completed teaching hours). Trial lessons are the exception - the fee for a trial lesson cancelled at the last minute stays with ARMUS. If the student cancels more than 12 hours ahead, they get their lesson credit back."
+     "tr": "Öğrenci normal bir dersi başlangıca 12 saatten az kala iptal ederse, o saati onun için ayırdığın için dersin ücreti sana ödenir: ders saati geçtiğinde panelindeki kazançlarına eklenir (tamamlanan ders saatine sayılmaz). Deneme dersleri bu kuralın dışındadır: son dakika iptal edilen bir deneme dersinin ücreti ARMUS'ta kalır. 12 saatten önce yapılan iptallerde öğrenci ders hakkını geri alır.",
+     "en": "If a student cancels a regular lesson less than 12 hours before it starts, you're paid for it since you reserved that hour for them: once the lesson time has passed, it's added to the earnings on your panel (it doesn't count toward your completed teaching hours). Trial lessons are the exception: the fee for a trial lesson cancelled at the last minute stays with ARMUS. If the student cancels more than 12 hours ahead, they get their lesson credit back."
     }
    },
    {
@@ -402,8 +402,8 @@ export const HELP_FAQ: HelpFaqGroup[] = [
      "en": "How many lessons can I cancel in a month?"
     },
     "a": {
-     "tr": "Ayda en fazla 3 iptal hakkın var; derse 12 saatten az kala yaptığın bir iptal 2 hak sayılır. Panelinde bu ay kaç iptal hakkın kaldığını görebilirsin; hakkını aşan iptal sistem tarafından engellenir. Bir dersin saatini değiştirmen gerekiyorsa iptal yerine \"Saat Öner\" ile öğrencine yeni bir saat öner - bu iptal hakkından düşmez (bir ders için en fazla 2 kez önerebilirsin). Engellediğin bir öğrencinin derslerinin iptali sayılmaz; ancak engeli 30 gün içinde kaldırırsan bu iptaller de sayılır. Gerçekten acil bir durumda destek ekibimize yaz.",
-     "en": "You have up to 3 cancellations a month; a cancellation less than 12 hours before the lesson counts as 2. Your panel shows how many you have left this month; a cancellation over the limit is blocked. If you need to change a lesson's time, use \"Propose Time\" to suggest a new time instead - it doesn't use a cancellation (up to 2 proposals per lesson). Cancelling the lessons of a student you blocked doesn't count - unless you lift the block within 30 days. In a real emergency, write to our support team."
+     "tr": "Ayda en fazla 3 iptal hakkın var; derse 12 saatten az kala yaptığın bir iptal 2 hak sayılır. Panelinde bu ay kaç iptal hakkın kaldığını görebilirsin; hakkını aşan iptal sistem tarafından engellenir. Bir dersin saatini değiştirmen gerekiyorsa iptal yerine \"Saat Öner\" ile öğrencine yeni bir saat öner; bu iptal hakkından düşmez (bir ders için en fazla 2 kez önerebilirsin). Engellediğin bir öğrencinin derslerinin iptali sayılmaz; ancak engeli 30 gün içinde kaldırırsan bu iptaller de sayılır. Gerçekten acil bir durumda destek ekibimize yaz.",
+     "en": "You have up to 3 cancellations a month; a cancellation less than 12 hours before the lesson counts as 2. Your panel shows how many you have left this month; a cancellation over the limit is blocked. If you need to change a lesson's time, use \"Propose Time\" to suggest a new time instead; it doesn't use a cancellation (up to 2 proposals per lesson). Cancelling the lessons of a student you blocked doesn't count, unless you lift the block within 30 days. In a real emergency, write to our support team."
     }
    },
    {
@@ -587,7 +587,7 @@ export const HELP_DOCS: Record<'terms' | 'privacy' | 'ethics', HelpDoc> = {
      {
       "type": "p",
       "tr": "Bir ders en fazla 2 kez taşınabilir; öğretmen bir ders için en fazla 2 kez yeni saat önerebilir. Öğretmenin dersten 12 saatten az kala yaptığı bir iptal, aylık 3 iptal hakkından 2 hak düşer. Öğretmenin bir öğrenciyi engellemesiyle iptal olan dersler iptal hakkından düşmez; ancak öğretmen engeli 30 gün içinde kaldırırsa bu iptaller de sayılır. Bir dersle ilgili sorunlar (öğretmen gelmedi, geç kaldı, teknik sorun) dersin bitişinden sonraki 24 saat içinde \"Derslerim\" sayfasından ya da ders odasından bildirilebilir; bu süre içinde bildirim gelmezse ders yapılmış sayılır ve ücreti öğretmene ödenir. Ders odasına kimin ne zaman girdiği ve ne kadar kaldığı kaydedilir ve bildirimler bu kayda bakılarak incelenir. Öğretmen derse hiç girmediyse, öğrenci de girmemiş olsa bile ders öğretmen gelmedi sayılır. Öğrenci \"öğretmen gelmedi\" bildirimini dersin başlamasından 10 dakika sonra yapabilir. Öğretmenin 15 dakikaya kadar geç kalması öğretmene uyarı olarak kaydedilir; daha uzun gecikmede öğrenci dersin kalan sürede yapılmasını ya da yapılmamış sayılmasını (ders hakkının iade edilmesini) seçebilir. Öğretmen tarafındaki teknik bir sorun yüzünden dersin yarısından azı (25 dakikadan az) yapılabildiyse ders öğrenciye ders hakkı olarak iade edilir; öğrenci tarafındaki teknik sorunlarda iade yapılmaz. 25 dakikalık deneme dersinde bu süreler yarıya iner: bildirim dersin başlamasından 5 dakika sonra yapılabilir, 7 dakikaya kadar gecikme uyarı sayılır ve teknik sorunda ders 13 dakikadan az yapılabildiyse iade edilir. Asılsız olduğu anlaşılan her bildirim için öğrenci uyarılır; 3. asılsız bildirimde öğrencinin hesabı kapatılır.",
-      "en": "A lesson can be moved at most 2 times; a teacher can propose a new time at most 2 times per lesson. A teacher's cancellation less than 12 hours before the lesson uses 2 of their 3 cancellations a month. Lessons cancelled because a teacher blocked a student don't count - unless the teacher lifts the block within 30 days. Problems with a lesson (the teacher didn't come, was late, a technical problem) can be reported within 24 hours after the lesson ends, from \"My Lessons\" or the lesson room; without a report in that time the lesson counts as held and the teacher is paid. Who joined the lesson room, when and for how long is recorded, and reports are reviewed against that record. If the teacher never joined, the lesson counts as a teacher no-show even if the student didn't join either. A student can report that the teacher didn't come 10 minutes after the start. A teacher up to 15 minutes late gets a warning; for longer delays the student chooses whether the lesson goes ahead in the time left or counts as not held (the lesson credit is given back). If a technical problem on the teacher's side meant less than half the lesson could be held (under 25 minutes), the lesson is given back to the student as a lesson credit; technical problems on the student's side aren't refunded. In a 25-minute trial lesson these times are halved: the report can be made 5 minutes after the start, up to 7 minutes late is a warning, and a technical problem refunds the lesson when under 13 minutes could be held. A student gets a warning for each report found to be false; a third false report closes the account."
+      "en": "A lesson can be moved at most 2 times; a teacher can propose a new time at most 2 times per lesson. A teacher's cancellation less than 12 hours before the lesson uses 2 of their 3 cancellations a month. Lessons cancelled because a teacher blocked a student don't count, unless the teacher lifts the block within 30 days. Problems with a lesson (the teacher didn't come, was late, a technical problem) can be reported within 24 hours after the lesson ends, from \"My Lessons\" or the lesson room; without a report in that time the lesson counts as held and the teacher is paid. Who joined the lesson room, when and for how long is recorded, and reports are reviewed against that record. If the teacher never joined, the lesson counts as a teacher no-show even if the student didn't join either. A student can report that the teacher didn't come 10 minutes after the start. A teacher up to 15 minutes late gets a warning; for longer delays the student chooses whether the lesson goes ahead in the time left or counts as not held (the lesson credit is given back). If a technical problem on the teacher's side meant less than half the lesson could be held (under 25 minutes), the lesson is given back to the student as a lesson credit; technical problems on the student's side aren't refunded. In a 25-minute trial lesson these times are halved: the report can be made 5 minutes after the start, up to 7 minutes late is a warning, and a technical problem refunds the lesson when under 13 minutes could be held. A student gets a warning for each report found to be false; a third false report closes the account."
      }
     ]
    },
@@ -747,8 +747,8 @@ export const HELP_DOCS: Record<'terms' | 'privacy' | 'ethics', HelpDoc> = {
      },
      {
       "type": "li",
-      "tr": "Platform dışında ödeme istemek, teklif etmek ya da yapmak - hesabın kapatılmasına yol açar",
-      "en": "Asking for, offering or making payment outside the platform - leads to the account being closed"
+      "tr": "Platform dışında ödeme istemek, teklif etmek ya da yapmak (hesabın kapatılmasına yol açar)",
+      "en": "Asking for, offering or making payment outside the platform (leads to the account being closed)"
      },
      {
       "type": "li",
@@ -771,7 +771,7 @@ export const HELP_DOCS: Record<'terms' | 'privacy' | 'ethics', HelpDoc> = {
      {
       "type": "p",
       "tr": "ARMUS platformu \"olduğu gibi\" sunulur; kesintisiz veya hatasız çalışacağı garanti edilmez. Verilen derslerin kalitesinden öğretmenler, öğrenmeden ise öğrenciler kendileri sorumludur. ARMUS, öğretmen ile öğrenci arasındaki dersin bizzat tarafı değildir; onları buluşturan bir platform olarak hizmet sunar.",
-      "en": "The ARMUS platform is provided \"as is\"; uninterrupted or error-free operation is not guaranteed. Teachers are responsible for the quality of lessons given, and students for the quality of their own learning. ARMUS is not itself a party to the lesson between a teacher and a student - it provides the platform that connects them."
+      "en": "The ARMUS platform is provided \"as is\"; uninterrupted or error-free operation is not guaranteed. Teachers are responsible for the quality of lessons given, and students for the quality of their own learning. ARMUS is not itself a party to the lesson between a teacher and a student; it provides the platform that connects them."
      }
     ]
    },
@@ -840,7 +840,7 @@ export const HELP_DOCS: Record<'terms' | 'privacy' | 'ethics', HelpDoc> = {
      {
       "type": "li",
       "tr": "Ödeme yaparken: telefon numaran ve T.C. kimlik numaran, ödemeni işlemek üzere ödeme sağlayıcımız iyzico'ya iletilir; bu bilgileri kendi veritabanımızda saklamayız. Kart numaranın tamamı hiçbir zaman bize ulaşmaz, doğrudan iyzico üzerinden işlenir; iyzico'nun bize ilettiği kartın ilk 6 ve son 4 hanesini dolandırıcılığı ve haksız ödeme itirazlarını önlemek için saklarız.",
-      "en": "When you pay: your phone number and T.C. identity number are sent to our payment provider iyzico to process your payment; we don't store them in our own database. Your full card number never reaches us - it's processed directly by iyzico; we keep the first 6 and last 4 digits iyzico sends us, to prevent fraud and unjustified chargebacks."
+      "en": "When you pay: your phone number and T.C. identity number are sent to our payment provider iyzico to process your payment; we don't store them in our own database. Your full card number never reaches us; it's processed directly by iyzico; we keep the first 6 and last 4 digits iyzico sends us, to prevent fraud and unjustified chargebacks."
      },
      {
       "type": "li",
@@ -918,8 +918,8 @@ export const HELP_DOCS: Record<'terms' | 'privacy' | 'ethics', HelpDoc> = {
     "blocks": [
      {
       "type": "p",
-      "tr": "Verilerin, Supabase altyapısı üzerinde barındırılan güvenli bir veritabanında saklanır ve satır düzeyinde erişim kurallarıyla (Row Level Security) korunur - yani her kullanıcı yalnızca kendi verisine ve platformun izin verdiği ölçüde başkalarının herkese açık bilgilerine (örneğin bir öğretmenin profili) erişebilir.",
-      "en": "Your data is stored in a secure database hosted on Supabase's infrastructure, protected by row-level access rules (Row Level Security) - meaning every user can only access their own data, and other users' public information (like a teacher's profile) only to the extent the platform allows."
+      "tr": "Verilerin, Supabase altyapısı üzerinde barındırılan güvenli bir veritabanında saklanır ve satır düzeyinde erişim kurallarıyla (Row Level Security) korunur. Yani her kullanıcı yalnızca kendi verisine ve platformun izin verdiği ölçüde başkalarının herkese açık bilgilerine (örneğin bir öğretmenin profili) erişebilir.",
+      "en": "Your data is stored in a secure database hosted on Supabase's infrastructure, protected by row-level access rules (Row Level Security). This means every user can only access their own data, and other users' public information (like a teacher's profile) only to the extent the platform allows."
      }
     ]
    },
@@ -1046,8 +1046,8 @@ export const HELP_DOCS: Record<'terms' | 'privacy' | 'ethics', HelpDoc> = {
     "blocks": [
      {
       "type": "p",
-      "tr": "Kabul ettiğin bir dersi son dakika ve tekrarlanan şekilde iptal etmek, öğrencinin zamanını ve güvenini boşa harcar. Gerçekten zorunlu bir durumda dersi mümkün olan en kısa sürede iptal et ve öğrenciyle yeni bir zaman için anlaşmaya çalış. Sık tekrarlanan iptaller, deneme dersi gelmemeleri için geçerli olan kademeli gizleme sistemine benzer şekilde değerlendirilebilir. Bir ayda en fazla 3 ders iptal edebilirsin - 4. iptal sistem tarafından engellenir. Bir dersin saatini değiştirmen gerekiyorsa iptal etmek yerine panelindeki \"Saat Öner\" ile öğrencine yeni bir saat öner (iptal hakkından düşmez); gerçekten acil bir durumda destek ekibimize yaz.",
-      "en": "Cancelling a lesson you accepted at the last minute, repeatedly, wastes the student's time and trust. If something is genuinely unavoidable, cancel as early as possible and try to agree on a new time with the student. Frequent cancellations can be treated similarly to the escalating hide policy that applies to trial no-shows. You can cancel at most 3 lessons a month - a 4th cancellation is blocked by the system. If you need to change a lesson's time, propose a new time to your student with \"Propose Time\" on your panel instead of cancelling (it doesn't use up a cancellation); for a genuine emergency, write to our support team."
+      "tr": "Kabul ettiğin bir dersi son dakika ve tekrarlanan şekilde iptal etmek, öğrencinin zamanını ve güvenini boşa harcar. Gerçekten zorunlu bir durumda dersi mümkün olan en kısa sürede iptal et ve öğrenciyle yeni bir zaman için anlaşmaya çalış. Sık tekrarlanan iptaller, deneme dersi gelmemeleri için geçerli olan kademeli gizleme sistemine benzer şekilde değerlendirilebilir. Bir ayda en fazla 3 ders iptal edebilirsin; 4. iptal sistem tarafından engellenir. Bir dersin saatini değiştirmen gerekiyorsa iptal etmek yerine panelindeki \"Saat Öner\" ile öğrencine yeni bir saat öner (iptal hakkından düşmez); gerçekten acil bir durumda destek ekibimize yaz.",
+      "en": "Cancelling a lesson you accepted at the last minute, repeatedly, wastes the student's time and trust. If something is genuinely unavoidable, cancel as early as possible and try to agree on a new time with the student. Frequent cancellations can be treated similarly to the escalating hide policy that applies to trial no-shows. You can cancel at most 3 lessons a month; a 4th cancellation is blocked by the system. If you need to change a lesson's time, propose a new time to your student with \"Propose Time\" on your panel instead of cancelling (it doesn't use up a cancellation); for a genuine emergency, write to our support team."
      }
     ]
    },
@@ -1072,8 +1072,8 @@ export const HELP_DOCS: Record<'terms' | 'privacy' | 'ethics', HelpDoc> = {
     "blocks": [
      {
       "type": "p",
-      "tr": "Her öğretmen ARMUS'ta tek bir hesap ve tek bir profille yer alır. Farklı bilgilerle ikinci bir profil oluşturmak - örneğin reddedilen bir başvurudan sonra veya bir yaptırımdan kaçınmak için - yasaktır.",
-      "en": "Every teacher has exactly one account and one profile on ARMUS. Creating a second profile with different information - for example after a rejected application, or to get around a penalty - is not allowed."
+      "tr": "Her öğretmen ARMUS'ta tek bir hesap ve tek bir profille yer alır. Farklı bilgilerle (örneğin reddedilen bir başvurudan sonra veya bir yaptırımdan kaçınmak için) ikinci bir profil oluşturmak yasaktır.",
+      "en": "Every teacher has exactly one account and one profile on ARMUS. Creating a second profile with different information (for example after a rejected application, or to get around a penalty) is not allowed."
      }
     ]
    },
@@ -1086,7 +1086,7 @@ export const HELP_DOCS: Record<'terms' | 'privacy' | 'ethics', HelpDoc> = {
      {
       "type": "p",
       "tr": "Irk, cinsiyet, din, milliyet, yaş veya başka bir özelliğe dayalı ayrımcılık; cinsel içerikli, tehditkâr veya küçük düşürücü mesajlar ve her türlü taciz kesinlikle yasaktır. Bir öğrenci seninle uygunsuz bir şekilde iletişime geçerse paneldeki \"Engelle\" butonunu kullanabilir ve dilersen ARMUS'a bildirebilirsin; biz de aynı standartları öğretmenlerden bekliyoruz.",
-      "en": "Discrimination based on race, gender, religion, nationality, age or any other characteristic; sexual, threatening or demeaning messages; and any form of harassment are strictly prohibited. If a student contacts you inappropriately, you can use the \"Block\" button on your dashboard and report it to ARMUS if you'd like - we hold teachers to the same standard."
+      "en": "Discrimination based on race, gender, religion, nationality, age or any other characteristic; sexual, threatening or demeaning messages; and any form of harassment are strictly prohibited. If a student contacts you inappropriately, you can use the \"Block\" button on your dashboard and report it to ARMUS if you'd like; we hold teachers to the same standard."
      }
     ]
    },

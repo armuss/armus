@@ -21,7 +21,7 @@ function armusEscapeHtmlForReceipt(str) {
 
 function armusOpenWithdrawalReceipt(withdrawal, teacher) {
   const lang = (typeof armusGetLang === "function" && armusGetLang() === "en") ? "en-US" : "tr-TR";
-  const dateLabel = iso => iso ? new Date(iso).toLocaleDateString(lang) : "—";
+  const dateLabel = iso => iso ? new Date(iso).toLocaleDateString(lang) : "-";
 
   const receiptNo = withdrawal.id.replace(/-/g, "").slice(0, 10).toUpperCase();
   const rows = [
@@ -39,7 +39,7 @@ function armusOpenWithdrawalReceipt(withdrawal, teacher) {
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>${armusT("teacherDash.receiptTitle", "ARMUS Ödeme Makbuzu")} - ${receiptNo}</title>
+<title>${armusT("teacherDash.receiptTitle", "ARMUS Ödeme Makbuzu")} ${receiptNo}</title>
 <style>
   body { font-family: Arial, sans-serif; background: #f4f4f2; margin: 0; padding: 32px; color: #1c1c1e; }
   .receipt { max-width: 480px; margin: 0 auto; background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 32px; }
@@ -61,7 +61,7 @@ function armusOpenWithdrawalReceipt(withdrawal, teacher) {
     <table>
       ${rows.map(([label, value]) => `<tr><td>${label}</td><td>${value}</td></tr>`).join("")}
     </table>
-    <p class="note">${armusT("teacherDash.receiptNote", "Bu makbuz sadece kendi muhasebe kayıtların için bilgilendirme amaçlıdır; resmi bir fatura değildir. ARMUS'ta otomatik bir ödeme sistemi yoktur - bu tutar ARMUS ekibi tarafından elden IBAN'ına gönderilmiştir.")}</p>
+    <p class="note">${armusT("teacherDash.receiptNote", "Bu makbuz sadece kendi muhasebe kayıtların için bilgilendirme amaçlıdır; resmi bir fatura değildir. ARMUS'ta otomatik bir ödeme sistemi yoktur; bu tutar ARMUS ekibi tarafından elden IBAN'ına gönderilmiştir.")}</p>
     <button class="print-btn" onclick="window.print()">${armusT("teacherDash.receiptPrint", "Yazdır / PDF Olarak Kaydet")}</button>
   </div>
 </body>

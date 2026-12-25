@@ -938,18 +938,18 @@
 
   </main>
 
-  <script src="i18n.js?v=60"></script>
+  <script src="i18n.js?v=61"></script>
   <script src="teachers-data.js?v=4"></script>
   <script src="/vendor/supabase-js-2.112.3.js"></script>
   <script src="supabase-config.js?v=4"></script>
   <script src="site-settings.js?v=5"></script>
-  <script src="auth.js?v=18"></script>
+  <script src="auth.js?v=19"></script>
   <script src="bookings.js?v=15"></script>
   <script src="reschedule.js?v=5"></script>
   <script src="reviews.js?v=7"></script>
   <script src="marketplace.js?v=8"></script>
   <script src="disputes.js?v=4"></script>
-  <script src="attendance.js?v=10"></script>
+  <script src="attendance.js?v=11"></script>
   <script>
 
     const gate = document.getElementById("gate");
@@ -1012,7 +1012,7 @@
                 : ""}
               <button type="button" class="lesson-reschedule-btn" data-action="transfer">${armusEscapeHtml(armusT("myLessons.packageTransferBtn", "Başka Öğretmene Aktar"))}</button>
             </div>
-            ${group.refundable ? "" : `<p style="margin-top:10px;">${armusT("myLessons.packageRefundSupport", "Bu paketin iadesi otomatik yapılamıyor - iade istersen <a href=\"iletisim\">destek ekibimize yaz</a>.")}</p>`}
+            ${group.refundable ? "" : `<p style="margin-top:10px;">${armusT("myLessons.packageRefundSupport", "Bu paketin iadesi otomatik yapılamıyor. İade istersen <a href=\"iletisim\">destek ekibimize yaz</a>.")}</p>`}
             <div class="package-status" style="display:none;"></div>
           `;
           const status = card.querySelector(".package-status");
@@ -1053,7 +1053,7 @@
               <label style="font-size:12.5px;font-weight:600;">${armusEscapeHtml(armusT("myLessons.packageTransferPick", "Paketini hangi öğretmenle kullanmak istersin?"))}</label>
               <select>
                 <option value="">${armusEscapeHtml(armusT("myLessons.packageTransferChoose", "Öğretmen seç"))}</option>
-                ${list.map(t => `<option value="${armusEscapeHtml(t.id)}">${armusEscapeHtml(armusShortDisplayName(t.name))} - ${formatMoney(t.price)}</option>`).join("")}
+                ${list.map(t => `<option value="${armusEscapeHtml(t.id)}">${armusEscapeHtml(armusShortDisplayName(t.name))} · ${formatMoney(t.price)}</option>`).join("")}
               </select>
               <p class="package-transfer-hint"></p>
               <div class="package-actions" style="margin-top:0;">
@@ -1201,7 +1201,7 @@
               ? armusEscapeHtml(refundableNow
                 ? armusT("myLessons.stuckCreditsRefundNow", "İstersen ödediğin tutarı kartına iade ettirebilirsin.")
                 : armusT("myLessons.stuckCreditsRefundLater", "{date} tarihinden itibaren istersen ödediğin tutarı kartına iade ettirebilirsin.").replace("{date}", formatDay(group.refundable_from)))
-              : armusT("myLessons.packageRefundSupport", "Bu paketin iadesi otomatik yapılamıyor - iade istersen <a href=\"iletisim\">destek ekibimize yaz</a>.")}</p>
+              : armusT("myLessons.packageRefundSupport", "Bu paketin iadesi otomatik yapılamıyor. İade istersen <a href=\"iletisim\">destek ekibimize yaz</a>.")}</p>
           ${refundableNow ? `<div class="package-actions"><button type="button" class="lesson-reschedule-btn">${armusEscapeHtml(armusT("myLessons.packageRefundBtn", "Paramı İade Et ({total})").replace("{total}", formatMoney(group.total_value)))}</button></div>` : ""}
           <div class="package-status" style="display:none;"></div>
         `;
@@ -1449,7 +1449,7 @@
         if (existing) {
           wrap.innerHTML = `
             <div class="submitted-dispute">
-              <span class="dispute-status">⚑ ${disputeStatusLabels()[existing.status] || existing.status}</span>
+              <span class="dispute-status">${disputeStatusLabels()[existing.status] || existing.status}</span>
               <p>${armusEscapeHtml(existing.subject)}</p>
             </div>
           `;
@@ -1457,7 +1457,7 @@
         }
 
         wrap.innerHTML = `
-          <button type="button" class="dispute-prompt-btn">${armusT("myLessons.reportPromptBtn", "⚑ Bir sorun bildir")}</button>
+          <button type="button" class="dispute-prompt-btn">${armusT("myLessons.reportPromptBtn", "Bir sorun bildir")}</button>
           <div class="dispute-form">
             <select>
               ${disputeSubjects().map(s => `<option value="${s}">${s}</option>`).join("")}
@@ -1731,7 +1731,7 @@
               ` : (canJoinNow || (!isPast && bookingLocalDateKey === todayKey)) ? `
                 <div class="lesson-join">
                   ${canJoinNow
-                    ? `<a class="join-btn" href="class?booking=${booking.id}">${armusT("myLessons.joinBtn", "🎥 Derse Katıl")}</a>`
+                    ? `<a class="join-btn" href="class?booking=${booking.id}">${armusT("myLessons.joinBtn", "Derse Katıl")}</a>`
                     : `<span class="join-hint">${armusT("myLessons.joinHint", "Ders saatinde bu kart üzerinden odaya katılabileceksin.")}</span>`}
                 </div>
               ` : ""}
@@ -1749,7 +1749,7 @@
                 ? armusT("myLessons.refundHintNoTrial", "Derse 12 saatten az kaldı: iptal edersen deneme dersi bakiyene geri eklenmez")
                 : armusT("myLessons.refundHintNo", "Derse 12 saatten az kaldı: iptal edersen ders hakkı iade edilmez ve ücret öğretmene ödenir (saati senin için ayrılmıştı)");
               const refundHint = armusHoursUntilLesson(booking) >= ARMUS_FREE_CANCEL_HOURS
-                ? armusT("myLessons.refundHintYes", "Derse 12 saatten fazla var: iptal edersen ders bakiyene geri eklenir - bu öğretmenle ya da başka bir öğretmenle deneme dersi için kullanabilirsin")
+                ? armusT("myLessons.refundHintYes", "Derse 12 saatten fazla var: iptal edersen ders bakiyene geri eklenir, bu öğretmenle ya da başka bir öğretmenle deneme dersi için kullanabilirsin")
                 : lateCancelMessage();
 
               // ---- moving the lesson (Preply-style rescheduling) ----
@@ -1798,7 +1798,7 @@
                 ${canReschedule ? `<button type="button" class="lesson-reschedule-btn" data-reschedule>${armusT("myLessons.rescheduleBtn", "Saati Değiştir")}</button>` : ""}
                 <button type="button" class="lesson-cancel-btn">${armusT("myLessons.cancelBtn", "Dersi İptal Et")}</button>
                 <span class="lesson-cancel-hint">${refundHint}</span>
-                ${moveLimitReached ? `<span class="lesson-cancel-hint">${armusT("myLessons.moveLimitReached", "Bu ders 2 kez taşındı - bir ders en fazla 2 kez taşınabilir.")}</span>` : ""}
+                ${moveLimitReached ? `<span class="lesson-cancel-hint">${armusT("myLessons.moveLimitReached", "Bu ders 2 kez taşındı. Bir ders en fazla 2 kez taşınabilir.")}</span>` : ""}
               `;
 
               cancelWrap.querySelector("[data-reschedule]")?.addEventListener("click", async (e) => {
@@ -1816,7 +1816,7 @@
                   title: armusT("myLessons.rescheduleTitle", "Dersin için yeni bir saat seç"),
                   note: late
                     ? armusT("myLessons.rescheduleLateNote", "Derse 12 saatten az kaldı: seçtiğin saat öğretmenin onayına gönderilir. Ders başlayana kadar onaylamazsa ders eski saatinde kalır.")
-                    : armusT("myLessons.rescheduleNote", "Dersin hemen yeni saate taşınır - ücret değişmez, öğretmenine e-posta ile haber verilir."),
+                    : armusT("myLessons.rescheduleNote", "Dersin hemen yeni saate taşınır. Ücret değişmez, öğretmenine e-posta ile haber verilir."),
                   confirmLabel: late
                     ? armusT("myLessons.rescheduleSendRequest", "Öğretmene İstek Gönder")
                     : armusT("myLessons.rescheduleConfirm", "Dersi Bu Saate Taşı"),

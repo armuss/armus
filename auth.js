@@ -502,7 +502,7 @@ async function armusRenderGnavBell(session) {
 
     unreadConvos.slice(0, 3).forEach(c => {
       const preview = c.lastMessage
-        ? (c.lastMessage.body || armusT("studentDash.navBellAttachment", "📎 Ek gönderdi"))
+        ? (c.lastMessage.body || armusT("studentDash.navBellAttachment", "Ek gönderdi"))
         : "";
       items.push(`
         <a class="gnav-bell-item" href="mesajlar">
