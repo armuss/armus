@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -29,13 +29,14 @@ import { useLightStatusBar } from '../../components/Band';
 import ChatHeader, { chatHeaderSpace } from '../../components/ChatHeader';
 import { FileAttachment, PhotoAttachment, VideoAttachment } from '../../components/ChatAttachment';
 import MessageMenu, { type MenuAction } from '../../components/MessageMenu';
-import VoiceCard from '../../components/VoiceCard';
+import ReasonSheet from '../../components/ReasonSheet';
+import VoiceCard, { pauseVoice } from '../../components/VoiceCard';
 import VoiceRecorder from '../../components/VoiceRecorder';
-import { amIBlockedBy, getBlockedStudents } from '../../lib/blocks';
+import { BLOCK_REASONS, amIBlockedBy, blockStudent, getBlockedStudents, unblockStudent } from '../../lib/blocks';
 import { useAuth } from '../../lib/auth';
-import { overLimit, uploadChatFile, uploadVoiceMessage, type PendingFile } from '../../lib/chatMedia';
+import { FILE_LIMIT_MB, overLimit, uploadChatFile, uploadVoiceMessage, type PendingFile } from '../../lib/chatMedia';
 import { teacherCountry } from '../../lib/countries';
-import { confirmAsync } from '../../lib/dialogs';
+import { confirmAsync, notify } from '../../lib/dialogs';
 import {
   attachmentPreviewLabel,
   getReactions,
@@ -50,6 +51,8 @@ import {
   getMessages,
   hasBookingWithOtherParty,
   markMessagesRead,
+  MESSAGE_REPORT_REASONS,
+  reportMessage,
   messageViolatesContactPolicy,
   sendMessage,
   subscribeToMessages,
@@ -104,6 +107,11 @@ export default function Chat() {
   const [canShareContact, setCanShareContact] = useState(false);
   // a teacher who blocked this student (teacher-blocks.js): no new messages
   const [blockedByTeacher, setBlockedByTeacher] = useState(false);
+  // a teacher's own chat: the student they can block, and whether they did
+  const [studentId, setStudentId] = useState<string | null>(null);
+  const [studentBlocked, setStudentBlocked] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
+  const [reporting, setReporting] = useState<Message | null>(null);
   // the message being edited in the box below (long-press -> Düzenle)
   const [editingId, setEditingId] = useState<string | null>(null);
   const isAdmin = !!profile?.is_admin;
@@ -119,6 +127,8 @@ export default function Chat() {
   const [flashId, setFlashId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const inputRef = useRef<TextInputInstance>(null);
+  // what was in the box before an edit started
+  const draftRef = useRef('');
   // a student's teacher: the header opens their profile
   const [otherTeacherId, setOtherTeacherId] = useState<string | null>(null);
   // what the big header shows about them (masked_profiles, migration_133.sql)
@@ -183,7 +193,9 @@ export default function Chat() {
         });
         // once more, straight to the newest message, after the first layout
         // (the animated jump could stop short while pictures loaded)
-        setTimeout(() => listRef.current?.scrollToEnd({ animated: false }), 350);
+        setTimeout(() => {
+          if (atEnd.current) listRef.current?.scrollToEnd({ animated: false });
+        }, 350);
       });
     }
     loadRef.current = () => {
@@ -198,9 +210,11 @@ export default function Chat() {
         setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
         if (message.senderId !== myId) markMessagesRead(id, myId);
       },
-      (message) => setMessages((prev) => prev.map((m) => (m.id === message.id ? message : m))),
+      (message, hasBody) =>
+        setMessages((prev) => prev.map((m) => (m.id === message.id ? (hasBody ? message : { ...message, body: m.body }) : m))),
       // an admin's message removed for good
-      (messageId) => setMessages((prev) => prev.filter((m) => m.id !== messageId))
+      (messageId) => setMessages((prev) => prev.filter((m) => m.id !== messageId)),
+      load
     );
 
     const reactionsChannel = subscribeToReactions(id, () => {
@@ -287,8 +301,10 @@ export default function Chat() {
         } else {
           // the teacher's own block stops their messages too (is_pair_blocked
           // in messages_insert_own) - say so instead of "try again"
+          if (profile.role === 'teacher' && !profile.is_admin) setStudentId(otherId);
           getBlockedStudents(profile.id).then((blockedIds) => {
             if (!blockedIds.has(otherId)) return;
+            setStudentBlocked(true);
             setBlockedByTeacher(true);
             setWarning(t("Bu öğrenciyi engelledin. Ona mesaj göndermek için önce engelini kaldır."));
           });
@@ -299,7 +315,13 @@ export default function Chat() {
   // until when the list's scroll events are its own jump to the newest
   // message, not the user's: those never fold the header
   const autoScrollUntil = useRef(0);
+  // at the newest message: only then does the list follow what comes in.
+  // Someone reading older ones was thrown back down by every reaction.
+  const atEnd = useRef(true);
+  // until when the scroll events are a jump to a quoted message
+  const jumpUntil = useRef(0);
   const scrollToEnd = useCallback(() => {
+    atEnd.current = true;
     // jumping to the newest message: the header opens with it
     autoScrollUntil.current = Date.now() + 900;
     setScrolledUp(false);
@@ -314,12 +336,34 @@ export default function Chat() {
       if (fromEnd <= 24) setScrolledUp(false);
       return;
     }
+    if (Date.now() >= jumpUntil.current) {
+      atEnd.current = fromEnd <= 140;
+      if (atEnd.current) setNewBelow(false);
+    }
     setScrolledUp((was) => (was ? fromEnd > 24 : fromEnd > 140));
   }
 
+  // a message came in below while older ones are being read
+  const [newBelow, setNewBelow] = useState(false);
+  const lastId = messages.length ? messages[messages.length - 1].id : null;
+  const seenLast = useRef<string | null>(null);
   useEffect(() => {
-    if (messages.length) scrollToEnd();
-  }, [messages.length, scrollToEnd]);
+    if (!lastId || lastId === seenLast.current) return;
+    const first = !seenLast.current;
+    seenLast.current = lastId;
+    const last = messages[messages.length - 1];
+    if (first || atEnd.current || last.senderId === profile?.id) {
+      setNewBelow(false);
+      scrollToEnd();
+    } else setNewBelow(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastId, scrollToEnd]);
+
+  // a voice message doesn't play on into a recording, or behind another screen
+  useEffect(() => {
+    if (recorderOpen) pauseVoice();
+  }, [recorderOpen]);
+  useFocusEffect(useCallback(() => () => pauseVoice(), []));
 
   // Holding a message (design 2): the menu over the frosted conversation.
   // Any message that isn't deleted - your own also gets Düzenle / Sil.
@@ -336,6 +380,7 @@ export default function Chat() {
     if (!blockedByTeacher) list.push({ key: 'reply', label: t("Yanıtla"), icon: 'arrow-undo-outline' });
     if (item.body) list.push({ key: 'copy', label: t("Kopyala"), icon: 'copy-outline' });
     if (canEditMessage(item, profile?.id, isAdmin)) list.push({ key: 'edit', label: t("Düzenle"), icon: 'create-outline' });
+    if (profile && item.senderId !== profile.id) list.push({ key: 'report', label: t("Bildir"), icon: 'flag-outline' });
     if (canDeleteMessage(item, profile?.id)) list.push({ key: 'delete', label: t("Sil"), icon: 'trash-outline', destructive: true });
     return list;
   }
@@ -354,7 +399,50 @@ export default function Chat() {
       startEdit(item);
     } else if (key === 'delete') {
       handleDelete(item);
+    } else if (key === 'report') {
+      // after the menu's own window is gone: an iPhone drops a second one
+      // opened while the first is closing
+      setTimeout(() => setReporting(item), 350);
     }
+  }
+
+  async function sendReport(item: Message, reason: (typeof MESSAGE_REPORT_REASONS)[number]['value'], note: string): Promise<string | null> {
+    if (!profile) return null;
+    const result = await reportMessage(item, id, profile.id, reason, note);
+    if (result === 'failed') return t("Bildirim gönderilemedi, tekrar dene.");
+    setReporting(null);
+    showToast(result === 'already' ? t("Bu mesajı zaten bildirdin") : t("ARMUS ekibine bildirildi"));
+    return null;
+  }
+
+  async function confirmBlock(reason: (typeof BLOCK_REASONS)[number]['value'], note: string): Promise<string | null> {
+    if (!profile || !studentId) return null;
+    const result = await blockStudent(profile.id, studentId, reason, note || undefined);
+    if (!result.ok) return result.isAdmin ? t("ARMUS ekibi engellenemez.") : t("İşlem başarısız oldu, tekrar dene.");
+    setBlockOpen(false);
+    setStudentBlocked(true);
+    setBlockedByTeacher(true);
+    setWarning(t("Bu öğrenciyi engelledin. Ona mesaj göndermek için önce engelini kaldır."));
+    const lessons =
+      result.failedCount > 0
+        ? t("Aranızdaki bazı dersler iptal edilemedi. Ders listesinden kendin iptal et.")
+        : result.cancelledCount > 0
+          ? t("Bu öğrenciyle aranızdaki {0} ders otomatik iptal edildi ve kendisine ders hakkı olarak geri verildi.", result.cancelledCount)
+          : '';
+    if (lessons) setTimeout(() => notify(t("Öğrenci engellendi"), lessons), 400);
+    return null;
+  }
+
+  async function handleUnblock() {
+    if (!profile || !studentId) return;
+    if (!(await confirmAsync(t("Engeli Kaldır"), t("Bu öğrencinin engelini kaldırmak istediğine emin misin?"), t("Engeli Kaldır")))) return;
+    if (!(await unblockStudent(profile.id, studentId))) {
+      setWarning(t("İşlem başarısız oldu, tekrar dene."));
+      return;
+    }
+    setStudentBlocked(false);
+    setBlockedByTeacher(false);
+    setWarning(null);
   }
 
   function showToast(text: string) {
@@ -378,13 +466,6 @@ export default function Chat() {
     }
   }
 
-  // the answer being written goes with the next message sent, once
-  function takeReply(): string | null {
-    const replyId = replyTo?.id ?? null;
-    if (replyId) setReplyTo(null);
-    return replyId;
-  }
-
   // a message in one line: its text, or what it is
   function snippetOf(m: Message) {
     if (m.deletedAt) return t("Bu mesaj silindi");
@@ -396,6 +477,8 @@ export default function Chat() {
     const index = messages.findIndex((m) => m.id === messageId);
     if (index < 0) return;
     autoScrollUntil.current = 0;
+    atEnd.current = false;
+    jumpUntil.current = Date.now() + 1600;
     listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.35 });
     setFlashId(messageId);
     setTimeout(() => setFlashId((now) => (now === messageId ? null : now)), 1400);
@@ -403,13 +486,16 @@ export default function Chat() {
 
   function startEdit(item: Message) {
     setWarning(null);
+    // a half-written message comes back once the edit is done
+    if (!editingId) draftRef.current = text;
     setEditingId(item.id);
     setText(item.body);
   }
 
   function cancelEdit() {
     setEditingId(null);
-    setText('');
+    setText(draftRef.current);
+    draftRef.current = '';
   }
 
   async function handleDelete(item: Message) {
@@ -471,8 +557,12 @@ export default function Chat() {
     if (!profile || blockedByTeacher) return false;
     const url = await uploadVoiceMessage(id, profile.id, uri);
     if (!url) return false;
-    const result = await sendMessage(id, profile.id, '', { url, type: 'audio' }, takeReply());
+    // the answered message stays picked until this has gone out: a second
+    // try went without it
+    const replyId = replyTo?.id ?? null;
+    const result = await sendMessage(id, profile.id, '', { url, type: 'audio' }, replyId);
     if (!result || result === 'blocked') return false;
+    if (replyId) setReplyTo(null);
     setWarning(null);
     setMessages((prev) => (prev.some((m) => m.id === result.id) ? prev : [...prev, result]));
     return true;
@@ -533,7 +623,7 @@ export default function Chat() {
       setWarning(t("Dosya açılamadı. Tekrar dene."));
       return;
     }
-    // a video over 25MB, a photo over 8MB, a PDF over 10MB: said now, not after waiting for the upload
+    // a video over 25MB, a PDF over 10MB: said now, not after waiting for the upload
     const tooBig = picked.find((f) => overLimit(f));
     if (tooBig) setWarning(t("Dosya çok büyük (en fazla {0} MB).", overLimit(tooBig) ?? 0));
     else setWarning(null);
@@ -542,19 +632,25 @@ export default function Chat() {
   }
 
   // the tray's files one by one, each as its own message; what's left stays
-  async function sendFiles(): Promise<boolean> {
+  async function sendFiles(withText: boolean): Promise<boolean> {
     if (!profile) return false;
     for (const f of pending) {
       setBusyKey(f.key);
       const up = await uploadChatFile(id, profile.id, f);
       // an answer goes with the text, or with the first file when there's none
-      const replyId = !text.trim() && f === pending[0] ? replyTo?.id ?? null : null;
+      const replyId = !withText && f === pending[0] ? replyTo?.id ?? null : null;
       const result = up && up !== 'too_big' ? await sendMessage(id, profile.id, '', up, replyId) : null;
       if (replyId && result && result !== 'blocked') setReplyTo(null);
       if (!result || result === 'blocked') {
         setBusyKey(null);
         setFailedKeys((prev) => (prev.includes(f.key) ? prev : [...prev, f.key]));
-        setWarning(up === 'too_big' ? t("Dosya çok büyük (en fazla {0} MB).", overLimit(f) ?? 0) : t("Dosya gönderilemedi. Tekrar dene."));
+        setWarning(
+          up === 'too_big'
+            ? t("Dosya çok büyük (en fazla {0} MB).", FILE_LIMIT_MB[f.kind])
+            : result === 'blocked'
+              ? t("Belge gönderilemedi: adında telefon numarası, e-posta veya platform dışı iletişim bilgisi var. Adını değiştirip tekrar dene.")
+              : t("Dosya gönderilemedi. Tekrar dene.")
+        );
         return false;
       }
       setMessages((prev) => (prev.some((m) => m.id === result.id) ? prev : [...prev, result]));
@@ -583,8 +679,14 @@ export default function Chat() {
 
     setWarning(null);
     setSending(true);
+    // the box is free from here on: what's typed while the files upload is
+    // the next message. On a failure the text goes back, unless there's
+    // already something new in the box.
+    setText('');
+    const putBack = () => setText((now) => (now.trim() ? now : body));
     // the files first, then the text that went with them
-    if (pending.length && !(await sendFiles())) {
+    if (pending.length && !(await sendFiles(!!body))) {
+      putBack();
       setSending(false);
       return;
     }
@@ -592,19 +694,18 @@ export default function Chat() {
       setSending(false);
       return;
     }
-    setText('');
     const replyId = replyTo?.id ?? null;
     const result = await sendMessage(id, profile.id, body, undefined, replyId);
     if (replyId && result && result !== 'blocked') setReplyTo(null);
     setSending(false);
 
     if (result === 'blocked') {
-      setText(body);
+      putBack();
       setWarning(t("Bu mesaj gönderilemedi: platform dışı iletişim bilgisi paylaşımı henüz yasak."));
       return;
     }
     if (!result) {
-      setText(body);
+      putBack();
       setWarning(t("Mesaj gönderilemedi. Tekrar dene."));
       return;
     }
@@ -629,6 +730,11 @@ export default function Chat() {
           photo={otherPhoto}
           compact={keyboardOpen || scrolledUp || dialOpen}
           onBack={goBack}
+          action={
+            studentId
+              ? { label: studentBlocked ? t("Engeli Kaldır") : t("Engelle"), onPress: studentBlocked ? handleUnblock : () => setBlockOpen(true) }
+              : null
+          }
           teacher={
             otherTeacherId
               ? {
@@ -637,7 +743,7 @@ export default function Chat() {
                   onProfile: () => router.push(`/teacher/${otherTeacherId}`),
                   // no lesson together yet: the trial
                   onBook: () => router.push({ pathname: '/booking/[id]', params: { id: otherTeacherId, type: canShareContact ? 'lesson' : 'trial' } }),
-                  onLessons: () => router.push('/(tabs)/lessons'),
+                  onLessons: () => router.dismissTo('/(tabs)/lessons'),
                 }
               : null
           }
@@ -658,7 +764,9 @@ export default function Chat() {
             data={messages}
             keyExtractor={(item) => item.id}
             contentContainerStyle={[styles.listContent, { paddingTop: headerSpace }]}
-            onContentSizeChange={scrollToEnd}
+            onContentSizeChange={() => {
+              if (atEnd.current) scrollToEnd();
+            }}
             scrollEventThrottle={64}
             onScroll={trackScroll}
             onScrollBeginDrag={() => {
@@ -769,6 +877,22 @@ export default function Chat() {
           />
         )}
 
+        {newBelow && (
+          <View style={styles.newBelowRow} pointerEvents="box-none">
+            <Pressable
+              onPress={() => {
+                setNewBelow(false);
+                scrollToEnd();
+              }}
+              style={({ pressed }) => [styles.newBelow, pressed && { opacity: 0.85 }]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.newBelowText}>{t("Yeni mesaj")}</Text>
+              <Ionicons name="arrow-down" size={15} color={colors.onRed} />
+            </Pressable>
+          </View>
+        )}
+
         {warning && <Text style={styles.warning}>{warning}</Text>}
 
         {/* the attach buttons, over the conversation down to the message box:
@@ -839,6 +963,8 @@ export default function Chat() {
               placeholderTextColor={colors.faint}
               style={styles.input}
               multiline
+              // the database's own limit
+              maxLength={10000}
               editable={!blockedByTeacher}
             />
           </View>
@@ -863,6 +989,27 @@ export default function Chat() {
       </KeyboardAvoidingView>
 
       {recorderOpen && <VoiceRecorder onClose={() => setRecorderOpen(false)} onSend={(uri) => sendVoice(uri)} />}
+
+      {!!reporting && (
+        <ReasonSheet
+          title={t("Mesajı Bildir")}
+          text={t("Bu mesajı ARMUS ekibine neden bildiriyorsun?")}
+          reasons={MESSAGE_REPORT_REASONS}
+          confirmLabel={t("Bildir")}
+          onConfirm={(reason, note) => sendReport(reporting, reason, note)}
+          onClose={() => setReporting(null)}
+        />
+      )}
+      {blockOpen && (
+        <ReasonSheet
+          title={t("Öğrenciyi Engelle")}
+          text={t("Engellersen bu öğrenci seninle yeni bir ders rezervasyonu yapamaz, sana mesaj gönderemez ve aranızdaki henüz başlamamış dersler otomatik iptal edilip kendisine ders hakkı olarak geri verilir.")}
+          reasons={BLOCK_REASONS}
+          confirmLabel={t("Engelle")}
+          onConfirm={confirmBlock}
+          onClose={() => setBlockOpen(false)}
+        />
+      )}
 
       {!!toast && (
         <View pointerEvents="none" style={[styles.toast, { bottom: composerHeight + Math.max(insets.bottom, 12) + 16 }]}>
@@ -915,6 +1062,20 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     flexGrow: 1,
   },
+  // floats just above the message box, over the list
+  newBelowRow: { height: 0, alignItems: 'center', zIndex: 3 },
+  newBelow: {
+    position: 'absolute',
+    bottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    backgroundColor: colors.petrol,
+  },
+  newBelowText: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: colors.onRed },
   // a bubble with its reactions under it
   row: {
     marginBottom: 10,

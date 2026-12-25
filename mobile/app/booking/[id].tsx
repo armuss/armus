@@ -539,20 +539,20 @@ export default function Booking() {
             if (status === 'failed') {
               setPhase('picking');
               failure();
-              setError(t("Ödeme tamamlanmadı ya da iptal edildi. Rezervasyon oluşturulmadı — istersen tekrar deneyebilirsin."));
+              setError(t("Ödeme tamamlanmadı ya da iptal edildi. Rezervasyon oluşturulmadı, istersen tekrar deneyebilirsin."));
             } else if (status === 'slot_taken') {
               setPhase('picking');
               setSelectedTime(null);
               refreshBusyTimes();
               setError(
-                t("Bu saati sen ödemeni tamamlarken başka bir öğrenci aldı. Ödemen bir ders hakkına çevrildi — aşağıdan başka bir saat seçebilirsin.")
+                t("Bu saati sen ödemeni tamamlarken başka bir öğrenci aldı. Ödemen bir ders hakkına çevrildi, aşağıdan başka bir saat seçebilirsin.")
               );
             } else if (status === 'time_passed') {
               setPhase('picking');
               setSelectedTime(null);
               refreshBusyTimes();
               setError(
-                t("Ödemen tamamlanana kadar seçtiğin ders saati geçti. Ödemen bir ders hakkına çevrildi — aşağıdan başka bir saat seçebilirsin.")
+                t("Ödemen tamamlanana kadar seçtiğin ders saati geçti. Ödemen bir ders hakkına çevrildi, aşağıdan başka bir saat seçebilirsin.")
               );
             } else if (status === 'error') {
               setPhase('error');

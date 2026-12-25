@@ -102,7 +102,7 @@ export default function AttendanceFlow({ booking, studentId, lessonStarted = tru
     return (
       <View style={styles.wrap}>
         <Text style={styles.text}>
-          {t("Bildirim gönderilemedi. Ders bitiminden sonraki 24 saat içinde ve sadece bir kez bildirim yapılabilir - lütfen tekrar dene.")}</Text>
+          {t("Bildirim gönderilemedi. Ders bitiminden sonraki 24 saat içinde ve sadece bir kez bildirim yapılabilir; lütfen tekrar dene.")}</Text>
         <View style={styles.actions}>
           <View style={styles.flex}>{back}</View>
           <View style={styles.flex}>

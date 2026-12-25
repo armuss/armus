@@ -147,7 +147,12 @@ export default function Students() {
     const id = blockTarget.id;
     setBlocked((prev) => new Set(prev).add(id));
     setBlockTarget(null);
-    if (result.cancelledCount > 0) {
+    if (result.failedCount > 0) {
+      Alert.alert(
+        t("Öğrenci engellendi"),
+        t("Aranızdaki bazı dersler iptal edilemedi. Ders listesinden kendin iptal et.")
+      );
+    } else if (result.cancelledCount > 0) {
       Alert.alert(
         t("Öğrenci engellendi"),
         t("Bu öğrenciyle aranızdaki {0} ders otomatik iptal edildi ve kendisine ders hakkı olarak geri verildi.", result.cancelledCount)
@@ -218,7 +223,7 @@ export default function Students() {
             </Pressable>
           )}
           ListEmptyComponent={
-            <Text style={styles.empty}>{t("Henüz bir rezervasyonun yok — öğrencilerin burada listelenecek.")}</Text>
+            <Text style={styles.empty}>{t("Henüz bir rezervasyonun yok. Öğrencilerin burada listelenecek.")}</Text>
           }
         />
       )}

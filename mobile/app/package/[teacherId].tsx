@@ -261,7 +261,7 @@ export default function PackageOffer() {
         </View>
         <Text style={styles.successTitle}>{t("Paketin hazır!")}</Text>
         <Text style={styles.successSubtitle}>
-          {t("{0} ders hakkın {1} için tanımlandı — istediğin zaman rezervasyon yapabilirsin.", selected?.totalLessons, shortDisplayName(teacher.name))}</Text>
+          {t("{0} ders hakkın {1} için tanımlandı. İstediğin zaman rezervasyon yapabilirsin.", selected?.totalLessons, shortDisplayName(teacher.name))}</Text>
         <View style={{ width: '100%', marginTop: 28 }}>
           <Button label={t("Derslerime Git")} onPress={close} />
         </View>
@@ -373,7 +373,7 @@ export default function PackageOffer() {
         </View>
         <Text style={styles.heroTitle}>{t("Gelişimin burada başlıyor!")}</Text>
         <Text style={styles.subtitle}>
-          {t("{0} ile haftalık ders paketini seç. Fiyatlar 50 dakikalık standart dersi kapsar — tüm ders hakların istediğin zaman kullanılabilir, otomatik yenilenmez.", shortDisplayName(teacher.name))}</Text>
+          {t("{0} ile haftalık ders paketini seç. Fiyatlar 50 dakikalık standart dersi kapsar; tüm ders hakların istediğin zaman kullanılabilir, otomatik yenilenmez.", shortDisplayName(teacher.name))}</Text>
       </View>
 
         {options.map((option) => (

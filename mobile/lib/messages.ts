@@ -320,12 +320,18 @@ export async function markMessagesRead(conversationId: string, myUserId: string)
 // filter DELETE events by conversation and only sends the id, so the
 // caller just drops that id if it has it. Returns the channel so the
 // caller can supabase.removeChannel(channel) when leaving the thread.
+// onUpdate's hasBody: false when the event came without the text (the
+// database leaves a long text that didn't change out of it) - keep the old
+// one. onRejoin: the connection dropped and is back; what was written
+// meanwhile isn't sent again, so read the conversation once more.
 export function subscribeToMessages(
   conversationId: string,
   onInsert: (message: Message) => void,
-  onUpdate?: (message: Message) => void,
-  onRemove?: (messageId: string) => void
+  onUpdate?: (message: Message, hasBody: boolean) => void,
+  onRemove?: (messageId: string) => void,
+  onRejoin?: () => void
 ): RealtimeChannel {
+  let joined = false;
   const filter = `conversation_id=eq.${conversationId}`;
   return supabase
     .channel(uniqueTopic(`messages-${conversationId}`))
@@ -333,13 +339,60 @@ export function subscribeToMessages(
       onInsert(mapMessageRow(payload.new))
     )
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter }, (payload) =>
-      onUpdate?.(mapMessageRow(payload.new))
+      onUpdate?.(mapMessageRow(payload.new), 'body' in payload.new)
     )
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, (payload) => {
       const removedId = (payload.old as { id?: string } | null)?.id;
       if (removedId) onRemove?.(removedId);
     })
-    .subscribe();
+    .subscribe((status) => {
+      if (status !== 'SUBSCRIBED') return;
+      if (joined) onRejoin?.();
+      joined = true;
+    });
+}
+
+// Any new message for this person, in whatever conversation (RLS lets only
+// their own through) - the Mesajlar tab reads its list again on each.
+export function subscribeToAllMessages(onMessage: () => void): RealtimeChannel {
+  let joined = false;
+  return supabase
+    .channel(uniqueTopic('messages-all'))
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => onMessage())
+    .subscribe((status) => {
+      if (status !== 'SUBSCRIBED') return;
+      if (joined) onMessage();
+      joined = true;
+    });
+}
+
+// "Bildir" on the other person's message (message_reports, migration_102.sql),
+// with the website's reasons (mesajlar.html). It goes to the ARMUS team.
+export type MessageReportReason = 'harassment' | 'spam' | 'other';
+export const MESSAGE_REPORT_REASONS: { value: MessageReportReason; label: string }[] = [
+  { value: 'harassment', label: 'Taciz / uygunsuz davranış' },
+  { value: 'spam', label: 'Spam / istenmeyen içerik' },
+  { value: 'other', label: 'Diğer' },
+];
+
+export async function reportMessage(
+  message: Message,
+  conversationId: string,
+  reporterId: string,
+  reason: MessageReportReason,
+  note: string
+): Promise<'ok' | 'already' | 'failed'> {
+  const row: Record<string, unknown> = {
+    message_id: message.id,
+    conversation_id: conversationId,
+    reporter_id: reporterId,
+    reported_user_id: message.senderId,
+    reason,
+  };
+  if (note) row.note = note;
+  const { error } = await supabase.from('message_reports').insert(row);
+  if (!error) return 'ok';
+  return error.code === '23505' ? 'already' : 'failed';
 }
 
 // Whether the current user already has a confirmed (non-cancelled) booking

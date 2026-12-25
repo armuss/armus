@@ -94,8 +94,13 @@ export type PendingFile = {
 // the website's limits (mesajlar.html): photo 8MB, video 25MB; a PDF 10MB
 export const FILE_LIMIT_MB = { image: 8, video: 25, file: 10 } as const;
 
-/** the limit in MB when the file is over it, else null */
+/**
+ * the limit in MB when the file is over it, else null. A photo is made
+ * smaller before it's sent (photoAsJpeg), so its own size doesn't count: a
+ * 48 MP camera's photos were all refused.
+ */
 export function overLimit(f: PendingFile): number | null {
+  if (f.kind === 'image') return null;
   const limit = FILE_LIMIT_MB[f.kind];
   return f.size && f.size > limit * 1024 * 1024 ? limit : null;
 }

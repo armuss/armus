@@ -380,8 +380,8 @@ export const HELP_FAQ: HelpFaqGroup[] = [
      "en": "What should I do if I get an inappropriate or spam message?"
     },
     "a": {
-     "tr": "Mesajlaşma ekranında, karşı tarafın her mesajının yanındaki bayrak ikonuna basarak o mesajı taciz veya spam olarak ARMUS ekibine bildirebilirsin. Hemen iletişimi tamamen kesmek istersen, panelindeki \"Engelle\" butonunu da kullanabilirsin; bildirme ve engelleme birbirinden bağımsız iki ayrı işlemdir.",
-     "en": "On the messages screen, click the flag icon next to any message from the other person to report it to the ARMUS team as harassment or spam. If you want to cut off contact right away, you can also use the \"Block\" button on your dashboard; reporting and blocking are two separate, independent actions."
+     "tr": "Mesajlaşma ekranında, karşı tarafın her mesajının yanındaki bayrak ikonuna basarak (uygulamada mesaja basılı tutup \"Bildir\"i seçerek) o mesajı taciz veya spam olarak ARMUS ekibine bildirebilirsin. Öğretmensen ve iletişimi hemen kesmek istersen, panelindeki ya da sohbetin üstündeki \"Engelle\" butonunu da kullanabilirsin; bildirme ve engelleme birbirinden bağımsız iki ayrı işlemdir.",
+     "en": "On the messages screen, click the flag icon next to any message from the other person (in the app, press and hold the message and choose \"Report\") to report it to the ARMUS team as harassment or spam. If you want to cut off contact right away, teachers can also use the \"Block\" button on their dashboard or at the top of the chat; reporting and blocking are two separate, independent actions."
     }
    },
    {

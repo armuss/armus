@@ -548,7 +548,7 @@ export default function Class() {
       <Gate
         icon="time-outline"
         title={t("Henüz erken")}
-        subtitle={t("{0} ile {1}, {2} — {3} sonra katılabileceksin.", otherName, when.dateLabel, when.timeRange, formatMinutes(minutesUntil))}
+        subtitle={t("{0} ile {1}, {2}. {3} sonra katılabileceksin.", otherName, when.dateLabel, when.timeRange, formatMinutes(minutesUntil))}
         buttonLabel={t("Derslerime dön")}
         onPress={() => goBackToLessons()}
       />

@@ -561,7 +561,7 @@ export default function GoalQuiz() {
             <>
               <Illustration />
               <Text style={styles.title} onLayout={growBand}>{t("İleride başka bir dil öğrenmeyi düşünür müsün?")}</Text>
-              <Text style={styles.subtitle} onLayout={growBand}>{t("Bu tamamen opsiyonel - şu an sadece ilgini not ediyoruz.")}</Text>
+              <Text style={styles.subtitle} onLayout={growBand}>{t("Bu tamamen opsiyonel; şu an sadece ilgini not ediyoruz.")}</Text>
               <View style={styles.chipRow}>
                 {(showAllFutureSubjects ? FUTURE_SUBJECT_OPTIONS_ALL : FUTURE_SUBJECT_OPTIONS_BASE).map((o) => (
                   <Chip

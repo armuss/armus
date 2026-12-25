@@ -74,7 +74,7 @@ export default function TeacherAttendanceBanner({ reloadKey }: { reloadKey?: num
   const sub = profile.is_banned
     ? t("Detaylar için tıkla")
     : hasOpenReport
-      ? t("Bir öğrenci bir şey bildirdi - açıklamak için tıkla")
+      ? t("Bir öğrenci bir şey bildirdi, açıklamak için tıkla")
       : t("Detaylar için tıkla");
 
   async function sendExplanation() {
@@ -245,12 +245,12 @@ function Details({
     const requiresAck = !!profile.trial_unhide_requires_ack;
     return (
       <>
-        <Text style={styles.title}>{t("Profilin yeni öğrencilerden gizli (Deneme Dersi) — Seviye {0}/5", tier)}</Text>
+        <Text style={styles.title}>{t("Profilin yeni öğrencilerden gizli (Deneme Dersi), Seviye {0}/5", tier)}</Text>
         <Text style={styles.text}>
-          {t("Bu, doğrulanmış {0}. deneme dersine gelmeme bildirimin. Her tekrar, profilinin yeni öğrencilerden daha uzun süre gizlenmesine yol açar - mevcut öğrencilerin seni görmeye devam eder.", profile.trial_noshow_count || tier)}</Text>
+          {t("Bu, doğrulanmış {0}. deneme dersine gelmeme bildirimin. Her tekrar, profilinin yeni öğrencilerden daha uzun süre gizlenmesine yol açar; mevcut öğrencilerin seni görmeye devam eder.", profile.trial_noshow_count || tier)}</Text>
         {!eligible ? (
           <Text style={styles.rules}>
-            {eligibleAt ? eligibleAt.toLocaleDateString(getLocale()) : ''} {t(" tarihinden sonra profilini tekrar görünür yapabilirsin.")}</Text>
+            {eligibleAt ? t("{0} tarihinden sonra profilini tekrar görünür yapabilirsin.", eligibleAt.toLocaleDateString(getLocale())) : ''}</Text>
         ) : (
           <>
             {requiresAck && (
@@ -276,7 +276,7 @@ function Details({
       <>
         <Text style={styles.title}>{t("Profilin yeni öğrencilerden gizli")}</Text>
         <Text style={styles.text}>
-          {t("Hakkındaki bir {0} bildirimi ekibimiz tarafından doğrulandı. Bu yüzden profilin yeni öğrencilerin aramasından gizli - mevcut öğrencilerin seni görmeye ve ders almaya devam ediyor. Bu gizlilik ekibimiz kaldırana kadar sürer; itiraz etmek ya da durumu konuşmak istersen bize ulaş.", penaltyType)}</Text>
+          {t("Hakkındaki bir {0} bildirimi ekibimiz tarafından doğrulandı. Bu yüzden profilin yeni öğrencilerin aramasından gizli; mevcut öğrencilerin seni görmeye ve ders almaya devam ediyor. Bu gizlilik ekibimiz kaldırana kadar sürer; itiraz etmek ya da durumu konuşmak istersen bize ulaş.", penaltyType)}</Text>
         <Text style={styles.rules}>{t(ATTENDANCE_RULES_TEXT)}</Text>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>{contact}</View>

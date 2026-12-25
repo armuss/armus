@@ -26,15 +26,16 @@ export async function getBlockedStudents(teacherId: string): Promise<Set<string>
 
 // Every still-confirmed lesson of this pair that hasn't started yet goes
 // through cancel-booking one by one (the same credit-back as a teacher's
-// own cancel). Returns how many were cancelled.
-async function cancelFutureLessonsForBlock(teacherId: string, studentId: string): Promise<number> {
+// own cancel). failedCount: lessons still booked because cancelling them
+// didn't work.
+async function cancelFutureLessonsForBlock(teacherId: string, studentId: string): Promise<{ cancelledCount: number; failedCount: number }> {
   const { data, error } = await supabase
     .from('bookings')
     .select('id, lesson_date, lesson_time, teacher_timezone')
     .eq('teacher_id', teacherId)
     .eq('student_id', studentId)
     .eq('status', 'confirmed');
-  if (error || !data) return 0;
+  if (error || !data) return { cancelledCount: 0, failedCount: 1 };
   const now = new Date();
   const futureIds = data
     .filter((b: any) => lessonWindow({ date: b.lesson_date, time: b.lesson_time, teacherTimezone: b.teacher_timezone }).start > now)
@@ -44,7 +45,7 @@ async function cancelFutureLessonsForBlock(teacherId: string, studentId: string)
     const result = await cancelBooking(id);
     if (result.ok) cancelled++;
   }
-  return cancelled;
+  return { cancelledCount: cancelled, failedCount: futureIds.length - cancelled };
 }
 
 export async function blockStudent(
@@ -52,12 +53,13 @@ export async function blockStudent(
   studentId: string,
   reason: BlockReason,
   note?: string
-): Promise<{ ok: boolean; cancelledCount: number }> {
+): Promise<{ ok: boolean; cancelledCount: number; failedCount: number; isAdmin?: boolean }> {
   const row: Record<string, unknown> = { teacher_id: teacherId, student_id: studentId, reason };
   if (reason === 'other' && note) row.reason_note = note;
   const { error } = await supabase.from('blocked_students').insert(row);
-  if (error) return { ok: false, cancelledCount: 0 };
-  return { ok: true, cancelledCount: await cancelFutureLessonsForBlock(teacherId, studentId) };
+  // isAdmin: the ARMUS team can't be blocked (migration_145.sql)
+  if (error) return { ok: false, cancelledCount: 0, failedCount: 0, isAdmin: error.message.includes('cannot_block_admin') };
+  return { ok: true, ...(await cancelFutureLessonsForBlock(teacherId, studentId)) };
 }
 
 export async function unblockStudent(teacherId: string, studentId: string): Promise<boolean> {

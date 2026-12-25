@@ -8,7 +8,8 @@ import { ScrollBand } from '../../components/Band';
 import Button from '../../components/Button';
 import { useAuth } from '../../lib/auth';
 import { capitalizeName, shortDisplayName } from '../../lib/displayName';
-import { getConversations, type Conversation } from '../../lib/messages';
+import { getConversations, subscribeToAllMessages, type Conversation } from '../../lib/messages';
+import { supabase } from '../../lib/supabase';
 import { colors, fonts, radius } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
 
@@ -26,6 +27,7 @@ export default function Messages() {
   // student<->teacher) - so their full name never shows, only "Ahmet Y.".
   const displayName = (name: string) => (profile?.role === 'student' ? shortDisplayName(name) : capitalizeName(name));
 
+  const userId = profile?.id;
   const load = useCallback(async () => {
     if (!profile) return;
     const data = await getConversations(profile.id);
@@ -45,10 +47,13 @@ export default function Messages() {
     useCallback(() => {
       focused.current = true;
       load();
+      // a message that comes in while the list is open
+      const channel = userId ? subscribeToAllMessages(load) : null;
       return () => {
         focused.current = false;
+        if (channel) supabase.removeChannel(channel);
       };
-    }, [load])
+    }, [load, userId])
   );
 
   // new messages that came in while the app was in the background show

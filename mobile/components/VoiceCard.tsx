@@ -26,6 +26,11 @@ const INK = '#141416';
 // whichever card is playing, so starting another one pauses it
 let pauseActive: (() => void) | null = null;
 
+/** stops the voice message that's playing, if any */
+export function pauseVoice() {
+  pauseActive?.();
+}
+
 type Status = { playing: boolean; currentTime: number; duration: number };
 
 export default function VoiceCard({ id, url, mine }: { id: string; url: string; mine: boolean }) {

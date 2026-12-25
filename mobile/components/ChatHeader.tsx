@@ -59,6 +59,7 @@ export default function ChatHeader({
   name,
   photo,
   teacher,
+  action,
   compact,
   onBack,
 }: {
@@ -72,6 +73,8 @@ export default function ChatHeader({
     onBook: () => void;
     onLessons: () => void;
   } | null;
+  /** a small button at the right of the thin bar (a teacher's "Engelle") */
+  action?: { label: string; onPress: () => void } | null;
   compact: boolean;
   onBack: () => void;
 }) {
@@ -183,7 +186,7 @@ export default function ChatHeader({
       {/* the thin bar */}
       <Animated.View
         pointerEvents={folded ? 'box-none' : 'none'}
-        style={[styles.mini, teacher ? { opacity: shrink.interpolate({ inputRange: [0.55, 1], outputRange: [0, 1], extrapolate: 'clamp' }) } : null]}
+        style={[styles.mini, styles.miniRow, teacher ? { opacity: shrink.interpolate({ inputRange: [0.55, 1], outputRange: [0, 1], extrapolate: 'clamp' }) } : null]}
       >
         <Pressable
           onPress={teacher?.onProfile}
@@ -205,6 +208,13 @@ export default function ChatHeader({
           </View>
           {!!teacher && <Ionicons name="chevron-forward" size={17} color="rgba(255,255,255,0.7)" />}
         </Pressable>
+        {!!action && (
+          <Pressable onPress={action.onPress} hitSlop={8} style={({ pressed }) => [styles.action, pressed && { opacity: 0.8 }]} accessibilityRole="button">
+            <Text style={styles.actionText} numberOfLines={1} maxFontSizeMultiplier={FONT_CAP}>
+              {action.label}
+            </Text>
+          </Pressable>
+        )}
       </Animated.View>
     </View>
   );
@@ -253,7 +263,10 @@ const styles = StyleSheet.create({
   pillPressed: { transform: [{ scale: 0.96 }], backgroundColor: colors.champagne },
   pillText: { fontFamily: fonts.tightSemibold, fontSize: 13.5, color: BAND, flexShrink: 1 },
   mini: { position: 'absolute', left: 60, right: 16, top: 8, height: 40, justifyContent: 'center' },
-  miniWho: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'flex-start', maxWidth: '100%' },
+  miniRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  miniWho: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
+  action: { flexShrink: 0, height: 32, paddingHorizontal: 12, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' },
+  actionText: { fontFamily: fonts.bodySemibold, fontSize: 13, color: '#ffffff' },
   miniName: { fontFamily: fonts.tight, fontSize: 17, letterSpacing: -0.3, color: '#ffffff' },
   miniSub: { fontFamily: fonts.body, fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 1 },
   fallback: { backgroundColor: colors.champagne, alignItems: 'center', justifyContent: 'center' },

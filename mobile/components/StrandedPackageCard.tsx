@@ -126,7 +126,7 @@ export default function StrandedPackageCard({ pkg, onDone }: { pkg: StrandedPack
         </Pressable>
       </View>
       {!pkg.refundable && (
-        <Text style={styles.text}>{t("Bu paketin iadesi otomatik yapılamıyor - iade istersen destek ekibimize yaz.")}</Text>
+        <Text style={styles.text}>{t("Bu paketin iadesi otomatik yapılamıyor. İade istersen destek ekibimize yaz.")}</Text>
       )}
       {!!error && <Text style={styles.error}>{error}</Text>}
 
@@ -255,7 +255,7 @@ export function StuckCreditsCard({ group, onDone }: { group: StuckCredits; onDon
       <Text style={styles.text}>
         {t("Bu öğretmenle {0} ders hakkın var ({1}). Bu haklar başka bir öğretmenle deneme dersi için kullanılabilir.", group.lessons, formatMoney(group.totalValue))}{' '}
         {!group.refundable
-          ? t("Bu paketin iadesi otomatik yapılamıyor - iade istersen destek ekibimize yaz.")
+          ? t("Bu paketin iadesi otomatik yapılamıyor. İade istersen destek ekibimize yaz.")
           : refundableNow
             ? t("İstersen ödediğin tutarı kartına iade ettirebilirsin.")
             : t("{0} tarihinden itibaren istersen ödediğin tutarı kartına iade ettirebilirsin.", formatDay(group.refundableFrom))}

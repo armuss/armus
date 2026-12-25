@@ -853,7 +853,7 @@ export default function Lessons() {
                   <Ionicons name="close-circle-outline" size={20} color={colors.error} />
                   <Text style={[styles.sheetRowText, { color: colors.error }]}>{t("Dersi iptal et")}</Text>
                 </Pressable>
-                {sheetMoveLimit && <Text style={styles.sheetHint}>{t("Bu ders 2 kez taşındı - bir ders en fazla 2 kez taşınabilir.")}</Text>}
+                {sheetMoveLimit && <Text style={styles.sheetHint}>{t("Bu ders 2 kez taşındı; bir ders en fazla 2 kez taşınabilir.")}</Text>}
                 <Text style={styles.sheetHint}>
                   {!sheetLate
                     ? t("Derse 12 saatten fazla var: iptal edersen ders bakiyene geri eklenir. Saati değiştirirsen ders hemen yeni saate taşınır.")
@@ -915,7 +915,7 @@ export default function Lessons() {
           note={
             picker.late
               ? t("Derse 12 saatten az kaldı: seçtiğin saat öğretmenin onayına gönderilir. Ders başlayana kadar onaylamazsa ders eski saatinde kalır.")
-              : t("Dersin hemen yeni saate taşınır - ücret değişmez, öğretmenine e-posta ile haber verilir.")
+              : t("Dersin hemen yeni saate taşınır. Ücret değişmez, öğretmenine e-posta ile haber verilir.")
           }
           confirmLabel={picker.late ? t("Öğretmene İstek Gönder") : t("Dersi Bu Saate Taşı")}
           submitting={submittingMove}

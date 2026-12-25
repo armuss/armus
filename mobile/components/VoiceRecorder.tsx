@@ -50,7 +50,7 @@ const RECORDING: RecordingOptions = {
   isMeteringEnabled: true,
 };
 
-type Phase = 'starting' | 'denied' | 'recording' | 'preview' | 'sending';
+type Phase = 'starting' | 'denied' | 'short' | 'recording' | 'preview' | 'sending';
 
 export default function VoiceRecorder({
   onClose,
@@ -162,8 +162,10 @@ export default function VoiceRecorder({
     await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
     const uri = recorder.uri;
     if (!uri || seconds < 1) {
+      // it closed at once with the message on screen for a blink, and
+      // looked sent
       setError(t("Kayıt çok kısaydı, tekrar dene."));
-      leave();
+      setPhase('short');
       return null;
     }
     recorded.current = { uri, seconds };
@@ -194,6 +196,8 @@ export default function VoiceRecorder({
   }
 
   async function discard() {
+    // Android's back button: the message is already on its way
+    if (phase === 'sending') return;
     player.pause();
     if (recorder.isRecording) {
       try {
@@ -228,7 +232,9 @@ export default function VoiceRecorder({
   const playedTo = !recording && playback.duration > 0 ? Math.round((playback.currentTime / playback.duration) * strip.length) : -1;
 
   const label =
-    phase === 'denied'
+    phase === 'short'
+      ? t("Sesli mesaj")
+      : phase === 'denied'
       ? t("Sesli mesaj için mikrofon izni gerekiyor.")
       : phase === 'preview'
         ? t("Önizleme")
@@ -251,12 +257,14 @@ export default function VoiceRecorder({
           <Text style={styles.statusText}>{label}</Text>
         </View>
 
-        {phase === 'denied' ? (
+        {phase === 'denied' || phase === 'short' ? (
           <View style={styles.denied}>
             {!!error && <Text style={styles.error}>{error}</Text>}
-            <Pressable onPress={() => Linking.openSettings().catch(() => {})} style={styles.settingsBtn} accessibilityRole="button">
-              <Text style={styles.settingsText}>{t("Ayarları aç")}</Text>
-            </Pressable>
+            {phase === 'denied' && (
+              <Pressable onPress={() => Linking.openSettings().catch(() => {})} style={styles.settingsBtn} accessibilityRole="button">
+                <Text style={styles.settingsText}>{t("Ayarları aç")}</Text>
+              </Pressable>
+            )}
             <Pressable onPress={leave} style={styles.closeBtn} accessibilityRole="button">
               <Text style={styles.closeText}>{t("Kapat")}</Text>
             </Pressable>
