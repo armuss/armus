@@ -9,7 +9,7 @@ import SimpleHeader from '../components/SimpleHeader';
 import { useTeacherActions } from '../components/TeacherActions';
 import TeacherCard from '../components/TeacherCard';
 import { getFavorites, setFavorite } from '../lib/favorites';
-import { loadMarketplaceTeachers } from '../lib/teachers';
+import { isTeacherOnline, loadMarketplaceTeachers } from '../lib/teachers';
 import type { Teacher } from '../lib/teachers-data';
 import { colors, fonts, radius } from '../lib/theme';
 import { useT } from '../lib/i18n';
@@ -88,6 +88,7 @@ export default function Favorites() {
             renderItem={({ item }) => (
               <TeacherCard
                 teacher={item}
+                online={isTeacherOnline(item)}
                 onPress={() => router.push(`/teacher/${item.id}`)}
                 isFavorite
                 onToggleFavorite={() => unfavorite(item.id)}

@@ -20,6 +20,7 @@ import {
   lessonTypeLabel,
   lessonWindow,
   localDateKey,
+  moveToZone,
   rescheduleBooking,
   respondReschedule,
   teacherCancelsThisMonth,
@@ -30,7 +31,7 @@ import {
 } from '../lib/bookings';
 import { formatMoney } from '../lib/credits';
 import { confirmAsync, notify } from '../lib/dialogs';
-import { getTeacherCredits, getWithdrawalRequests, summarizeEarnings, type EarningsSummary } from '../lib/earnings';
+import { fetchTeacherCredits, fetchWithdrawalRequests, summarizeEarnings, type EarningsSummary } from '../lib/earnings';
 import { capitalizeName } from '../lib/displayName';
 import { colors, fonts, radius } from '../lib/theme';
 import Band, { ScrollBand, useBandFit } from './Band';
@@ -38,6 +39,7 @@ import ReschedulePicker from './ReschedulePicker';
 import TeacherAttendanceBanner from './TeacherAttendanceBanner';
 import TeacherStatusGate, { teacherGate } from './TeacherStatusGate';
 import { useT } from '../lib/i18n';
+import { useFocusReload } from '../lib/useFocusReload';
 
 const LIMIT_MESSAGE =
   'Bu ay 3 ders iptal hakkını kullandın. Dersin saatini değiştirmek için öğrencine "Saat Öner" ile yeni bir saat önerebilirsin; gerçekten acil bir durumsa destek ekibimize yaz.';
@@ -90,8 +92,8 @@ function ApprovedTeacherHome() {
     setReloadKey((k) => k + 1);
     const [data, credits, withdrawals, blockedIds] = await Promise.all([
       getAllBookingsForTeacher(profile.id),
-      getTeacherCredits(profile.id),
-      getWithdrawalRequests(profile.id),
+      fetchTeacherCredits(profile.id),
+      fetchWithdrawalRequests(profile.id),
       getBlockedStudents(profile.id),
     ]);
     setLoadFailed(!data);
@@ -107,16 +109,14 @@ function ApprovedTeacherHome() {
     setProposalCounts(countsData);
     setBlocked(blockedIds);
     setBookings(data);
-    setEarnings(summarizeEarnings(data, credits, withdrawals, timeZone));
+    // one of them unread: the sum would be wrong (money already asked for
+    // shown as withdrawable), so the last good one stays, or none
+    if (credits && withdrawals) setEarnings(summarizeEarnings(data, credits, withdrawals, timeZone));
     setLoading(false);
     setRefreshing(false);
   }, [profile, timeZone]);
 
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load])
-  );
+  useFocusReload(load);
 
   // The join button, "tamamlandı" and the cancel / propose buttons all
   // depend on the clock: redraw every minute while the tab is open, like
@@ -371,9 +371,12 @@ function ApprovedTeacherHome() {
         <ReschedulePicker
           visible
           teacher={null}
-          timeZone={proposing.teacherTimezone || timeZone}
-          busyTimes={active.map((b) => ({ date: b.date, time: b.time }))}
+          bookedZone={proposing.teacherTimezone || timeZone}
+          teacherZone={timeZone}
+          // a lesson booked before a trip has its own zone
+          busyTimes={active.map((b) => ({ ...moveToZone(b.date, b.time, b.teacherTimezone, timeZone), minutes: b.durationMinutes }))}
           current={{ date: proposing.date, time: proposing.time }}
+          minutes={proposing.durationMinutes}
           title={t("Öğrencine yeni bir saat öner")}
           note={t("Öğrencin onaylarsa ders yeni saate taşınır. Ders başlayana kadar onaylamazsa ders eski saatinde kalır. Saat önermek iptal hakkından düşmez. Bir ders için en fazla 2 kez saat önerebilirsin (kalan: {0}).", MAX_TEACHER_PROPOSALS - (proposalCounts[proposing.id]?.teacherProposals || 0))}
           confirmLabel={t("Bu Saati Öner")}

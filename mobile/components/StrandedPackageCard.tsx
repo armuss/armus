@@ -13,7 +13,7 @@ import {
 } from '../lib/credits';
 import { confirmAsync, notify } from '../lib/dialogs';
 import { shortDisplayName } from '../lib/displayName';
-import { getMarketplaceTeachers } from '../lib/teachers';
+import { loadMarketplaceTeachers } from '../lib/teachers';
 import type { Teacher } from '../lib/teachers-data';
 import { colors, fonts, radius } from '../lib/theme';
 import Button from './Button';
@@ -30,6 +30,7 @@ export default function StrandedPackageCard({ pkg, onDone }: { pkg: StrandedPack
   const [result, setResult] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [teachers, setTeachers] = useState<Teacher[] | null>(null);
+  const [listFailed, setListFailed] = useState(false);
   const [chosen, setChosen] = useState<Teacher | null>(null);
 
   const perLesson = pkg.lessons ? pkg.totalValue / pkg.lessons : 0;
@@ -61,7 +62,13 @@ export default function StrandedPackageCard({ pkg, onDone }: { pkg: StrandedPack
     setPickerOpen(true);
     setChosen(null);
     if (!teachers) {
-      const list = await getMarketplaceTeachers();
+      setListFailed(false);
+      const { teachers: list, complete } = await loadMarketplaceTeachers();
+      // not kept: an empty list stayed for good after one failed load
+      if (!complete) {
+        setListFailed(true);
+        return;
+      }
       // demo teachers can't take a moved package - only real accounts
       setTeachers(list.filter((t) => t.isRegistered && t.id !== pkg.teacherId && Number(t.price) > 0));
     }
@@ -128,7 +135,11 @@ export default function StrandedPackageCard({ pkg, onDone }: { pkg: StrandedPack
           <View style={styles.sheet}>
             <Text style={styles.sheetTitle}>{t("Paketini hangi öğretmenle kullanmak istersin?")}</Text>
             <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 8 }}>
-              {teachers === null ? (
+              {listFailed ? (
+                <Pressable onPress={openPicker}>
+                  <Text style={styles.text}>{t("Öğretmenler yüklenemedi. Tekrar dene.")}</Text>
+                </Pressable>
+              ) : teachers === null ? (
                 <Text style={styles.text}>{t("Yükleniyor…")}</Text>
               ) : teachers.length === 0 ? (
                 <Text style={styles.text}>{t("Şu anda listelenecek öğretmen yok.")}</Text>

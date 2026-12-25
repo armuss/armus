@@ -209,6 +209,7 @@ const ARMUS_I18N_EN = {
   "teacherDash.notice12": "12 hours",
   "teacherDash.notice24": "24 hours",
   "captcha.failed": "The security check didn't go through. Please try again.",
+  "teacherDash.availabilityChangedElsewhere": "You changed your schedule in the app or on another device after opening this page. Saving this one removes the changes made there. Save anyway?",
   "messages.cannotBlockTeam": "The ARMUS team can't be blocked.",
   "messages.fileNameBlocked": "The document wasn't sent: its name has a phone number, an email address or another contact detail. Rename it and try again.",
   "admin.logDbInsert": "Direct addition (database)",

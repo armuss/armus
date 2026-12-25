@@ -23,7 +23,7 @@ import {
   rememberCheckout,
   type CreatePaymentParams,
 } from '../../lib/payments';
-import { findMarketplaceTeacher } from '../../lib/teachers';
+import { loadMarketplaceTeacher } from '../../lib/teachers';
 import type { Teacher } from '../../lib/teachers-data';
 import { colors, fonts, radius } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
@@ -59,6 +59,8 @@ export default function PackageOffer() {
   const { profile } = useAuth();
   const [teacher, setTeacher] = useState<Teacher | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState<Phase>('options');
   const [selected, setSelected] = useState<PackageOption | null>(null);
   const [phone, setPhone] = useState('');
@@ -79,16 +81,17 @@ export default function PackageOffer() {
 
   useEffect(() => {
     let active = true;
-    findMarketplaceTeacher(teacherId).then((t) => {
+    loadMarketplaceTeacher(teacherId).then((t) => {
       if (active) {
-        setTeacher(t);
+        setLoadFailed(t === 'error');
+        setTeacher(t === 'error' ? null : t);
         setLoading(false);
       }
     });
     return () => {
       active = false;
     };
-  }, [teacherId]);
+  }, [teacherId, attempt]);
 
   function close() {
     router.replace('/(tabs)/lessons');
@@ -187,7 +190,24 @@ export default function PackageOffer() {
   if (!teacher) {
     return (
       <SafeAreaView style={styles.screen}>
-        <Text style={styles.notFound}>{t("Öğretmen bulunamadı.")}</Text>
+        {/* a student lands here right after paying for a trial: say it's
+            booked even when the teacher can't be shown */}
+        {!!bookedDate && !!bookedTime && <Text style={styles.notFound}>{t("Deneme dersin ayrıldı. Derslerim sayfasında görebilirsin.")}</Text>}
+        <Text style={styles.notFound}>
+          {loadFailed ? t("Öğretmen yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.") : t("Öğretmen bulunamadı.")}
+        </Text>
+        <View style={{ paddingHorizontal: 32, marginTop: 24, gap: 12 }}>
+          {loadFailed && (
+            <Button
+              label={t("Tekrar dene")}
+              onPress={() => {
+                setLoading(true);
+                setAttempt((n) => n + 1);
+              }}
+            />
+          )}
+          <Button label={t("Derslerime dön")} variant="outline" onPress={close} />
+        </View>
       </SafeAreaView>
     );
   }

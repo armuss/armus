@@ -159,8 +159,8 @@ export async function createWithdrawalRequest(params: {
   iban: string;
   ibanName: string;
   note: string;
-}): Promise<WithdrawalRequest | null> {
-  const { data, error } = await supabase
+}): Promise<'ok' | 'pending' | 'iban' | 'failed'> {
+  const { error } = await supabase
     .from('withdrawal_requests')
     .insert({
       teacher_id: params.teacherId,
@@ -169,10 +169,12 @@ export async function createWithdrawalRequest(params: {
       iban_name: params.ibanName,
       note: params.note || null,
     })
-    .select()
+    .select('id')
     .single();
-  if (error || !data) return null;
-  return data as WithdrawalRequest;
+  if (!error) return 'ok';
+  // check_withdrawal_request (migration_145.sql): one open request at a time
+  if (error.message.includes('withdrawal_pending_exists')) return 'pending';
+  return error.message.includes('withdrawal_iban_invalid') ? 'iban' : 'failed';
 }
 
 export function normalizeIban(raw: string) {

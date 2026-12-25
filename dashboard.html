@@ -5986,6 +5986,8 @@
         return cleaned;
       }
       let savedAvailability = JSON.stringify(currentAvailability());
+      // the same object whatever the order of its keys
+      const armusSortedJson = value => JSON.stringify(Object.entries(value || {}).sort(([a], [b]) => a < b ? -1 : 1));
       // hours drawn but not saved went away without a word on a reload
       window.addEventListener("beforeunload", event => {
         if (JSON.stringify(currentAvailability()) !== savedAvailability) event.preventDefault();
@@ -6036,6 +6038,14 @@
 
         // one save at a time: of two on the way, the older could land last
         saveAvailabilityBtn.disabled = true;
+        // the whole week is written at once: hours closed in the app since
+        // this page opened would open again without a word
+        const { data: now } = await armusSupabase.from("profiles").select("availability_dates").eq("id", user.id).maybeSingle();
+        if (now && armusSortedJson(now.availability_dates) !== armusSortedJson(user.availability_dates)
+          && !confirm(armusT("teacherDash.availabilityChangedElsewhere", "Bu sayfayı açtıktan sonra programını uygulamada ya da başka bir cihazda değiştirmişsin. Buradakini kaydedersen oradaki değişiklikler silinir. Yine de kaydedilsin mi?"))) {
+          saveAvailabilityBtn.disabled = false;
+          return;
+        }
         const result = await armusUpdateOwnProfile({ availability_dates: cleaned });
         saveAvailabilityBtn.disabled = false;
         const status = document.getElementById("availabilitySaveStatus");

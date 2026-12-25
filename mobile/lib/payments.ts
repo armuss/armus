@@ -31,7 +31,7 @@ export type CreatePaymentParams =
 export type CreatePaymentResult =
   | { ok: true; bookedDirectly: true; creditApplied: boolean }
   | { ok: true; bookedDirectly: false; paymentPageUrl: string }
-  | { ok: false; error: string; trialAlreadyTaken?: boolean };
+  | { ok: false; error: string; trialAlreadyTaken?: boolean; code?: string };
 
 // Calls the create-payment Edge Function - the only place a card charge
 // (or a lesson-credit redemption) is ever started from. Mirrors
@@ -47,6 +47,7 @@ export async function createPayment(params: CreatePaymentParams): Promise<Create
       ok: false,
       error: result.error || tr("İşlem başlatılamadı. Lütfen tekrar dene."),
       trialAlreadyTaken: !!result.body?.trialAlreadyTaken,
+      code: typeof result.body?.code === 'string' ? result.body.code : undefined,
     };
   }
   const data = result.data;
