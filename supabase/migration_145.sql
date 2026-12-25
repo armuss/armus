@@ -1137,8 +1137,12 @@ create policy "reviews_insert_own_student"
   );
 
 -- === 7. MESSAGES ======================================================
--- the same outside apps with Turkish endings ("whatsapptan yaz",
--- "instadan") - only the bare words were caught
+-- What counts as a phone number, an address or an outside app. It missed
+-- Turkish endings ("whatsapptan yaz"), other signs between the digits
+-- (0532_111_22_33) and links (t.me/ali), and refused ordinary messages:
+-- clock times, years and scores in a row looked like a phone number.
+-- Word for word the same rule in messages.js and mobile/lib/messages.ts
+-- (which is why there is no lookbehind here: older phones don't have it).
 create or replace function public.armus_has_contact_info(p_text text)
 returns boolean
 language plpgsql
@@ -1146,46 +1150,50 @@ immutable
 as $$
 declare
   t text := coalesce(p_text, '');
-  digits text;
+  n text;
 begin
   if t = '' then
     return false;
   end if;
-  -- zero-width characters out, fullwidth digits and Turkish i's folded,
-  -- a URL's encoded spaces and pluses back to what they were
-  t := regexp_replace(t, '[​-‏⁠﻿­]', '', 'g');
-  t := translate(t, '０１２３４５６７８９＠', '0123456789@');
+  -- invisible characters and the emoji keycap out, other scripts' digits and
+  -- Turkish i's folded, a URL's encoded spaces and pluses back
+  t := regexp_replace(t, '[\u200B-\u200F\u2060\uFEFF\u00AD\uFE0F\u20E3]', '', 'g');
+  t := translate(t, '０１２３４５６７８９＠٠١٢٣٤٥٦٧٨٩', '0123456789@0123456789');
   t := translate(t, 'İIı', 'iii');
   t := replace(replace(replace(t, '%20', ' '), '%2B', '+'), '%40', '@');
   t := lower(t);
-  -- full dates (15.12.2026, 2026-12-15) aren't phone numbers - a date
-  -- range written without spaces looked like a 16-digit number
-  t := regexp_replace(t, '(^|[^0-9])[0-9]{1,2}[./-][0-9]{1,2}[./-](19|20)[0-9]{2}(?![0-9])', '\1 ', 'g');
-  t := regexp_replace(t, '(^|[^0-9])(19|20)[0-9]{2}-[0-9]{1,2}-[0-9]{1,2}(?![0-9])', '\1 ', 'g');
+  -- full dates (15.12.2026, 2026-12-15) aren't phone numbers
+  t := regexp_replace(t, '(^|[^0-9])[0-9]{1,2}[./-][0-9]{1,2}[./-](19|20)[0-9]{2}(?![0-9])', '\1 ; ', 'g');
+  t := regexp_replace(t, '(^|[^0-9])(19|20)[0-9]{2}-[0-9]{1,2}-[0-9]{1,2}(?![0-9])', '\1 ; ', 'g');
 
   -- an email address, written out or spelled ("ali at gmail dot com")
-  if t ~ '[a-z0-9._%+-]+\s*(@|\(at\)|\[at\])\s*[a-z0-9.-]+\s*\.\s*[a-z]{2,}'
-     or t ~ '\m(gmail|hotmail|outlook|yahoo|yandex|icloud)\s*(\.|dot|nokta)\s*(com|net)\M' then
+  if t ~ '[a-z0-9._%+-]+\s*(@|\(at\)|\[at\])\s*[a-z0-9.-]+\s*(\.|\(dot\)|\[dot\])\s*[a-z]{2,}'
+     or t ~ '\m(gmail|hotmail|outlook|yahoo|yandex|icloud)\s*(\.|dot|nokta)\s*(com|net)\M'
+     or t ~ '\mgmail(''?(den|im|imden|e|de))\M' then
     return true;
   end if;
 
-  -- a Turkish mobile number, with any separators
-  if t ~ '(\+?\s*9\s*0[\s\-./,()]*)?0?[\s\-./,()]*5\d{2}[\s\-./,()]*\d{3}[\s\-./,()]*\d{2}[\s\-./,()]*\d{2}' then
-    return true;
-  end if;
-  -- any other number of 10+ digits (separators allowed between them)
-  digits := (regexp_match(t, '(\d[\s\-./,()]{0,2}){9,}\d'))[1];
-  if digits is not null then
+  -- a Turkish mobile number: any signs (not letters) between the groups, and
+  -- not starting in the middle of another number
+  if t ~ '(^|[^0-9])(\+?\s*9\s*0)?[^0-9a-z]{0,4}0?[^0-9a-z]{0,4}5[0-9]{2}[^0-9a-z]{0,4}[0-9]{3}[^0-9a-z]{0,4}[0-9]{2}[^0-9a-z]{0,4}[0-9]{2}(?![0-9])' then
     return true;
   end if;
 
-  -- outside apps, as whole words; "numaram/numaramı" and "telefonum" (my
-  -- number / my phone), not "sayfa numarası"
-  -- (the Turkish ı/İ were folded to i above)
+  -- any other run of 10+ digits, once clock times, years and lists
+  -- ("65, 70, 75") are out of it
+  n := regexp_replace(t, '(^|[^0-9])([01]?[0-9]|2[0-3])[.:][0-5][0-9](?![0-9])', '\1 ; ', 'g');
+  n := regexp_replace(n, '(^|[^0-9])(19|20)[0-9]{2}(?![0-9])', '\1 ; ', 'g');
+  n := regexp_replace(n, ',\s+', ' ; ', 'g');
+  if n ~ '([0-9][^0-9a-z;]{0,3}){9,}[0-9]' then
+    return true;
+  end if;
+
+  -- outside apps and their links; "numaram/numaramı" and "telefonum" (my
+  -- number / my phone), not "sayfa numarası" (ı/İ were folded to i above)
   if t ~ '\m(whatsapp|whatsap|watsapp|telegram|instagram|snapchat|viber|skype|discord)'
      or t ~ '\m(insta|wp)(''?(m|im|dan|den|da|de|ya|ye|yi|dayim|deyim|mdan|imden))?\M'
-     or t ~ '\mgmail(''?(den|im|imden|e|de))\M'
-     or t ~ '\m(numaram|telefonum)' then
+     or t ~ '\m(numaram|telefonum)'
+     or t ~ '\m(t|wa)\.me/|\m(facebook|linkedin|tiktok)\.com/|\mmeet\.google\.com|\mzoom\.us' then
     return true;
   end if;
 
@@ -1193,7 +1201,58 @@ begin
 end;
 $$;
 
--- a blocked student (or a closed account) can't write, but could still
+-- No photo, voice message or PDF could be sent before the first lesson: the
+-- 13-digit upload time in every file's name looked like a phone number. Only
+-- the name a PDF keeps after "--" is the sender's own text, so only that is
+-- checked - and a file is one plain name inside the conversation's folder
+-- (an address with "%2e%2e" led out of it).
+create or replace function public.enforce_no_contact_sharing()
+returns trigger
+language plpgsql
+as $$
+declare
+  already_booked boolean;
+  v_prefix text;
+  v_file text;
+begin
+  -- only what is being written now: marking an old message read isn't it
+  if tg_op = 'UPDATE'
+     and new.body is not distinct from old.body
+     and new.attachment_url is not distinct from old.attachment_url then
+    return new;
+  end if;
+
+  if new.attachment_url is not null then
+    v_prefix := 'https://rwdxubadjbwdsmrmgmkr.supabase.co/storage/v1/object/public/chat-attachments/'
+      || new.conversation_id::text || '/';
+    v_file := substr(new.attachment_url, length(v_prefix) + 1);
+    if left(new.attachment_url, length(v_prefix)) <> v_prefix
+       or v_file !~ '^[A-Za-z0-9_-]+\.[A-Za-z0-9]{1,10}$' then
+      raise exception 'attachment_url_invalid: an attachment must be a file uploaded to this conversation';
+    end if;
+    v_file := case when position('--' in v_file) > 0 then substr(v_file, position('--' in v_file) + 2) end;
+  end if;
+
+  select exists (
+    select 1 from bookings b
+    join conversations c on c.id = new.conversation_id
+    where b.student_id = c.student_id
+      and b.teacher_id = c.teacher_id::text
+      and b.status = 'confirmed'
+  ) into already_booked;
+  if already_booked then
+    return new;
+  end if;
+
+  if public.armus_has_contact_info(new.body) or public.armus_has_contact_info(v_file) then
+    raise exception 'contact_sharing_blocked: iletisim bilgisi paylasimi ve platform disi iletisim, resmi bir ders satin alana kadar yasaktir';
+  end if;
+
+  return new;
+end;
+$$;
+
+-- a blocked student (or a closed or locked account) can't write, but could still
 -- change what was written in the last 15 minutes
 create or replace function public.enforce_message_edit_rules()
 returns trigger
@@ -1264,7 +1323,7 @@ begin
     end if;
 
     if is_client and not caller_is_admin and (
-      coalesce((select p.is_banned from profiles p where p.id = auth.uid()), false)
+      coalesce((select p.is_banned or p.account_locked from profiles p where p.id = auth.uid()), false)
       or exists (
         select 1 from conversations c
         where c.id = old.conversation_id and public.is_pair_blocked(c.teacher_id, c.student_id)
@@ -1321,6 +1380,9 @@ begin
   if p_email is null or length(p_email) > 254 or trim(p_email) !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
     raise exception 'invalid email';
   end if;
+  if (select count(*) from newsletter_subscribers where created_at > now() - interval '1 hour') >= 200 then
+    raise exception 'too many sign-ups, try again later';
+  end if;
   insert into newsletter_subscribers (email) values (lower(trim(p_email)))
   on conflict (email) do nothing;
 end;
@@ -1328,6 +1390,446 @@ $$;
 
 revoke all on function public.subscribe_newsletter(text) from public;
 grant execute on function public.subscribe_newsletter(text) to anon, authenticated;
+-- the function is the only way in: with the open policy, one request could
+-- add as many rows as it liked, without an account
+drop policy if exists "newsletter_subscribers_insert_anyone" on public.newsletter_subscribers;
+
+-- === 10. LIMITS =======================================================
+-- A limit checked per row, against what was there before the request, let one
+-- request with 3,000 messages through (each one an email and a push). As
+-- "volatile" it also counts the rows of the same request; the lock makes
+-- parallel requests wait for each other.
+create or replace function public.messages_under_rate_limit()
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('armus-msg:' || coalesce(auth.uid()::text, ''), 0));
+  return (
+    select count(*) from messages m2
+    where m2.sender_id = auth.uid() and m2.created_at > now() - interval '1 hour'
+  ) < 120;
+end;
+$$;
+alter function public.client_errors_recent_count(text, text) volatile;
+alter function public.client_errors_recent_total() volatile;
+
+create or replace function public.client_errors_stamp()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  new.client_ip := public.armus_request_ip();
+  new.message := left(new.message, 1000);
+  new.page_url := left(new.page_url, 500);
+  new.user_agent := left(new.user_agent, 400);
+  new.created_at := now();
+  return new;
+end;
+$$;
+
+-- How much one account may upload: files stay (they are evidence for
+-- reports), so any new account could fill the storage. Counted by the
+-- person's own id in the file's path.
+create or replace function public.may_upload(p_bucket text)
+returns boolean
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_uid text := auth.uid()::text;
+  v_files bigint;
+  v_bytes numeric;
+begin
+  if v_uid is null then
+    return false;
+  end if;
+  if public.is_admin() then
+    return true;
+  end if;
+  if not public.email_ok(auth.uid())
+     or exists (select 1 from profiles where id = auth.uid() and is_banned) then
+    return false;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('armus-upload:' || v_uid, 0));
+  select count(*), coalesce(sum((o.metadata ->> 'size')::numeric), 0) into v_files, v_bytes
+  from storage.objects o
+  where o.bucket_id = p_bucket
+    and o.created_at > now() - case when p_bucket = 'teacher-uploads' then interval '30 days' else interval '1 day' end
+    and case when p_bucket = 'teacher-uploads'
+      then (storage.foldername(o.name))[1] = v_uid
+      else left(storage.filename(o.name), 37) = v_uid || '-' end;
+  return v_files < case when p_bucket = 'teacher-uploads' then 60 else 150 end
+    and v_bytes < 300 * 1024 * 1024;
+end;
+$$;
+revoke all on function public.may_upload(text) from public, anon;
+grant execute on function public.may_upload(text) to authenticated;
+
+drop policy if exists "teacher_uploads_insert_authenticated" on storage.objects;
+create policy "teacher_uploads_insert_authenticated"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'teacher-uploads'
+    and (storage.foldername(name))[1] = auth.uid()::text
+    and public.may_upload('teacher-uploads')
+  );
+
+drop policy if exists "chat_attachments_insert_authenticated" on storage.objects;
+create policy "chat_attachments_insert_authenticated"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'chat-attachments'
+    and exists (
+      select 1 from public.conversations c
+      where c.id::text = (storage.foldername(objects.name))[1]
+        and (c.student_id = auth.uid() or c.teacher_id = auth.uid())
+        and not public.is_pair_blocked(c.teacher_id, c.student_id)
+    )
+    and left(storage.filename(name), 37) = auth.uid()::text || '-'
+    and public.may_upload('chat-attachments')
+  );
+
+-- a deleted message's file stays as evidence, but the other person could
+-- still find it by listing the conversation's folder: only the uploader and
+-- admins list now (opening a file by its address needs no permission)
+drop policy if exists "chat_attachments_select_authenticated" on storage.objects;
+create policy "chat_attachments_select_authenticated"
+  on storage.objects for select
+  to authenticated
+  using (bucket_id = 'chat-attachments' and (auth.uid() = owner or public.is_admin()));
+
+-- rows per person per day, and text sizes, where there was no limit at all
+create or replace function public.cap_user_rows()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  n integer;
+begin
+  if coalesce(auth.role(), '') <> 'authenticated' or public.is_admin() then
+    return new;
+  end if;
+  if tg_table_name = 'support_tickets' then
+    new.created_at := now();
+    new.updated_at := now();
+    new.subject := left(new.subject, 200);
+    select count(*) into n from support_tickets
+    where teacher_id = auth.uid() and created_at > now() - interval '1 day';
+    if n >= 10 then
+      raise exception 'too_many_rows: support tickets';
+    end if;
+  elsif tg_table_name = 'support_ticket_messages' then
+    new.created_at := now();
+    new.body := left(new.body, 5000);
+    select count(*) into n from support_ticket_messages
+    where sender_id = auth.uid() and created_at > now() - interval '1 day';
+    if n >= 100 then
+      raise exception 'too_many_rows: ticket messages';
+    end if;
+  elsif tg_table_name = 'vocab_entries' then
+    new.created_at := now();
+    new.term := left(new.term, 200);
+    new.meaning := left(new.meaning, 1000);
+    new.category := left(new.category, 60);
+    select count(*) into n from vocab_entries
+    where student_id = new.student_id and created_at > now() - interval '1 day';
+    if n >= 300 then
+      raise exception 'too_many_rows: words';
+    end if;
+  elsif tg_table_name = 'messages' then
+    if length(new.body) > 10000 then
+      raise exception 'message_too_long';
+    end if;
+  elsif tg_table_name = 'reviews' then
+    -- a review dated in the future stayed on top of the list
+    new.created_at := now();
+    new.comment := left(new.comment, 2000);
+  end if;
+  return new;
+end;
+$$;
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['support_tickets', 'support_ticket_messages', 'vocab_entries', 'messages', 'reviews'] loop
+    execute format('drop trigger if exists %I on public.%I', t || '_cap_user_rows', t);
+    execute format('create trigger %I before insert on public.%I for each row execute function public.cap_user_rows()', t || '_cap_user_rows', t);
+  end loop;
+end;
+$$;
+
+create or replace function public.register_expo_push_token(p_token text, p_platform text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  if p_token is null or length(p_token) > 200 or p_token !~ '^(Exponent|Expo)PushToken\[[^]]+\]$' then
+    raise exception 'invalid push token';
+  end if;
+  insert into expo_push_tokens (user_id, token, platform)
+  values (auth.uid(), p_token, left(p_platform, 20))
+  on conflict (token) do update
+    set user_id = excluded.user_id, platform = excluded.platform, updated_at = now();
+  -- the ten phones used last
+  delete from expo_push_tokens where id in (
+    select id from expo_push_tokens where user_id = auth.uid() order by updated_at desc, id offset 10
+  );
+end;
+$$;
+
+-- === 11. WHO MAY ASK AND WHO MAY WRITE ================================
+-- "no signed-in user" was meant for the server, but it is also true for
+-- every logged-out visitor: anyone could ask which teachers a student has
+-- booked and who has blocked them
+create or replace function public.teacher_may_contact_student(target_student_id uuid, acting_teacher_id uuid)
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select ((auth.uid() is null and coalesce(auth.role(), '') <> 'anon')
+    or coalesce(auth.uid() in (target_student_id, acting_teacher_id), false) or public.is_admin())
+  and exists (
+    select 1 from profiles p
+    where p.id = target_student_id and p.role = 'student'
+  )
+  and (
+    public.is_admin()
+    or exists (
+      select 1 from bookings b
+      where b.student_id = target_student_id
+        and b.teacher_id = acting_teacher_id::text
+    )
+  );
+$$;
+
+create or replace function public.is_pair_blocked(p_teacher_id uuid, p_student_id uuid)
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select ((auth.uid() is null and coalesce(auth.role(), '') <> 'anon')
+    or coalesce(auth.uid() in (p_teacher_id, p_student_id), false) or public.is_admin())
+  and exists (
+    select 1 from blocked_students bs
+    where bs.teacher_id = p_teacher_id and bs.student_id = p_student_id
+  );
+$$;
+
+-- a name is seen before any message, and nothing checked it for a phone
+-- number; a photo's address with ".." could point at another account's file,
+-- which that account can swap after the approval
+create or replace function public.profiles_guard_name_media()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    -- never the reason a sign-up fails (Google may send an address as the
+    -- name): the account starts without one and is asked for it
+    if public.armus_has_contact_info(new.name) then
+      new.name := '';
+    end if;
+    new.name := left(new.name, 100);
+    return new;
+  end if;
+  if coalesce(auth.role(), '') not in ('anon', 'authenticated') or public.is_admin() then
+    return new;
+  end if;
+  if new.name is distinct from old.name
+     and (length(new.name) > 100 or public.armus_has_contact_info(new.name)) then
+    raise exception 'name_invalid: a name cannot contain contact details';
+  end if;
+  if (new.photo_url is distinct from old.photo_url and new.photo_url ~* '(\.\.|%2e|%2f|%5c|\\)')
+     or (new.video_url is distinct from old.video_url and new.video_url ~* '(\.\.|%2e|%2f|%5c|\\)')
+     or (new.certificate_file_url is distinct from old.certificate_file_url and new.certificate_file_url ~* '(\.\.|%2e|%2f|%5c|\\)') then
+    raise exception 'media_url_invalid: photos, videos and certificates must be uploaded to ARMUS';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists profiles_guard_name_media on public.profiles;
+create trigger profiles_guard_name_media
+  before insert or update of name, photo_url, video_url, certificate_file_url on public.profiles
+  for each row execute function public.profiles_guard_name_media();
+
+-- a closed or locked account can't write, but could still open conversations
+-- (its name then showed in the teachers' lists)
+create or replace function public.conversations_open_account()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if coalesce(auth.role(), '') = 'authenticated' and exists (
+    select 1 from profiles where id = auth.uid() and (is_banned or account_locked)
+  ) then
+    raise exception 'account_closed: this account cannot start a conversation';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists conversations_open_account on public.conversations;
+create trigger conversations_open_account
+  before insert on public.conversations
+  for each row execute function public.conversations_open_account();
+
+-- === 12. WHAT THE ADMIN SEES ==========================================
+-- a complaint could be filed under anyone's name, as often as one liked: the
+-- name is the account's own now, and one without a lesson names nobody else
+create or replace function public.reset_submitted_admin_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_name text;
+  v_role text;
+begin
+  if not (coalesce(auth.role(), '') in ('anon', 'authenticated') and not public.is_admin()) then
+    return new;
+  end if;
+  if tg_table_name = 'attendance_reports' then
+    new.teacher_explanation := null;
+    new.explained_at := null;
+    new.resolved_at := null;
+    new.resolved_by := null;
+    new.created_at := now();
+    new.student_note := left(new.student_note, 2000);
+  elsif tg_table_name = 'disputes' then
+    select p.name, p.role into v_name, v_role from profiles p where p.id = new.reporter_id;
+    new.reporter_name := coalesce(nullif(trim(v_name), ''), '-');
+    if new.booking_id is null then
+      new.reporter_role := coalesce(v_role, new.reporter_role);
+      new.other_party_name := null;
+    end if;
+    new.subject := left(new.subject, 200);
+    new.description := left(new.description, 5000);
+    new.status := 'open';
+    new.admin_notes := null;
+    new.resolved_at := null;
+    new.created_at := now();
+    perform pg_advisory_xact_lock(hashtextextended('armus-dispute:' || new.reporter_id::text, 0));
+    if (select count(*) from disputes d where d.reporter_id = new.reporter_id and d.status <> 'resolved') >= 10 then
+      raise exception 'too_many_rows: open complaints';
+    end if;
+  elsif tg_table_name = 'withdrawal_requests' then
+    new.admin_note := null;
+    new.processed_at := null;
+    new.processed_by := null;
+    new.requested_at := now();
+  elsif tg_table_name = 'message_reports' then
+    new.status := 'open';
+    new.resolved_at := null;
+    new.resolved_by := null;
+    new.created_at := now();
+    new.note := left(new.note, 1000);
+  end if;
+  return new;
+end;
+$$;
+
+-- An application changed after the admin opened it was approved with text
+-- nobody had read. Every change moves applied_at, and the approval button
+-- already refuses when that isn't the one on the admin's screen.
+create or replace function public.profiles_touch_application()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  -- set by the teacher's everyday use, not part of the application
+  v_other constant text[] := array[
+    'applied_at', 'last_active_at', 'is_online', 'updated_at', 'timezone',
+    'weekly_availability', 'availability_dates', 'calendar_token', 'income_goal', 'weekly_lesson_goal', 'min_booking_notice_hours'];
+begin
+  if new.status is distinct from 'pending' or new.role <> 'teacher'
+     or coalesce(auth.role(), '') <> 'authenticated' or public.is_admin() then
+    return new;
+  end if;
+  if (to_jsonb(new) - v_other) is distinct from (to_jsonb(old) - v_other) then
+    new.applied_at := clock_timestamp();
+  else
+    new.applied_at := old.applied_at;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists profiles_touch_application on public.profiles;
+create trigger profiles_touch_application
+  before update on public.profiles
+  for each row execute function public.profiles_touch_application();
+
+-- the owners' log also gets an admin's changes to their own account, to the
+-- site settings and to the homepage reviews
+create or replace function public.log_admin_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  changed text;
+  v_new jsonb := case when tg_op = 'DELETE' then '{}'::jsonb else to_jsonb(new) end;
+  v_old jsonb := case when tg_op = 'INSERT' then '{}'::jsonb else to_jsonb(old) end;
+begin
+  if auth.uid() is null or not public.is_admin() then
+    return coalesce(new, old);
+  end if;
+  select string_agg(k, ',' order by k) into changed
+  from jsonb_object_keys(v_old || v_new) k
+  where (v_new -> k) is distinct from (v_old -> k)
+    and k not in ('last_active_at', 'is_online', 'updated_at', 'timezone');
+  if changed is null then
+    return coalesce(new, old);
+  end if;
+  insert into admin_actions (admin_name, action, target_type, target_id, target_label, details)
+  values (
+    '',
+    case tg_op when 'UPDATE' then 'db_update' when 'INSERT' then 'db_insert' else 'db_delete' end,
+    tg_table_name,
+    coalesce((v_old || v_new) ->> 'id', (v_old || v_new) ->> 'key', ''),
+    case when tg_table_name = 'profiles' then v_new ->> 'name' end,
+    left(changed, 500)
+  );
+  return coalesce(new, old);
+end;
+$$;
+drop trigger if exists site_settings_log_admin_change on public.site_settings;
+create trigger site_settings_log_admin_change
+  after insert or update or delete on public.site_settings
+  for each row execute function public.log_admin_change();
+drop trigger if exists testimonials_log_admin_change on public.testimonials;
+create trigger testimonials_log_admin_change
+  after insert or update or delete on public.testimonials
+  for each row execute function public.log_admin_change();
 
 -- check: one row, every column true
 select
@@ -1335,4 +1837,8 @@ select
   exists (select 1 from pg_trigger where tgname = 'guard_social_link') as social_guard_ok,
   exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'pending_payments' and column_name = 'teacher_timezone') as payment_zone_ok,
   exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'bookings' and column_name = 'reminder_push_sent') as reminder_ok,
-  not exists (select 1 from public.profiles where public.armus_known_timezone(timezone) is null) as timezones_ok;
+  not exists (select 1 from public.profiles where public.armus_known_timezone(timezone) is null) as timezones_ok,
+  public.armus_has_contact_info('0532_111_22_33') and not public.armus_has_contact_info('YDS 2023, 2024, 2025 14.00-15.00') as filter_ok,
+  exists (select 1 from pg_policies where schemaname = 'storage' and policyname = 'teacher_uploads_insert_authenticated' and with_check like '%may_upload%') as upload_ok,
+  exists (select 1 from pg_trigger where tgname = 'profiles_touch_application') as application_ok,
+  not exists (select 1 from public.profiles where concat(photo_url, video_url, certificate_file_url) ~* '(\.\.|%2e)') as media_ok;

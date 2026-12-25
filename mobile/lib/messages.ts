@@ -377,29 +377,38 @@ const CONTACT_START = "(^|[^a-z0-9_çğöşüâîû])";
 const CONTACT_END = "(?![a-z0-9_çğöşüâîû])";
 const CONTACT_PATTERNS = [
   // an email address, written out or spelled ("ali at gmail dot com")
-  "[a-z0-9._%+-]+\\s*(@|\\(at\\)|\\[at\\])\\s*[a-z0-9.-]+\\s*\\.\\s*[a-z]{2,}",
+  "[a-z0-9._%+-]+\\s*(@|\\(at\\)|\\[at\\])\\s*[a-z0-9.-]+\\s*(\\.|\\(dot\\)|\\[dot\\])\\s*[a-z]{2,}",
   CONTACT_START + "(gmail|hotmail|outlook|yahoo|yandex|icloud)\\s*(\\.|dot|nokta)\\s*(com|net)" + CONTACT_END,
-  // a Turkish mobile number with any separators, or any 10+ digit number
-  "5\\d{2}[\\s\\-./,()]*\\d{3}[\\s\\-./,()]*\\d{2}[\\s\\-./,()]*\\d{2}",
-  "(\\d[\\s\\-./,()]{0,2}){9,}\\d",
-  // outside apps, and "my number" / "my phone"
+  CONTACT_START + "gmail('?(den|im|imden|e|de))" + CONTACT_END,
+  // a Turkish mobile number: any signs (not letters) between the groups
+  "(^|[^0-9])(\\+?\\s*9\\s*0)?[^0-9a-z]{0,4}0?[^0-9a-z]{0,4}5[0-9]{2}[^0-9a-z]{0,4}[0-9]{3}[^0-9a-z]{0,4}[0-9]{2}[^0-9a-z]{0,4}[0-9]{2}(?![0-9])",
+  // outside apps and their links, and "my number" / "my phone"
   CONTACT_START + "(whatsapp|whatsap|watsapp|telegram|instagram|snapchat|viber|skype|discord)",
   CONTACT_START + "(insta|wp)('?(m|im|dan|den|da|de|ya|ye|yi|dayim|deyim|mdan|imden))?" + CONTACT_END,
-  CONTACT_START + "gmail('?(den|im|imden|e|de))" + CONTACT_END,
   CONTACT_START + "(numaram|telefonum)",
+  CONTACT_START + "((t|wa)\\.me/|(facebook|linkedin|tiktok)\\.com/|meet\\.google\\.com|zoom\\.us)",
 ].map(source => new RegExp(source));
 
 export function messageViolatesContactPolicy(text: string): boolean {
   const t = String(text || "")
-    .replace(/[\u200b-\u200f\u2060\ufeff\u00ad]/g, "")
+    .replace(/[\u200b-\u200f\u2060\ufeff\u00ad\ufe0f\u20e3]/g, "")
     .replace(/[０-９＠]/g, ch => (ch === "＠" ? "@" : String(ch.charCodeAt(0) - 0xff10)))
+    .replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x660))
     .replace(/[İIı]/g, "i")
     .replace(/%20/g, " ").replace(/%2B/g, "+").replace(/%40/g, "@")
     .toLowerCase()
     // full dates aren't phone numbers
-    .replace(/(^|[^0-9])[0-9]{1,2}[./-][0-9]{1,2}[./-](19|20)[0-9]{2}(?![0-9])/g, "$1 ")
-    .replace(/(^|[^0-9])(19|20)[0-9]{2}-[0-9]{1,2}-[0-9]{1,2}(?![0-9])/g, "$1 ");
-  return CONTACT_PATTERNS.some(pattern => pattern.test(t));
+    .replace(/(^|[^0-9])[0-9]{1,2}[./-][0-9]{1,2}[./-](19|20)[0-9]{2}(?![0-9])/g, "$1 ; ")
+    .replace(/(^|[^0-9])(19|20)[0-9]{2}-[0-9]{1,2}-[0-9]{1,2}(?![0-9])/g, "$1 ; ");
+  if (CONTACT_PATTERNS.some(pattern => pattern.test(t))) return true;
+
+  // any other run of 10+ digits, once clock times, years and lists
+  // ("65, 70, 75") are out of it
+  const numbers = t
+    .replace(/(^|[^0-9])([01]?[0-9]|2[0-3])[.:][0-5][0-9](?![0-9])/g, "$1 ; ")
+    .replace(/(^|[^0-9])(19|20)[0-9]{2}(?![0-9])/g, "$1 ; ")
+    .replace(/,\s+/g, " ; ");
+  return /([0-9][^0-9a-z;]{0,3}){9,}[0-9]/.test(numbers);
 }
 
 // ---------- reactions (migration_139.sql) ----------
