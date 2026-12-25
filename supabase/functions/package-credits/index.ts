@@ -113,6 +113,62 @@ function iyzicoRefund(request: Record<string, unknown>): Promise<any> {
   });
 }
 
+// Card payments folded into a credit: a credit that paid part of a dearer
+// lesson, with the rest on the card, comes back worth both when that lesson
+// is cancelled (refund_booking_to_credit). The credit's own payment only
+// knows the first part, so the card's part used to disappear when the
+// credit was refunded.
+async function foldedTopUps(supabaseAdmin: any, creditIds: string[], ownPaymentId: string) {
+  if (!creditIds.length) return [];
+  const { data } = await supabaseAdmin
+    .from("pending_payments")
+    .select("id, credit_id, price, refunded_amount, iyzico_payment_transaction_id")
+    .in("credit_id", creditIds)
+    .in("status", ["succeeded", "slot_taken", "time_passed"])
+    .is("chargeback_at", null)
+    .not("iyzico_payment_transaction_id", "is", null);
+  return (data || [])
+    .filter((p: any) => p.id !== ownPaymentId)
+    .map((p: any) => ({ ...p, left: Math.round((Number(p.price) - Number(p.refunded_amount || 0)) * 100) / 100 }))
+    .filter((p: any) => p.left > 0);
+}
+
+// Sends each of those back to its own card. One that fails stays with the
+// student as a credit worth exactly that money.
+async function refundTopUps(supabaseAdmin: any, topUps: any[], ip: string) {
+  let refunded = 0;
+  for (const p of topUps) {
+    let result: any = null;
+    try {
+      result = await iyzicoRefund({
+        locale: Iyzipay.LOCALE.TR,
+        conversationId: crypto.randomUUID(),
+        paymentTransactionId: p.iyzico_payment_transaction_id,
+        price: p.left.toFixed(2),
+        currency: Iyzipay.CURRENCY.TRY,
+        ip,
+      });
+    } catch (err) {
+      console.error("iyzico top-up refund threw", p.id, err);
+    }
+    if (result?.status === "success") {
+      await supabaseAdmin
+        .from("pending_payments")
+        .update({ refunded_amount: Number(p.refunded_amount || 0) + p.left })
+        .eq("id", p.id);
+      refunded += p.left;
+      continue;
+    }
+    console.error("iyzico top-up refund failed", p.id, result);
+    await supabaseAdmin
+      .from("lesson_credits")
+      .update({ status: "available", refunded_at: null, value: p.left, source: "refund", pending_payment_id: p.id })
+      .eq("id", p.credit_id)
+      .eq("status", "refunded");
+  }
+  return Math.round(refunded * 100) / 100;
+}
+
 // Refunds lesson credits to the cards they were paid with - one iyzico
 // refund per payment. Each credit is claimed first ('refunded'), so two
 // clicks can't refund the same lesson twice, and put back if the refund
@@ -165,7 +221,9 @@ async function refundCredits(
     if (!claimed || !claimed.length) continue;
 
     const stillRefundable = Math.round((Number(payment.price) - Number(payment.refunded_amount || 0)) * 100) / 100;
-    let amount = Math.round(claimed.reduce((sum: number, c: any) => sum + Number(c.value), 0) * 100) / 100;
+    const topUps = await foldedTopUps(supabaseAdmin, claimed.map((c: any) => c.id), paymentId);
+    const topUpTotal = topUps.reduce((sum: number, p: any) => sum + p.left, 0);
+    let amount = Math.round((claimed.reduce((sum: number, c: any) => sum + Number(c.value), 0) - topUpTotal) * 100) / 100;
     if (capToPayment) amount = Math.min(amount, stillRefundable);
     const putBack = async () => {
       await supabaseAdmin
@@ -206,7 +264,7 @@ async function refundCredits(
       .update({ refunded_amount: Number(payment.refunded_amount || 0) + amount })
       .eq("id", paymentId);
     refundedLessons += claimed.length;
-    refundedAmount += amount;
+    refundedAmount += amount + await refundTopUps(supabaseAdmin, topUps, ip);
   }
 
   return { refundedLessons, refundedAmount: Math.round(refundedAmount * 100) / 100, failed, notRefundable };
@@ -322,19 +380,22 @@ Deno.serve(async (req) => {
       }
 
       await supabaseAdmin.from("pending_payments").update({ refunded_amount: amount }).eq("id", payment.id);
+      const refundedAmount = Math.round((amount + await refundTopUps(
+        supabaseAdmin, await foldedTopUps(supabaseAdmin, claimedIds, payment.id), ip,
+      )) * 100) / 100;
 
       if (studentProfile?.email) {
         await sendEmail(
           studentProfile.email,
-          "Paketin iptal edildi - ARMUS",
+          "Paketin iptal edildi | ARMUS",
           emailHtml(
             studentProfile.name,
-            `${shortDisplayName(payment.teacher_name)} ile aldığın ${payment.quantity} derslik paketi iptal ettin. Ödediğin ${money(amount)} kartına iade edildi; tutarın hesabına geçmesi bankana göre birkaç iş günü sürebilir.`,
+            `${shortDisplayName(payment.teacher_name)} ile aldığın ${payment.quantity} derslik paketi iptal ettin. Ödediğin ${money(refundedAmount)} kartına iade edildi; tutarın hesabına geçmesi bankana göre birkaç iş günü sürebilir.`,
           ),
         );
       }
 
-      return jsonResponse({ ok: true, refundedLessons: claimedIds.length, refundedAmount: amount });
+      return jsonResponse({ ok: true, refundedLessons: claimedIds.length, refundedAmount });
     }
 
     const teacherId = typeof body.teacher_id === "string" ? body.teacher_id : "";
@@ -366,7 +427,7 @@ Deno.serve(async (req) => {
       if (refundedLessons > 0 && studentProfile?.email) {
         await sendEmail(
           studentProfile.email,
-          "Ders hakların iade edildi - ARMUS",
+          "Ders hakların iade edildi | ARMUS",
           emailHtml(
             studentProfile.name,
             `${shortDisplayName(ready[0].teacher_name)} ile kalan ${refundedLessons} ders hakkının ücreti (${money(refundedAmount)}) ödeme yaptığın karta iade edildi. Tutarın hesabına geçmesi bankana göre birkaç iş günü sürebilir.`,
@@ -399,7 +460,7 @@ Deno.serve(async (req) => {
       if (refundedLessons > 0 && studentProfile?.email) {
         await sendEmail(
           studentProfile.email,
-          "Paket iaden yapıldı - ARMUS",
+          "Paket iaden yapıldı | ARMUS",
           emailHtml(
             studentProfile.name,
             `${oldTeacherShort} ile paketinden kalan ${refundedLessons} dersin ücreti (${money(refundedAmount)}) ödeme yaptığın karta iade edildi. Tutarın hesabına geçmesi bankana göre birkaç iş günü sürebilir.`,
@@ -426,7 +487,7 @@ Deno.serve(async (req) => {
         .eq("id", newTeacherId)
         .maybeSingle();
       const hiddenUntilStillActive = newTeacher?.hidden_until && new Date(newTeacher.hidden_until) > new Date();
-      if (!newTeacher || newTeacher.status !== "approved" || newTeacher.is_banned || hiddenUntilStillActive || !(Number(newTeacher.price) > 0)) {
+      if (!newTeacher || newTeacher.status !== "approved" || newTeacher.is_banned || hiddenUntilStillActive || !(Number(newTeacher.price) > 0) || newTeacher.id === teacherId) {
         return jsonResponse({ error: "Bu öğretmen şu anda ders vermiyor. Başka bir öğretmen seç." }, 400);
       }
       if (newTeacher.hidden_from_new_students) {
@@ -434,7 +495,7 @@ Deno.serve(async (req) => {
           .from("bookings")
           .select("id", { count: "exact", head: true })
           .eq("student_id", user.id)
-          .eq("teacher_id", newTeacherId);
+          .eq("teacher_id", newTeacher.id);
         if (!priorBookingCount) {
           return jsonResponse({ error: "Bu öğretmen şu anda ders vermiyor. Başka bir öğretmen seç." }, 400);
         }
@@ -442,7 +503,7 @@ Deno.serve(async (req) => {
       const { data: block } = await supabaseAdmin
         .from("blocked_students")
         .select("id")
-        .eq("teacher_id", newTeacherId)
+        .eq("teacher_id", newTeacher.id)
         .eq("student_id", user.id)
         .maybeSingle();
       if (block) {
@@ -451,7 +512,9 @@ Deno.serve(async (req) => {
 
       const { data: moved } = await supabaseAdmin
         .from("lesson_credits")
-        .update({ teacher_id: newTeacherId, teacher_name: newTeacher.name, transferred_at: new Date().toISOString() })
+        // the profile's own spelling of the id - lesson_credits.teacher_id is
+        // text, and one sent in capitals would match nothing afterwards
+        .update({ teacher_id: newTeacher.id, teacher_name: newTeacher.name, transferred_at: new Date().toISOString() })
         .in("id", stranded.map((c: any) => c.id))
         .eq("status", "available")
         .select("id, value");
@@ -464,7 +527,7 @@ Deno.serve(async (req) => {
       if (studentProfile?.email) {
         await sendEmail(
           studentProfile.email,
-          "Paketin aktarıldı - ARMUS",
+          "Paketin aktarıldı | ARMUS",
           emailHtml(
             studentProfile.name,
             `${oldTeacherShort} ile paketinden kalan ${transferred} ders ${shortDisplayName(newTeacher.name)} ile kullanılabilir. Her ders, paketin için ödediğin tutar kadar değerinde: yeni öğretmeninin ders ücreti daha yüksekse aradaki farkı rezervasyon sırasında kartla ödersin.`,

@@ -74,7 +74,7 @@ export default function TeacherAttendanceBanner({ reloadKey }: { reloadKey?: num
   const sub = profile.is_banned
     ? t("Detaylar için tıkla")
     : hasOpenReport
-      ? t("Bir öğrenci bir şey bildirdi - açıklamak için tıkla")
+      ? t("Bir öğrenci bir şey bildirdi, açıklamak için tıkla")
       : t("Detaylar için tıkla");
 
   async function sendExplanation() {
@@ -118,7 +118,7 @@ export default function TeacherAttendanceBanner({ reloadKey }: { reloadKey?: num
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.shade} onPress={() => setOpen(false)} />
-        <KeyboardAvoidingView behavior="padding">
+        <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
           <View style={styles.sheet}>
             <View style={styles.grab} />
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -245,12 +245,12 @@ function Details({
     const requiresAck = !!profile.trial_unhide_requires_ack;
     return (
       <>
-        <Text style={styles.title}>{t("Profilin yeni öğrencilerden gizli (Deneme Dersi) — Seviye {0}/5", tier)}</Text>
+        <Text style={styles.title}>{t("Profilin yeni öğrencilerden gizli (Deneme Dersi), Seviye {0}/5", tier)}</Text>
         <Text style={styles.text}>
-          {t("Bu, doğrulanmış {0}. deneme dersine gelmeme bildirimin. Her tekrar, profilinin yeni öğrencilerden daha uzun süre gizlenmesine yol açar - mevcut öğrencilerin seni görmeye devam eder.", profile.trial_noshow_count || tier)}</Text>
+          {t("Bu, doğrulanmış {0}. deneme dersine gelmeme bildirimin. Her tekrar, profilinin yeni öğrencilerden daha uzun süre gizlenmesine yol açar; mevcut öğrencilerin seni görmeye devam eder.", profile.trial_noshow_count || tier)}</Text>
         {!eligible ? (
           <Text style={styles.rules}>
-            {eligibleAt ? eligibleAt.toLocaleDateString(getLocale()) : ''} {t(" tarihinden sonra profilini tekrar görünür yapabilirsin.")}</Text>
+            {eligibleAt ? t("{0} tarihinden sonra profilini tekrar görünür yapabilirsin.", eligibleAt.toLocaleDateString(getLocale())) : ''}</Text>
         ) : (
           <>
             {requiresAck && (
@@ -276,7 +276,7 @@ function Details({
       <>
         <Text style={styles.title}>{t("Profilin yeni öğrencilerden gizli")}</Text>
         <Text style={styles.text}>
-          {t("Hakkındaki bir {0} bildirimi ekibimiz tarafından doğrulandı. Bu yüzden profilin yeni öğrencilerin aramasından gizli - mevcut öğrencilerin seni görmeye ve ders almaya devam ediyor. Bu gizlilik ekibimiz kaldırana kadar sürer; itiraz etmek ya da durumu konuşmak istersen bize ulaş.", penaltyType)}</Text>
+          {t("Hakkındaki bir {0} bildirimi ekibimiz tarafından doğrulandı. Bu yüzden profilin yeni öğrencilerin aramasından gizli; mevcut öğrencilerin seni görmeye ve ders almaya devam ediyor. Bu gizlilik ekibimiz kaldırana kadar sürer; itiraz etmek ya da durumu konuşmak istersen bize ulaş.", penaltyType)}</Text>
         <Text style={styles.rules}>{t(ATTENDANCE_RULES_TEXT)}</Text>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>{contact}</View>
@@ -312,6 +312,9 @@ const styles = StyleSheet.create({
   bannerTitle: { fontFamily: fonts.bodyExtraBold, fontSize: 14, color: colors.ink },
   bannerSub: { fontFamily: fonts.body, fontSize: 12.5, color: colors.muted, marginTop: 2 },
   shade: { flex: 1, backgroundColor: 'rgba(10,10,10,0.45)' },
+  // the limit is on this, not on the sheet: 88% of a box as tall as the sheet
+  // cut its buttons off and left a gap below
+  keyboard: { maxHeight: '88%' },
   sheet: {
     backgroundColor: colors.bg,
     borderTopLeftRadius: 8,
@@ -319,7 +322,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingTop: 10,
     paddingBottom: 34,
-    maxHeight: '88%',
+    flexShrink: 1,
   },
   grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 16 },
   title: { fontFamily: fonts.display, fontSize: 19, lineHeight: 25, color: colors.ink, letterSpacing: -0.3 },

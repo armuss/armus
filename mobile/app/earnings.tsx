@@ -6,13 +6,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScrollBand } from '../components/Band';
 import Button from '../components/Button';
 import { useAuth } from '../lib/auth';
-import { MONTH_NAMES, getBookingsForTeacher } from '../lib/bookings';
+import { MONTH_NAMES, getAllBookingsForTeacher } from '../lib/bookings';
 import { formatMoney } from '../lib/credits';
 import {
   PAYOUT_HOLD_DAYS,
   createWithdrawalRequest,
+  fetchTeacherCredits,
   fetchWithdrawalRequests,
-  getTeacherCredits,
   isValidTurkishIban,
   normalizeIban,
   parseWithdrawalAmount,
@@ -54,6 +54,7 @@ export default function Earnings() {
   // the earlier requests couldn't be read: the balance can't take them off,
   // so no new request until they are
   const [requestsFailed, setRequestsFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   // a second tap while the first request is still on its way must not send
   // a second one
   const submitting = useRef(false);
@@ -67,10 +68,17 @@ export default function Earnings() {
   const load = useCallback(async () => {
     if (!profile || profile.role !== 'teacher') return;
     const [bookings, credits, withdrawals] = await Promise.all([
-      getBookingsForTeacher(profile.id),
-      getTeacherCredits(profile.id),
+      getAllBookingsForTeacher(profile.id),
+      fetchTeacherCredits(profile.id),
       fetchWithdrawalRequests(profile.id),
     ]);
+    // without the lessons or the credits the figures would be wrong (₺0 for
+    // a teacher with lessons): what was on screen stays, or a retry shows
+    setLoadFailed(!bookings || !credits);
+    if (!bookings || !credits) {
+      setLoading(false);
+      return;
+    }
     setRequestsFailed(withdrawals === null);
     setSummary(summarizeEarnings(bookings, credits, withdrawals || [], timeZone));
     setRequests(withdrawals || []);
@@ -93,9 +101,18 @@ export default function Earnings() {
     submitting.current = true;
     setSending(true);
     try {
-      const created = await createWithdrawalRequest({ teacherId: profile.id, amount: value, iban: cleanIban, ibanName: ibanName.trim(), note: note.trim() });
-      if (!created) {
-        setStatus({ text: t("Talep gönderilemedi. Lütfen tekrar dene."), error: true });
+      const result = await createWithdrawalRequest({ teacherId: profile.id, amount: value, iban: cleanIban, ibanName: ibanName.trim(), note: note.trim() });
+      if (result !== 'ok') {
+        setStatus({
+          text:
+            result === 'pending'
+              ? t("Bekleyen bir para çekme talebin var. O sonuçlanınca yenisini gönderebilirsin.")
+              : result === 'iban'
+                ? t("Geçerli bir IBAN gir (TR ile başlayan 26 karakter).")
+                : t("Talep gönderilemedi. Lütfen tekrar dene."),
+          error: true,
+        });
+        if (result === 'pending') await load();
         return;
       }
       setStatus({ text: t("Talebin gönderildi ✓"), error: false });
@@ -108,6 +125,24 @@ export default function Earnings() {
       submitting.current = false;
       setSending(false);
     }
+  }
+
+  if (!loading && loadFailed && !summary) {
+    return (
+      <SafeAreaView style={[styles.screen, styles.centered]}>
+        <View style={{ paddingHorizontal: 32, gap: 14, alignSelf: 'stretch' }}>
+          <Text style={[styles.hint, { textAlign: 'center' }]}>{t("Kazançların yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.")}</Text>
+          <Button
+            label={t("Tekrar dene")}
+            onPress={() => {
+              setLoading(true);
+              load();
+            }}
+          />
+          <Button label={t("Geri Dön")} variant="outline" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        </View>
+      </SafeAreaView>
+    );
   }
 
   if (loading || !summary) {
@@ -145,7 +180,8 @@ export default function Earnings() {
 
           <View style={styles.balanceCard}>
             <Text style={styles.balanceLabel}>{t("Çekilebilir bakiye (tahmini)")}</Text>
-            <Text style={styles.balanceValue}>{formatMoney(summary.withdrawableBalance)}</Text>
+            {/* without the earlier requests this would count money already asked for */}
+            <Text style={styles.balanceValue}>{requestsFailed ? t("Yüklenemedi") : formatMoney(summary.withdrawableBalance)}</Text>
             {summary.heldNet > 0 && (
               <Text style={styles.held}>
                 {t(

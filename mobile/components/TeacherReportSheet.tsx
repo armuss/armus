@@ -58,7 +58,7 @@ export default function TeacherReportSheet({ visible, teacherId, teacherName, re
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.shade} onPress={onClose} />
-      <KeyboardAvoidingView behavior="padding">
+      <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
         <View style={styles.sheet}>
           <View style={styles.grab} />
           {sent ? (
@@ -120,6 +120,9 @@ export default function TeacherReportSheet({ visible, teacherId, teacherName, re
 
 const styles = StyleSheet.create({
   shade: { flex: 1, backgroundColor: 'rgba(10,10,10,0.45)' },
+  // the limit is on this, not on the sheet: 88% of a box as tall as the sheet
+  // cut its buttons off and left a gap below
+  keyboard: { maxHeight: '88%' },
   sheet: {
     backgroundColor: colors.bg,
     borderTopLeftRadius: 8,
@@ -127,7 +130,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingTop: 10,
     paddingBottom: 34,
-    maxHeight: '88%',
+    flexShrink: 1,
   },
   grab: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 16 },
   sentIcon: {

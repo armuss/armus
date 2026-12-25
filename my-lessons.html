@@ -938,16 +938,16 @@
 
   </main>
 
-  <script src="i18n.js?v=61"></script>
+  <script src="i18n.js?v=62"></script>
   <script src="teachers-data.js?v=4"></script>
   <script src="/vendor/supabase-js-2.112.3.js"></script>
-  <script src="supabase-config.js?v=4"></script>
-  <script src="site-settings.js?v=5"></script>
-  <script src="auth.js?v=19"></script>
-  <script src="bookings.js?v=15"></script>
-  <script src="reschedule.js?v=5"></script>
+  <script src="supabase-config.js?v=5"></script>
+  <script src="site-settings.js?v=6"></script>
+  <script src="auth.js?v=20"></script>
+  <script src="bookings.js?v=16"></script>
+  <script src="reschedule.js?v=6"></script>
   <script src="reviews.js?v=7"></script>
-  <script src="marketplace.js?v=8"></script>
+  <script src="marketplace.js?v=9"></script>
   <script src="disputes.js?v=4"></script>
   <script src="attendance.js?v=11"></script>
   <script>
@@ -1146,7 +1146,7 @@
       let credits = [], withdrawable = [], stuck = [];
       try {
         const [creditsRes, withdrawRes, stuckRes] = await Promise.all([
-          armusSupabase.from("lesson_credits").select("id, teacher_id, teacher_name, value, expires_at, source").eq("student_id", viewerId).eq("status", "available").order("expires_at", { ascending: true }),
+          armusSupabase.from("lesson_credits").select("id, teacher_id, teacher_name, value, expires_at, source").eq("student_id", viewerId).eq("status", "available").or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`).order("expires_at", { ascending: true }),
           armusSupabase.rpc("my_withdrawable_packages"),
           armusSupabase.rpc("my_stranded_lesson_credits"),
         ]);
@@ -1296,6 +1296,12 @@
       });
       const list = document.getElementById("lessonsList");
       const empty = document.getElementById("emptyState");
+
+      // not the same as having no lessons
+      if (bookings.failed) {
+        armusShowLoadFailed(pageRoot);
+        return;
+      }
 
       async function buildReviewBlock(booking, prefetchedReview) {
 
@@ -1756,7 +1762,7 @@
               const pendingReschedule = pendingRescheduleByBooking[booking.id];
               let rescheduleBlock = null;
               if (pendingReschedule) {
-                const newSlotLabel = armusEscapeHtml(armusFormatRescheduleSlot(pendingReschedule.newDate, pendingReschedule.newTime, booking.teacherTimezone));
+                const newSlotLabel = armusEscapeHtml(armusFormatRescheduleSlot(pendingReschedule.newDate, pendingReschedule.newTime, booking.teacherTimezone, booking.durationMinutes));
                 rescheduleBlock = document.createElement("div");
                 rescheduleBlock.className = "lesson-reschedule";
                 rescheduleBlock.innerHTML = pendingReschedule.requestedBy === "teacher"
@@ -1811,8 +1817,10 @@
                 const pick = await armusOpenReschedulePicker({
                   teacher,
                   timeZone: booking.teacherTimezone || teacher.timezone,
+                  teacherZone: teacher.timezone,
                   busyTimes: busy,
                   current: { date: booking.date, time: booking.time },
+                  minutes: booking.durationMinutes,
                   title: armusT("myLessons.rescheduleTitle", "Dersin için yeni bir saat seç"),
                   note: late
                     ? armusT("myLessons.rescheduleLateNote", "Derse 12 saatten az kaldı: seçtiğin saat öğretmenin onayına gönderilir. Ders başlayana kadar onaylamazsa ders eski saatinde kalır.")
@@ -1931,6 +1939,28 @@
 
       await renderLessons();
       document.addEventListener("armus:langchange", renderLessons);
+
+      // A page left open moves on by itself: the join button appears when the
+      // lesson starts, a finished one goes to history. Only when something
+      // really changed, and never over a form or window the student is using.
+      const lessonStates = () => bookings.map(b => [
+        b.id, b.status, armusCanJoinLessonNow(b), armusIsBookingPast(b), armusBookingCancellable(b),
+        armusHoursUntilLesson(b) >= ARMUS_FREE_CANCEL_HOURS, armusFormatLessonWhen(b).start.toDateString() === new Date().toDateString(),
+      ].join()).join("|");
+      const pageInUse = () => {
+        const active = document.activeElement;
+        if (active && list.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return true;
+        if (document.querySelector(".rs-overlay, [role=dialog][aria-modal=true]")) return true;
+        return [...list.querySelectorAll(".review-form, .dispute-form, .checkin-input")].some(el => el.offsetParent !== null)
+          || !!list.querySelector("button:disabled");
+      };
+      let shownStates = lessonStates();
+      setInterval(() => {
+        const now = lessonStates();
+        if (now === shownStates || pageInUse()) return;
+        shownStates = now;
+        renderLessons();
+      }, 30000);
 
       // from the after-lesson email: ?checkin=<id> / ?review=<id>
       const params = new URLSearchParams(location.search);

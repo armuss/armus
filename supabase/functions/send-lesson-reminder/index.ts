@@ -44,6 +44,17 @@ const MONTH_NAMES = [
 ];
 const EN_WEEKDAY_ORDER = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+// profiles.timezone is whatever the browser (or a hand-made request) saved:
+// a name Intl doesn't know used to throw here and stop every email after it
+function safeZone(zone: unknown): string {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: String(zone || "Europe/Istanbul") });
+    return String(zone || "Europe/Istanbul");
+  } catch {
+    return "Europe/Istanbul";
+  }
+}
+
 // lesson_date/lesson_time are plain wall-clock strings with no zone of
 // their own - teacherTimezone (bookings.teacher_timezone, migration_37.sql)
 // says which IANA zone they're wall-clock time IN. This turns them into
@@ -57,7 +68,7 @@ function zonedTimeToUtc(dateKey: string, time: string, teacherTimezone: string):
   const offsetAt = (instant: Date) => {
     const parts = Object.fromEntries(
       new Intl.DateTimeFormat("en-US", {
-        timeZone: teacherTimezone || "Europe/Istanbul",
+        timeZone: safeZone(teacherTimezone),
         hour12: false,
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit", second: "2-digit",
@@ -85,7 +96,7 @@ function zonedTimeToUtc(dateKey: string, time: string, teacherTimezone: string):
 function formatDateTimeLabel(lessonInstant: Date, recipientTimezone: string) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
-      timeZone: recipientTimezone || "Europe/Istanbul",
+      timeZone: safeZone(recipientTimezone),
       hour12: false,
       year: "numeric", month: "2-digit", day: "2-digit",
       hour: "2-digit", minute: "2-digit", weekday: "short",
@@ -154,6 +165,9 @@ async function sendEmail(to: string, subject: string, html: string) {
 }
 
 Deno.serve(async (req) => {
+  // set once this run has claimed the booking: whatever goes wrong after
+  // that, the claim is given back so the next run tries again
+  let giveBack: (() => Promise<unknown>) | null = null;
   try {
     if (!TRIGGER_SECRET || req.headers.get("x-armus-trigger-secret") !== TRIGGER_SECRET) {
       return new Response("unauthorized", { status: 401 });
@@ -192,10 +206,11 @@ Deno.serve(async (req) => {
     // already claimed by another run, cancelled since the cron selected
     // it, or doesn't exist any more - nothing to do, this isn't an error
     if (!booking) return new Response("skip", { status: 200 });
+    giveBack = async () => await supabaseAdmin.from("bookings").update({ reminder_sent: false }).eq("id", bookingId);
 
     const lessonInstant = zonedTimeToUtc(booking.lesson_date, booking.lesson_time, booking.teacher_timezone);
     const joinUrl = `${SITE_URL}/class.html?booking=${booking.id}`;
-    const subject = "Dersin yaklaşıyor - ARMUS";
+    const subject = "Dersin yaklaşıyor | ARMUS";
 
     // Starts true and is only ANDed with a real send result - a student
     // or (real, non-demo) teacher profile existing but its email fetch
@@ -216,7 +231,6 @@ Deno.serve(async (req) => {
     // migration_142.sql: each side is marked once it got its email, so a
     // retry after one failed email only goes to the one who missed it
     // (it re-sent both; with the cron's window, 2-3 copies)
-    const firstRun = !booking.reminder_student_sent && !booking.reminder_teacher_sent;
     if (booking.reminder_student_sent) {
       // already had it in an earlier run
     } else if (studentProfile?.email) {
@@ -249,9 +263,11 @@ Deno.serve(async (req) => {
       }
     }
 
-    // the phone/browser notification goes out once, with the first run
-    // (a retry only re-sends the email that failed)
-    if (firstRun) try {
+    // the phone/browser notification goes out once (migration_145.sql's
+    // reminder_push_sent): with both emails failing, every retry counted as
+    // the first run and sent it again
+    if (!booking.reminder_push_sent) try {
+      await supabaseAdmin.from("bookings").update({ reminder_push_sent: true }).eq("id", bookingId);
       const pushResp = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-push-notification`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-armus-trigger-secret": TRIGGER_SECRET },
@@ -267,7 +283,7 @@ Deno.serve(async (req) => {
     // exactly what the cron's wide matching window was meant to prevent.
     // Un-claim it here so the next run retries instead.
     if (!allSent) {
-      await supabaseAdmin.from("bookings").update({ reminder_sent: false }).eq("id", bookingId);
+      await giveBack();
       return new Response("partial failure, will retry", { status: 200 });
     }
 
@@ -275,6 +291,7 @@ Deno.serve(async (req) => {
 
   } catch (err) {
     console.error(err);
+    try { await giveBack?.(); } catch (undoErr) { console.error("giving the reminder back failed", undoErr); }
     return new Response("error", { status: 500 });
   }
 });

@@ -1042,17 +1042,17 @@
   </main>
 
 
-  <script src="i18n.js?v=61"></script>
+  <script src="i18n.js?v=62"></script>
   <script src="teachers-data.js?v=4"></script>
   <script src="favorites.js?v=5"></script>
   <script src="/vendor/supabase-js-2.112.3.js"></script>
-  <script src="supabase-config.js?v=4"></script>
-  <script src="site-settings.js?v=5"></script>
-  <script src="auth.js?v=19"></script>
-  <script src="bookings.js?v=15"></script>
+  <script src="supabase-config.js?v=5"></script>
+  <script src="site-settings.js?v=6"></script>
+  <script src="auth.js?v=20"></script>
+  <script src="bookings.js?v=16"></script>
   <script src="reviews.js?v=7"></script>
-  <script src="marketplace.js?v=8"></script>
-  <script src="messages.js?v=10"></script>
+  <script src="marketplace.js?v=9"></script>
+  <script src="messages.js?v=11"></script>
   <script src="attendance.js?v=11"></script>
   <script>
 
@@ -1268,13 +1268,16 @@
         calRangeLabel.textContent =
           `${days[0].getDate()} ${calMonths[days[0].getMonth()]} – ${days[6].getDate()} ${calMonths[days[6].getMonth()]}`;
         calPrevBtn.disabled = calWeekOffset === 0;
+        calNextBtn.disabled = (calWeekOffset + 1) * 7 > ARMUS_BOOKING_MAX_DAYS;
 
         let anyHidden = false;
 
         days.forEach(date => {
 
           const dateKey = calToDateKey(date);
-          const allSlots = armusSlotsForDate(teacher, dateKey, date.getDay(), busyTimes)
+          // create-payment books up to 60 days ahead
+          const tooFar = Math.round((date - calToday) / 86400000) > ARMUS_BOOKING_MAX_DAYS;
+          const allSlots = tooFar ? [] : armusSlotsForDate(teacher, dateKey, date.getDay(), busyTimes)
             .filter(s => s.available && !armusSlotHasStarted(dateKey, s.time, teacher.timezone, teacher.minNoticeHours));
           const slots = calExpanded ? allSlots : allSlots.slice(0, CAL_SLOT_PEEK);
           if (allSlots.length > slots.length) anyHidden = true;
@@ -1475,7 +1478,7 @@
       // real numbers only - no fabricated "Top X%"/certificate badges
       function renderExperienceText() {
         document.getElementById("experienceText").textContent =
-          `${teacher.experience}, ` +
+          (teacher.experience ? `${teacher.experience}, ` : "") +
           armusT("teacherProfile.completedLessons", "{n} tamamlanmış ders").replace("{n}", teacher.completedLessons) +
           (teacher.students !== undefined
             ? `, ` + armusT("teacherProfile.studentsCount", "{n} öğrenci").replace("{n}", teacher.students)

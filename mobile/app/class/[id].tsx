@@ -31,7 +31,7 @@ import { useAuth } from '../../lib/auth';
 import {
   formatLessonWhenForViewer,
   formatMinutes,
-  getBookingById,
+  loadBookingById,
   lessonWindow,
   roomNameForBooking,
   type Booking,
@@ -46,7 +46,7 @@ import { supabase } from '../../lib/supabase';
 import { colors, fonts, radius } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
 
-type Phase = 'loading' | 'tooEarly' | 'tooLate' | 'noAccess' | 'cancelled' | 'room' | 'checkin' | 'review' | 'questions';
+type Phase = 'loading' | 'loadFailed' | 'tooEarly' | 'tooLate' | 'noAccess' | 'cancelled' | 'room' | 'checkin' | 'review' | 'questions';
 
 // class.html's toolbar: no "invite", "embed" or "share link" buttons, so the
 // call's own UI doesn't hand the room's link to anyone past the two of them
@@ -109,7 +109,8 @@ export default function Class() {
 
   // a teacher's lessons live on the "Bugün" tab, a student's on "Derslerim"
   function goBackToLessons() {
-    router.replace((me?.role ?? profile?.role) === 'teacher' ? '/(tabs)' : '/(tabs)/lessons');
+    // the tabs already open under this screen (replace opened a second copy)
+    router.dismissTo((me?.role ?? profile?.role) === 'teacher' ? '/(tabs)' : '/(tabs)/lessons');
   }
 
   // the first lesson with this teacher: six short questions before
@@ -182,7 +183,7 @@ export default function Class() {
       return;
     }
     // RLS lets more than just the two participants read a booking row
-    // (an admin, for dispute review) - getBookingById succeeding is not
+    // (an admin, for dispute review) - reading it is not
     // the same as "you belong in this call", unlike a booking that
     // doesn't exist or isn't yours at all, which already lands here as
     // `!b` via RLS. Mirrors class.html's explicit isStudent/isTeacher gate.
@@ -214,13 +215,21 @@ export default function Class() {
     setPhase('room');
   }
 
+  // "Tekrar dene" after a lesson that couldn't be read
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!profile) return;
     let active = true;
     const viewer = { id: profile.id, name: profile.name, role: profile.role };
 
-    getBookingById(id).then((b) => {
+    loadBookingById(id).then((b) => {
       if (!active) return;
+      // no connection: this told the lesson's own student "you aren't one
+      // of its participants"
+      if (b === 'error') {
+        setPhase('loadFailed');
+        return;
+      }
       setMe(viewer);
       enter(b, viewer);
     });
@@ -232,7 +241,7 @@ export default function Class() {
     // (a new object), and re-running this reset the phase - a student on
     // the check-in or rating step was thrown back into the room
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, profile?.id]);
+  }, [id, profile?.id, attempt]);
 
   // "tooEarly" only reflects the moment the booking was first fetched - a
   // student who opened the link early would otherwise be stuck on this
@@ -251,8 +260,8 @@ export default function Class() {
       if (now >= joinsFrom) {
         clearInterval(interval);
         // a failed read (no signal) keeps the booking already in hand
-        getBookingById(booking.id).then((fresh) => {
-          if (active) enter(fresh ?? booking, me);
+        loadBookingById(booking.id).then((fresh) => {
+          if (active) enter(fresh === 'error' ? booking : fresh, me);
         });
       } else {
         setMinutesUntil(Math.ceil((joinsFrom.getTime() - now.getTime()) / 60000));
@@ -493,6 +502,21 @@ export default function Class() {
     );
   }
 
+  if (phase === 'loadFailed') {
+    return (
+      <Gate
+        icon="cloud-offline-outline"
+        title={t("Ders yüklenemedi")}
+        subtitle={t("İnternet bağlantını kontrol edip tekrar dene.")}
+        buttonLabel={t("Tekrar dene")}
+        onPress={() => {
+          setPhase('loading');
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
+
   if (phase === 'noAccess') {
     return (
       <Gate
@@ -524,7 +548,7 @@ export default function Class() {
       <Gate
         icon="time-outline"
         title={t("Henüz erken")}
-        subtitle={t("{0} ile {1}, {2} — {3} sonra katılabileceksin.", otherName, when.dateLabel, when.timeRange, formatMinutes(minutesUntil))}
+        subtitle={t("{0} ile {1}, {2}. {3} sonra katılabileceksin.", otherName, when.dateLabel, when.timeRange, formatMinutes(minutesUntil))}
         buttonLabel={t("Derslerime dön")}
         onPress={() => goBackToLessons()}
       />

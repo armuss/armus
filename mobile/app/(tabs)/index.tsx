@@ -12,7 +12,7 @@ import TeacherCard from '../../components/TeacherCard';
 import TeacherHome from '../../components/TeacherHome';
 import { useAuth } from '../../lib/auth';
 import { getFavorites, setFavorite } from '../../lib/favorites';
-import { loadMarketplaceTeachers } from '../../lib/teachers';
+import { isTeacherOnline, loadMarketplaceTeachers } from '../../lib/teachers';
 import type { Teacher } from '../../lib/teachers-data';
 import { colors, fonts, radius } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
@@ -189,6 +189,7 @@ function StudentBrowse() {
         renderItem={({ item }) => (
           <TeacherCard
             teacher={item}
+            online={isTeacherOnline(item)}
             onPress={() => router.push(`/teacher/${item.id}`)}
             isFavorite={favoriteIds.includes(item.id)}
             onToggleFavorite={() => handleToggleFavorite(item.id)}

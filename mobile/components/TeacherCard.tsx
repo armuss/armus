@@ -7,12 +7,13 @@ import { teacherCountry } from '../lib/countries';
 import { shortDisplayName } from '../lib/displayName';
 import { parseLanguages } from '../lib/languages';
 import { colors, fonts } from '../lib/theme';
-import { isTeacherOnline } from '../lib/teachers';
 import type { Teacher } from '../lib/teachers-data';
 import { tr, useLang, useT } from '../lib/i18n';
 
 type Props = {
   teacher: Teacher;
+  /** worked out by the list on every redraw: in here the answer was kept with the teacher and never went out */
+  online?: boolean;
   onPress?: () => void;
   isFavorite?: boolean;
   onToggleFavorite?: () => void;
@@ -39,11 +40,10 @@ const NO_BIO = 'Bu öğretmen henüz bir tanıtım yazısı eklemedi.';
  * bio, and a trial (or lesson) and message button. Only what the teacher's
  * profile really has - a new teacher shows "Yeni" and no zeros.
  */
-export default function TeacherCard({ teacher, onPress, isFavorite, onToggleFavorite, trialTaken, onBook, onMessage, messaging }: Props) {
+export default function TeacherCard({ teacher, online, onPress, isFavorite, onToggleFavorite, trialTaken, onBook, onMessage, messaging }: Props) {
   const t = useT();
   const { lang } = useLang();
   const country = teacherCountry(teacher.country, lang);
-  const online = isTeacherOnline(teacher);
   const lessons = Number(String(teacher.completedLessons ?? '').replace(/[^\d]/g, '')) || 0;
   const students = Number(teacher.students) || 0;
   const num = (n: number) => n.toLocaleString(lang === 'en' ? 'en-US' : 'tr-TR');

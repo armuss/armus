@@ -564,7 +564,7 @@ function Result({
 
       <View style={styles.row}>
         <Pressable
-          onPress={() => router.navigate({ pathname: '/(tabs)', params: { level: levelBand(r.level) } })}
+          onPress={() => router.dismissTo({ pathname: '/(tabs)', params: { level: levelBand(r.level) } })}
           style={({ pressed }) => [styles.creamBtn, styles.flex1, pressed && styles.pressed]}
           accessibilityRole="button"
         >

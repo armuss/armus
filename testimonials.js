@@ -25,7 +25,8 @@ async function armusAdminGetAllTestimonials() {
     .select("*")
     .order("display_order", { ascending: true });
 
-  if (error || !data) return [];
+  // null: couldn't be read (admin.html says so instead of showing none)
+  if (error || !data) return null;
   return data;
 }
 

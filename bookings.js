@@ -6,30 +6,57 @@
  * so teacher_id is stored as plain text rather than a strict FK.
  */
 
-async function armusGetBookingsForStudent(studentId) {
-
-  const { data, error } = await armusSupabase
-    .from("bookings")
-    .select("*")
-    .eq("student_id", studentId)
-    .order("lesson_date", { ascending: true })
-    .order("lesson_time", { ascending: true });
-
-  if (error) return [];
-  return data.map(armusMapBookingRow);
+// Every lesson of one person, oldest first. The API gives at most 1000 rows
+// a call, and oldest-first means the newest ones were the ones missing - so
+// it's read page by page (the app does the same, mobile/lib/bookings.ts).
+// A failed read gives an empty list with .failed set, so a page can say so
+// instead of "you have no lessons".
+async function armusFetchBookings(column, personId) {
+  const PAGE = 1000;
+  const rows = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await armusSupabase
+      .from("bookings")
+      .select("*")
+      .eq(column, personId)
+      .order("lesson_date", { ascending: true })
+      .order("lesson_time", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) {
+      const failed = [];
+      failed.failed = true;
+      return failed;
+    }
+    rows.push(...data);
+    if (data.length < PAGE) return rows.map(armusMapBookingRow);
+  }
 }
 
-async function armusGetBookingsForTeacher(teacherId) {
+function armusGetBookingsForStudent(studentId) {
+  return armusFetchBookings("student_id", studentId);
+}
 
-  const { data, error } = await armusSupabase
-    .from("bookings")
-    .select("*")
-    .eq("teacher_id", teacherId)
-    .order("lesson_date", { ascending: true })
-    .order("lesson_time", { ascending: true });
+function armusGetBookingsForTeacher(teacherId) {
+  return armusFetchBookings("teacher_id", teacherId);
+}
 
-  if (error) return [];
-  return data.map(armusMapBookingRow);
+// the note a page shows at its top when its lessons couldn't be read
+function armusShowLoadFailed(container) {
+  if (!container || document.getElementById("armusLoadFailed")) return;
+  const box = document.createElement("div");
+  box.id = "armusLoadFailed";
+  box.setAttribute("role", "alert");
+  box.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0 0 18px;padding:14px 16px;border-radius:12px;border:1px solid rgba(220,90,90,.35);background:#fdf1f0;color:#b3261e;font-size:13.5px;line-height:1.5;";
+  const text = document.createElement("span");
+  text.textContent = armusT("common.lessonsLoadFailed", "Derslerin yüklenemedi, aşağıdaki bilgiler eksik olabilir.");
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "btn";
+  retry.textContent = armusT("common.retry", "Tekrar dene");
+  retry.addEventListener("click", () => window.location.reload());
+  box.append(text, retry);
+  container.prepend(box);
 }
 
 // Every non-cancelled booking's date+time for a teacher, with no student
@@ -38,15 +65,20 @@ async function armusGetBookingsForTeacher(teacherId) {
 // browsing a teacher's calendar can never see that someone else already
 // took a slot via a plain client query. Goes through the
 // get-teacher-busy-times Edge Function (service role) instead, which
-// deliberately returns only { date, time } pairs - used by
-// armusSlotsForDate to grey out already-taken slots.
+// deliberately returns only { date, time, minutes } - used by
+// armusSlotsForDate to grey out already-taken slots. The times are in the
+// teacher's current timezone, like their open hours.
 async function armusGetTeacherBusyTimes(teacherId) {
 
   const { data, error } = await armusSupabase.functions.invoke("get-teacher-busy-times", {
     body: { teacherId },
   });
 
-  if (error || !data || !data.busy) return [];
+  if (error || !data || !data.busy) {
+    const failed = [];
+    failed.failed = true;
+    return failed;
+  }
   return data.busy;
 }
 
@@ -65,6 +97,9 @@ async function armusGetBookingById(bookingId) {
   if (error || !data) return null;
   return armusMapBookingRow(data);
 }
+
+// create-payment takes a lesson at most this many days ahead
+const ARMUS_BOOKING_MAX_DAYS = 60;
 
 const ARMUS_DAY_NAMES = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
 const ARMUS_MONTH_NAMES = [
@@ -119,6 +154,9 @@ function armusMapBookingRow(row) {
     refunded: row.refunded,
     lateCancel: row.late_cancel === true,
     teacherNoShow: row.teacher_no_show === true,
+    // migration_145.sql: the student went on to a paid lesson with this
+    // teacher and then deleted the account - the trial stays earned
+    trialConverted: row.trial_converted === true,
     cancelledAt: row.cancelled_at || null,
     countsAsTeacherCancel: row.counts_as_teacher_cancel === true,
     cancelWeight: Number(row.cancel_weight) || 1,
@@ -206,6 +244,7 @@ function armusFormatLessonWhen(booking) {
 function armusTrialCountsAsEarned(booking, allBookings, credits) {
 
   if (booking.type !== "trial") return true;
+  if (booking.trialConverted) return true;
 
   const hasRealLesson = (allBookings || []).some(b =>
     b.id !== booking.id &&
@@ -288,8 +327,14 @@ function armusCreditCoverage(credit, teacherId, type, price, minutes = 50) {
   // migration_142.sql: a credit paid for a 25-minute trial covers a longer
   // lesson only for what it's worth - the card pays the rest
   const creditMinutes = Number(credit.duration_minutes) === 25 ? 25 : 50;
-  if (sameTeacher && !credit.transferred_at && creditMinutes >= minutes) {
+  if (sameTeacher && !credit.transferred_at && creditMinutes === minutes) {
     return { credit, bookingPrice: value, topUp: 0, leftover: 0 };
+  }
+  // a whole lesson's credit on a 25-minute trial: covered too, but at the
+  // trial's own price, and the page says the rest isn't paid back (it was
+  // booked at the full lesson's price without a word)
+  if (sameTeacher && !credit.transferred_at && creditMinutes > minutes) {
+    return { credit, bookingPrice: Math.min(value, price), topUp: 0, leftover: Math.max(0, Math.round((value - price) * 100) / 100) };
   }
   const topUp = Math.round((price - value) * 100) / 100;
   if (topUp >= ARMUS_MIN_TOPUP) return { credit, bookingPrice: price, topUp, leftover: 0 };
@@ -371,7 +416,7 @@ async function armusCancelBooking(bookingId) {
     const serverMessage = typeof armusEdgeErrorMessage === "function"
       ? await armusEdgeErrorMessage(error)
       : null;
-    return { ok: false, error: (data && data.error) || serverMessage || "Rezervasyon iptal edilemedi." };
+    return { ok: false, error: (data && data.error) || serverMessage || armusT("booking.cancelFailed", "Rezervasyon iptal edilemedi.") };
   }
 
   return { ok: true, refunded: data.refunded, refundEligible: data.refundEligible, lateCancel: !!data.lateCancel };
@@ -386,7 +431,7 @@ async function armusInvokeReschedule(body, fallbackError) {
     const serverMessage = typeof armusEdgeErrorMessage === "function"
       ? await armusEdgeErrorMessage(error)
       : null;
-    return { ok: false, error: (data && data.error) || serverMessage || fallbackError };
+    return { ok: false, error: (data && data.error) || serverMessage || armusTranslateServerText(fallbackError) };
   }
   return { ok: true, ...data };
 }
@@ -547,6 +592,19 @@ function armusFormatDateLabelForViewer(dateKey, time, teacherTimezone) {
     : `${start.getDate()} ${months[start.getMonth()]}, ${days[start.getDay()]}`;
 }
 
+// The same moment's date and time on another zone's clock. A lesson keeps
+// the zone it was booked in; a teacher's open hours are in the zone they're
+// in now - to compare the two, one has to be moved.
+function armusMoveToZone(dateKey, time, fromZone, toZone) {
+  if (!toZone || fromZone === toZone) return { date: dateKey, time };
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: toZone, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }).formatToParts(armusZonedTimeToUtc(dateKey, time, fromZone)).map(part => [part.type, part.value])
+  );
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour === "24" ? "00" : p.hour}:${p.minute}` };
+}
+
 // "10:00" -> "10:00 – 10:50"
 function armusFormatTimeRange(startTime, durationMinutes = ARMUS_LESSON_MINUTES) {
 
@@ -655,6 +713,12 @@ function armusIsPaidLateCancel(booking) {
   return booking.status === "cancelled" && booking.lateCancel === true && booking.type === "lesson";
 }
 
+// Minutes really taught, for the commission tier: a short trial counts 25
+// (mobile/lib/earnings.ts counts the same).
+function armusTaughtMinutes(bookings) {
+  return (bookings || []).reduce((sum, b) => sum + armusLessonMinutes(b), 0);
+}
+
 // Every half-hour lesson start time in a day: "00:00", "00:30", ... "23:30".
 // Shared by the availability grids (apply-teacher.html, dashboard.html)
 // and the booking slot picker (booking.html) so they always agree on
@@ -689,7 +753,8 @@ function armusHashCode(str) {
 // availability says about it. A plain armusMapBookingRow[] also works
 // here (it carries the same date/time fields, plus a status this
 // function skips cancelled rows on if present).
-function armusSlotsForDate(teacher, dateKey, dayOfWeek, busyTimes) {
+// lessonMinutes: how long the new lesson is (25 for a short trial).
+function armusSlotsForDate(teacher, dateKey, dayOfWeek, busyTimes, lessonMinutes = ARMUS_LESSON_MINUTES) {
 
   const ALL_SLOTS = armusAllTimeSlots();
 
@@ -698,9 +763,10 @@ function armusSlotsForDate(teacher, dateKey, dayOfWeek, busyTimes) {
   // overlaps the 10:30 slot too (10:30-11:20) - it was only ever being
   // marked taken itself, by exact (date, time) match, leaving every
   // slot 30 minutes after an existing booking to show as "available"
-  // even though booking it would double-book that half hour. Two
-  // same-day slots overlap exactly when they're 0 or 30 minutes apart
-  // (60+ apart never overlaps on this grid) - pure wall-clock slot
+  // even though booking it would double-book that half hour. Each side
+  // counts with its own length: after a 25-minute trial at 10:00 the
+  // 10:30 slot is free (sss.html says so), and a 25-minute trial fits at
+  // 10:00 before a lesson at 10:30 - pure wall-clock slot
   // arithmetic, no timezone math needed for the same-day case. A slot
   // near midnight can also overlap the ADJACENT calendar date's slot
   // near the other end of the day, so busy times from the day before
@@ -725,18 +791,14 @@ function armusSlotsForDate(teacher, dateKey, dayOfWeek, busyTimes) {
     if (b.status === "cancelled") return;
     if (b.date !== dateKey && b.date !== prevDateKey && b.date !== nextDateKey) return;
     if (!busyMinutesByDate.has(b.date)) busyMinutesByDate.set(b.date, []);
-    busyMinutesByDate.get(b.date).push(minutesOf(b.time));
+    busyMinutesByDate.get(b.date).push({ start: minutesOf(b.time), length: Number(b.minutes || b.durationMinutes) || ARMUS_LESSON_MINUTES });
   });
 
   function overlapsBusySlot(time) {
     const m = minutesOf(time);
-    const sameDay = busyMinutesByDate.get(dateKey) || [];
-    if (sameDay.some(busyM => Math.abs(busyM - m) < ARMUS_LESSON_MINUTES)) return true;
-    const prevDay = busyMinutesByDate.get(prevDateKey) || [];
-    if (prevDay.some(busyM => Math.abs((busyM - DAY_MINUTES) - m) < ARMUS_LESSON_MINUTES)) return true;
-    const nextDay = busyMinutesByDate.get(nextDateKey) || [];
-    if (nextDay.some(busyM => Math.abs((busyM + DAY_MINUTES) - m) < ARMUS_LESSON_MINUTES)) return true;
-    return false;
+    const hits = (key, shift) => (busyMinutesByDate.get(key) || []).some(b =>
+      m < b.start + shift + b.length && b.start + shift < m + lessonMinutes);
+    return hits(dateKey, 0) || hits(prevDateKey, -DAY_MINUTES) || hits(nextDateKey, DAY_MINUTES);
   }
 
   // the dashboard.html weekly timeline (a recurring day-of-week pattern,

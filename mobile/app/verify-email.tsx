@@ -61,14 +61,16 @@ export default function VerifyEmail() {
 
   // like register?resume=1: arriving here sends a fresh code
   useEffect(() => {
-    if (!profile || sentOnce.current) return;
+    if (!profile) return;
     if (!needsEmailVerification(profile) && profile.email_verified) {
       router.replace('/(tabs)');
       return;
     }
+    if (sentOnce.current) return;
     sentOnce.current = true;
     sendCode(true);
-  }, [profile?.id]);
+    // email_verified: the code was entered on the website meanwhile
+  }, [profile?.id, profile?.email_verified]);
 
   useEffect(() => {
     if (cooldown <= 0) return;

@@ -80,6 +80,9 @@ const Captcha = forwardRef<CaptchaHandle>(function Captcha(_props, ref) {
       <WebView
         key={run}
         source={{ uri: `${SITE_URL}/captcha` }}
+        // Turnstile draws its box in an about:srcdoc frame, which the web
+        // view refuses unless it's named here
+        originWhitelist={['https://*', 'about:srcdoc']}
         onMessage={onMessage}
         onError={() => settle(null)}
         onHttpError={() => settle(null)}

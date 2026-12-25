@@ -66,6 +66,17 @@ function isHalfHourSlot(value: unknown) {
   return typeof value === "string" && /^([01][0-9]|2[0-3]):(00|30)$/.test(value);
 }
 
+// profiles.timezone is whatever the browser (or a hand-made request) saved:
+// a name Intl doesn't know used to throw here and stop every email after it
+function safeZone(zone: unknown): string {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: String(zone || "Europe/Istanbul") });
+    return String(zone || "Europe/Istanbul");
+  } catch {
+    return "Europe/Istanbul";
+  }
+}
+
 // mirrors cancel-booking's armusZonedTimeToUtc
 function zonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string): Date {
   const guess = new Date(`${dateStr}T${timeStr}:00Z`);
@@ -73,7 +84,7 @@ function zonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string): Dat
   const offsetAt = (instant: Date) => {
     const parts = Object.fromEntries(
       new Intl.DateTimeFormat("en-US", {
-        timeZone: timeZone || "Europe/Istanbul",
+        timeZone: safeZone(timeZone),
         hour12: false,
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit", second: "2-digit",
@@ -97,7 +108,7 @@ function zonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string): Dat
 function formatDateTimeLabel(lessonInstant: Date, recipientTimezone: string) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
-      timeZone: recipientTimezone || "Europe/Istanbul",
+      timeZone: safeZone(recipientTimezone),
       hour12: false,
       year: "numeric", month: "2-digit", day: "2-digit",
       hour: "2-digit", minute: "2-digit", weekday: "short",
@@ -185,6 +196,10 @@ const MSG_SLOT_TAKEN = "Bu saat az önce doldu ya da öğretmenin başka bir der
 const MSG_NOT_MOVABLE = "Bu dersin saati artık değiştirilemez (ders başladı ya da iptal edildi).";
 const MAX_STUDENT_MOVES = 2;
 const MAX_TEACHER_PROPOSALS = 2;
+// a request inside the 12 hours replaces the student's last one and emails
+// the teacher again
+const MAX_STUDENT_REQUESTS = 5;
+const MSG_REQUEST_LIMIT = "Bu ders için çok fazla saat değişikliği isteği gönderdin. Öğretmenine mesaj yazabilir ya da ders saatinde katılabilirsin.";
 const MSG_MOVE_LIMIT = "Bu ders zaten 2 kez taşındı. Bir ders en fazla 2 kez taşınabilir.";
 const MSG_PROPOSAL_LIMIT = "Bu ders için en fazla 2 kez yeni saat önerebilirsin. Öğrencin kabul etmezse ders kendi saatinde yapılır.";
 
@@ -280,14 +295,27 @@ Deno.serve(async (req) => {
       // a student can only pick from the teacher's own open hours; a
       // teacher proposing is offering their own time, any free slot
       if (isStudent) {
-        const dayOfWeek = new Date(`${newDate}T00:00:00Z`).getUTCDay();
+        let dayOfWeek = new Date(`${newDate}T00:00:00Z`).getUTCDay();
+        let slotTime = newTime;
         let open: boolean;
         if (DEMO_TEACHER_IDS.includes(booking.teacher_id)) {
           open = armusHashCode(booking.teacher_id + newDate + newTime) % 3 !== 0;
         } else {
           const teacherProfile = await loadProfile(booking.teacher_id);
+          // the lesson keeps the zone it was booked in, the open hours are
+          // in the zone the teacher is in now - after a move abroad those
+          // are two different clocks
+          const teacherZone = safeZone(teacherProfile?.timezone);
+          if (teacherZone !== safeZone(booking.teacher_timezone)) {
+            const local = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+              timeZone: teacherZone, hour12: false,
+              year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+            }).formatToParts(newStart).map((p) => [p.type, p.value]));
+            dayOfWeek = new Date(`${local.year}-${local.month}-${local.day}T00:00:00Z`).getUTCDay();
+            slotTime = `${local.hour === "24" ? "00" : local.hour}:${local.minute}`;
+          }
           open = !!teacherProfile && isSlotInTeacherAvailability(
-            teacherProfile.weekly_availability, teacherProfile.availability_dates, dayOfWeek, newTime,
+            teacherProfile.weekly_availability, teacherProfile.availability_dates, dayOfWeek, slotTime,
           );
           // migration_144.sql: the teacher's notice holds for a move too
           const noticeHours = teacherProfile?.min_booking_notice_hours === 24 ? 24 : 12;
@@ -318,6 +346,28 @@ Deno.serve(async (req) => {
       });
       if (overlaps) return jsonResponse({ error: MSG_SLOT_TAKEN }, 409);
 
+      // the student's own lessons with other teachers: a lesson moved onto
+      // one of them is a lesson lost
+      const { data: studentNearby } = await supabaseAdmin
+        .from("bookings")
+        .select("id, lesson_date, lesson_time, teacher_timezone, duration_minutes")
+        .eq("student_id", booking.student_id)
+        .neq("status", "cancelled")
+        .gte("lesson_date", new Date(newStart.getTime() - 2 * 86_400_000).toISOString().slice(0, 10))
+        .lte("lesson_date", new Date(newStart.getTime() + 2 * 86_400_000).toISOString().slice(0, 10));
+      const studentBusy = (studentNearby || []).some((b: any) => {
+        if (b.id === booking.id) return false;
+        const start = zonedTimeToUtc(b.lesson_date, b.lesson_time, b.teacher_timezone).getTime();
+        return start < newStart.getTime() + movedMs && start + lengthMs(b) > newStart.getTime();
+      });
+      if (studentBusy) {
+        return jsonResponse({
+          error: isStudent
+            ? "Bu saatte zaten başka bir dersin var. Lütfen başka bir saat seç."
+            : "Öğrencinin bu saatte başka bir dersi var. Lütfen başka bir saat öner.",
+        }, 409);
+      }
+
       const hoursUntil = (lessonStart.getTime() - Date.now()) / 3_600_000;
 
       // checked before anything is touched (the requester's own open
@@ -327,12 +377,17 @@ Deno.serve(async (req) => {
         .select("requested_by, status")
         .eq("booking_id", booking.id);
       const studentMoves = (history || []).filter((r: any) => r.requested_by === "student" && r.status === "accepted").length;
+      const studentRequests = (history || []).filter((r: any) => r.requested_by === "student").length;
       const teacherProposals = (history || []).filter((r: any) => r.requested_by === "teacher").length;
       if (isStudent && studentMoves >= MAX_STUDENT_MOVES) {
         return jsonResponse({ error: MSG_MOVE_LIMIT, limitReached: true }, 409);
       }
       if (!isStudent && teacherProposals >= MAX_TEACHER_PROPOSALS) {
         return jsonResponse({ error: MSG_PROPOSAL_LIMIT, limitReached: true }, 409);
+      }
+
+      if (isStudent && hoursUntil < FREE_RESCHEDULE_HOURS && studentRequests >= MAX_STUDENT_REQUESTS + studentMoves) {
+        return jsonResponse({ error: MSG_REQUEST_LIMIT, limitReached: true }, 429);
       }
 
       const other = await counterpart(booking, role);
@@ -348,7 +403,7 @@ Deno.serve(async (req) => {
         if (other.profile?.email) {
           await sendEmail(
             other.profile.email,
-            "Bir dersin yeni saate taşındı - ARMUS",
+            "Bir dersin yeni saate taşındı | ARMUS",
             emailHtml(other.profile.name,
               `<strong style="color:#f4f4f2;">${escapeHtml(booking.student_name)}</strong> dersini yeni bir saate taşıdı:<br>` +
               `<span style="text-decoration:line-through;">${lessonLabel(booking.lesson_date, booking.lesson_time, booking, other.profile)}</span> → ` +
@@ -402,7 +457,7 @@ Deno.serve(async (req) => {
         const verb = isStudent ? "dersin için yeni bir saat istiyor" : "dersin için yeni bir saat öneriyor";
         await sendEmail(
           other.profile.email,
-          "Ders saati değişikliği isteği - ARMUS",
+          "Ders saati değişikliği isteği | ARMUS",
           emailHtml(other.profile.name,
             `${who}, ${lessonLabel(booking.lesson_date, booking.lesson_time, booking, other.profile)} ${verb}: ` +
             `<strong style="color:#e8c777;">${lessonLabel(newDate, newTime, booking, other.profile)}</strong>.<br>` +
@@ -455,7 +510,7 @@ Deno.serve(async (req) => {
         if (requesterSide.profile?.email) {
           await sendEmail(
             requesterSide.profile.email,
-            "Ders saati değişti - ARMUS",
+            "Ders saati değişti | ARMUS",
             emailHtml(requesterSide.profile.name,
               `<strong style="color:#f4f4f2;">${escapeHtml(responderName)}</strong> saat değişikliğini kabul etti. Dersin artık ` +
               `<strong style="color:#e8c777;">${lessonLabel(request.new_date, request.new_time, booking, requesterSide.profile)}</strong>.`,
@@ -472,7 +527,7 @@ Deno.serve(async (req) => {
       if (requesterSide.profile?.email) {
         await sendEmail(
           requesterSide.profile.email,
-          "Saat değişikliği kabul edilmedi - ARMUS",
+          "Saat değişikliği kabul edilmedi | ARMUS",
           emailHtml(requesterSide.profile.name,
             `<strong style="color:#f4f4f2;">${escapeHtml(responderName)}</strong> saat değişikliğini kabul etmedi. Ders eski saatinde kalıyor: ` +
             `<strong style="color:#e8c777;">${lessonLabel(booking.lesson_date, booking.lesson_time, booking, requesterSide.profile)}</strong>.`,

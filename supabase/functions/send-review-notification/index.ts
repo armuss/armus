@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
 
     await sendEmail(
       teacher.email,
-      "Yeni bir değerlendirme aldın - ARMUS",
+      "Yeni bir değerlendirme aldın | ARMUS",
       newReviewEmailHtml(teacher.name, review.student_name, review.stars, review.comment || ""),
     );
 

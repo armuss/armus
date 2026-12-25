@@ -399,6 +399,17 @@
       margin-left: auto;
     }
 
+    .thread-block-btn {
+      margin-left: auto;
+      padding: 7px 12px;
+      border: 1px solid var(--armus-border);
+      border-radius: 10px;
+      background: transparent;
+      color: var(--armus-muted);
+      font: 600 12px Inter, sans-serif;
+      cursor: pointer;
+    }
+
     .thread-header a.thread-header-profile-link {
       display: flex;
       align-items: center;
@@ -1205,7 +1216,7 @@
         </div>
         <div class="chat-warning" id="chatWarning"></div>
         <div class="recording-bar" id="recordingIndicator" style="display: none;">
-          <button type="button" id="cancelRecordingBtn" class="recording-cancel" title="İptal" data-i18n-title="class.cancel" aria-label="İptal">
+          <button type="button" id="cancelRecordingBtn" class="recording-cancel" title="İptal" data-i18n-title="class.cancel" aria-label="İptal" data-i18n-aria="class.cancel">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>
           </button>
           <div class="recording-mid">
@@ -1213,7 +1224,7 @@
             <div class="recording-wave" id="recordingWave"></div>
             <span id="recordingTimer">0:00</span>
           </div>
-          <button type="button" id="sendRecordingBtn" class="recording-send" title="Gönder" data-i18n-title="contact.submit" aria-label="Gönder">
+          <button type="button" id="sendRecordingBtn" class="recording-send" title="Gönder" data-i18n-title="contact.submit" aria-label="Gönder" data-i18n-aria="contact.submit">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2z"></path></svg>
           </button>
         </div>
@@ -1225,7 +1236,7 @@
           <button type="button" class="icon-btn" id="micBtn" title="Sesli mesaj gönder" data-i18n-title="messages.micTitle">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 10a7 7 0 0 0 14 0"></path><line x1="12" y1="19" x2="12" y2="22"></line><line x1="8" y1="22" x2="16" y2="22"></line></svg>
           </button>
-          <textarea id="messageInput" placeholder="Bir mesaj yaz..." data-i18n-placeholder="messages.inputPlaceholder"></textarea>
+          <textarea id="messageInput" maxlength="10000" placeholder="Bir mesaj yaz..." data-i18n-placeholder="messages.inputPlaceholder"></textarea>
           <button type="submit" data-i18n="contact.submit">Gönder</button>
         </form>
       </div>
@@ -1254,17 +1265,36 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=61"></script>
+  <div class="report-modal-overlay" id="blockStudentModalOverlay" hidden>
+    <div class="report-modal">
+      <h2 data-i18n="teacherDash.blockReasonTitle">Öğrenciyi Engelle</h2>
+      <p data-i18n="teacherDash.blockReasonIntro">Engellersen bu öğrenci seninle yeni bir ders rezervasyonu yapamaz, sana mesaj gönderemez ve aranızdaki henüz başlamamış dersler otomatik iptal edilip kendisine ders hakkı olarak geri verilir.</p>
+      <select id="blockReasonSelect">
+        <option value="harassment" data-i18n="teacherDash.blockReasonHarassment">Taciz / uygunsuz davranış</option>
+        <option value="payment_bypass" data-i18n="teacherDash.blockReasonPaymentBypass">Platform dışında ödeme teklif etti</option>
+        <option value="scam" data-i18n="teacherDash.blockReasonScam">Dolandırıcılık şüphesi</option>
+        <option value="dont_want_to_teach" data-i18n="teacherDash.blockReasonDontWantToTeach">Bu öğrenciye ders vermek istemiyorum</option>
+        <option value="other" data-i18n="teacherDash.blockReasonOther">Diğer</option>
+      </select>
+      <textarea id="blockNote" style="display:none;" data-i18n-placeholder="teacherDash.blockReasonNotePlaceholder" placeholder="Kısaca açıklar mısın? (isteğe bağlı)"></textarea>
+      <div class="report-modal-actions">
+        <button type="button" class="btn" id="blockCancelBtn" data-i18n="class.cancel">İptal</button>
+        <button type="button" class="btn btn-light" id="blockConfirmBtn" data-i18n="teacherDash.blockStudent">Engelle</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="i18n.js?v=62"></script>
   <script src="teachers-data.js?v=4"></script>
   <script src="/vendor/supabase-js-2.112.3.js"></script>
-  <script src="supabase-config.js?v=4"></script>
-  <script src="site-settings.js?v=5"></script>
-  <script src="auth.js?v=19"></script>
-  <script src="bookings.js?v=15"></script>
+  <script src="supabase-config.js?v=5"></script>
+  <script src="site-settings.js?v=6"></script>
+  <script src="auth.js?v=20"></script>
+  <script src="bookings.js?v=16"></script>
   <script src="reviews.js?v=7"></script>
-  <script src="marketplace.js?v=8"></script>
-  <script src="messages.js?v=10"></script>
-  <script src="teacher-blocks.js?v=2"></script>
+  <script src="marketplace.js?v=9"></script>
+  <script src="messages.js?v=11"></script>
+  <script src="teacher-blocks.js?v=6"></script>
   <script>
 
     const gate = document.getElementById("gate");
@@ -1273,6 +1303,11 @@
     let currentSession = null;
     let currentChannel = null;
     let activeConversationId = null;
+    // text typed but not sent, per conversation: it used to stay in the box
+    // under the next person's name, and Enter sent it to them
+    const drafts = {};
+    // whose messages are on screen (null while a thread is loading)
+    let loadedConversationId = null;
     let activeConversationHasBooking = false;
     // migration_101.sql: whether the TEACHER on the active conversation
     // has blocked the current (student) viewer - only ever computed for
@@ -1355,6 +1390,57 @@
 
         item.addEventListener("click", () => openConversation(c.id, c.otherName, c.otherPhoto, c.otherId));
         list.appendChild(item);
+      });
+    }
+
+    // read only when the page is really being looked at: in a background
+    // tab every message was marked read the moment it arrived
+    async function markRead(conversationId) {
+      if (document.visibilityState !== "visible") return;
+      await armusMarkMessagesRead(conversationId, currentSession.id);
+    }
+
+    // What was written while the connection was down, the laptop asleep or
+    // the tab in the background: the live channel doesn't send it again.
+    let catchingUp = false;
+    async function catchUp() {
+      const conversationId = activeConversationId;
+      if (!currentSession || catchingUp) return;
+      if (!conversationId) { refreshConvoList(null); return; }
+      if (loadedConversationId !== conversationId) return;
+      catchingUp = true;
+      try {
+        const messages = await armusGetMessages(conversationId);
+        if (activeConversationId !== conversationId || messages.failed) return;
+        messages.forEach(message => {
+          const shown = messagesById[message.id];
+          if (!shown) appendMessage(message);
+          else if (shown.edited_at !== message.edited_at || shown.deleted_at !== message.deleted_at) updateMessageInPlace(message);
+        });
+        loadReactions(conversationId);
+        await markRead(conversationId);
+        await refreshConvoList(conversationId);
+      } finally {
+        catchingUp = false;
+      }
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") catchUp();
+    });
+    window.addEventListener("online", catchUp);
+
+    // from a notification (sw.js, or ?c= in the address)
+    async function openConversationById(conversationId) {
+      if (!currentSession || conversationId === activeConversationId) return conversationId === activeConversationId;
+      // a voice message is being recorded: opening another chat would drop it
+      if (mediaRecorder && mediaRecorder.state === "recording") { refreshConvoList(activeConversationId); return false; }
+      const match = (await refreshConvoList(activeConversationId)).find(c => c.id === conversationId);
+      if (match) await openConversation(match.id, match.otherName, match.otherPhoto, match.otherId);
+      return Boolean(match);
+    }
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("message", event => {
+        if (event.data && event.data.type === "armus:open-conversation") openConversationById(event.data.id);
       });
     }
 
@@ -1466,10 +1552,71 @@
       extra.innerHTML = html;
     }
 
+    // "Engelle" beside the student's name, for teachers. The students list
+    // on their panel only has students with a lesson, so someone who just
+    // writes couldn't be blocked anywhere.
+    async function renderBlockButton(conversationId, otherId) {
+      if (currentSession.role !== "teacher" || currentSession.is_admin) return;
+      const blocked = (await armusGetBlockedStudents(currentSession.id)).has(otherId);
+      const header = document.getElementById("threadHeader");
+      if (activeConversationId !== conversationId) return;
+      const old = header.querySelector(".thread-block-btn");
+      if (old) old.remove();
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "thread-block-btn";
+      button.textContent = blocked
+        ? armusT("teacherDash.unblockStudent", "Engeli Kaldır")
+        : armusT("teacherDash.blockStudent", "Engelle");
+      header.appendChild(button);
+
+      button.addEventListener("click", async () => {
+        if (blocked) {
+          if (!confirm(armusT("teacherDash.unblockStudentConfirm", "Bu öğrencinin engelini kaldırmak istediğine emin misin?"))) return;
+          button.disabled = true;
+          if (!await armusUnblockStudent(currentSession.id, otherId)) {
+            alert(armusT("teacherDash.blockActionFailed", "İşlem başarısız oldu, tekrar dene."));
+          }
+        } else {
+          const picked = await openReasonModal("block");
+          if (!picked) return;
+          button.disabled = true;
+          const result = await armusBlockStudent(currentSession.id, otherId, picked.reason, picked.note);
+          if (!result.ok) {
+            alert(result.isAdmin
+              ? armusT("messages.cannotBlockTeam", "ARMUS ekibi engellenemez.")
+              : armusT("teacherDash.blockActionFailed", "İşlem başarısız oldu, tekrar dene."));
+          } else if (result.failedCount > 0) {
+            alert(armusT("teacherDash.blockSomeLessonsLeft", "Öğrenci engellendi ama aranızdaki bazı dersler iptal edilemedi. Ders listesinden kendin iptal et."));
+          } else if (result.cancelledCount > 0) {
+            alert(armusT("teacherDash.blockCancelledLessons", "Bu öğrenciyle aranızdaki {count} ders otomatik iptal edildi ve kendisine ders hakkı olarak geri verildi.").replace("{count}", result.cancelledCount));
+          }
+        }
+        button.disabled = false;
+        renderBlockButton(conversationId, otherId);
+      });
+    }
+
     async function openConversation(conversationId, otherName, otherPhoto, otherId) {
 
+      const input = document.getElementById("messageInput");
+      const switching = activeConversationId !== conversationId;
+      if (switching) {
+        if (activeConversationId) drafts[activeConversationId] = input.value;
+        input.value = drafts[conversationId] || "";
+      }
+
       activeConversationId = conversationId;
+      loadedConversationId = null;
       hideChatWarning();
+      // the recording belongs to the chat being left; its bar stayed on
+      // screen under this one's name
+      if (switching && mediaRecorder && mediaRecorder.state === "recording") {
+        recordingCancelled = true;
+        mediaRecorder.stop();
+        showChatWarning(armusT("messages.recordingDropped", "Başka bir sohbete geçtiğin için ses kaydın iptal edildi."));
+      }
 
       // Switching the realtime subscription right here, before any of
       // the awaits below, instead of after loadThread() resolved like
@@ -1493,12 +1640,13 @@
         message => {
           if (activeConversationId !== conversationId) return;
           appendMessage(message);
-          if (message.sender_id !== currentSession.id) {
-            armusMarkMessagesRead(conversationId, currentSession.id);
-          }
+          if (message.sender_id !== currentSession.id) markRead(conversationId);
         },
-        async message => {
+        async change => {
           if (activeConversationId !== conversationId) return;
+          // a long text that didn't change isn't part of the event: marking
+          // it read emptied the bubble
+          const message = { ...messagesById[change.id], ...change };
           if (message.deleted_at && currentSession.is_admin && !deletedOriginals[message.id]) {
             Object.assign(deletedOriginals, await armusAdminGetDeletedOriginals([message.id]));
             if (activeConversationId !== conversationId) return;
@@ -1509,6 +1657,9 @@
         messageId => {
           if (activeConversationId !== conversationId) return;
           if (messagesById[messageId]) removeMessageRow(messageId);
+        },
+        () => {
+          if (activeConversationId === conversationId) catchUp();
         }
       );
 
@@ -1531,6 +1682,7 @@
       document.getElementById("threadForm").style.display = "flex";
 
       renderConvoContext(conversationId, otherId, otherName, otherPhoto);
+      renderBlockButton(conversationId, otherId);
 
       // Everything below this point awaits at least once, so a second
       // openConversation() call (the user clicking another conversation
@@ -1562,7 +1714,7 @@
       if (activeConversationId !== conversationId) return;
       loadReactions(conversationId);
 
-      await armusMarkMessagesRead(conversationId, currentSession.id);
+      await markRead(conversationId);
       if (activeConversationId !== conversationId) return;
       await refreshConvoList(conversationId);
     }
@@ -1600,16 +1752,15 @@
     const DELETE_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>';
     const REPORT_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="13" height="13"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="3"></line></svg>';
 
-    // Promise-based, same pattern as dashboard.html's own block-reason
-    // modal: resolves with { reason, note } once confirmed, or null if
-    // cancelled.
-    function openReportMessageModal() {
+    // kind: "report" (a message) or "block" (a student). Resolves with
+    // { reason, note } once confirmed, or null if cancelled.
+    function openReasonModal(kind) {
       return new Promise(resolve => {
-        const overlay = document.getElementById("reportMessageModalOverlay");
-        const select = document.getElementById("reportReasonSelect");
-        const note = document.getElementById("reportNote");
-        const confirmBtn = document.getElementById("reportConfirmBtn");
-        const cancelBtn = document.getElementById("reportCancelBtn");
+        const overlay = document.getElementById(kind === "block" ? "blockStudentModalOverlay" : "reportMessageModalOverlay");
+        const select = document.getElementById(kind + "ReasonSelect");
+        const note = document.getElementById(kind + "Note");
+        const confirmBtn = document.getElementById(kind + "ConfirmBtn");
+        const cancelBtn = document.getElementById(kind + "CancelBtn");
 
         select.value = "harassment";
         note.value = "";
@@ -1646,7 +1797,7 @@
     }
 
     async function reportMessageFlow(message, row) {
-      const picked = await openReportMessageModal();
+      const picked = await openReasonModal("report");
       if (!picked) return;
 
       const result = await armusReportMessage(message, picked.reason, picked.note);
@@ -1887,7 +2038,12 @@
 
         if (result === "expired") {
           showChatWarning(armusT("messages.editExpired15", "Bu mesajı düzenleme süresi doldu (gönderildikten sonraki 15 dakika içinde düzenlenebilir)."));
-        } else if (result === "denied" || result === false) {
+        } else if (result === "blocked") {
+          showChatWarning(armusT(
+            "messages.contactPolicyBlockedShort",
+            "Bu mesaj gönderilemedi: telefon numarası, e-posta veya platform dışı iletişim bilgisi paylaşımı, resmi bir ders rezervasyonu olana kadar yasak."
+          ));
+        } else if (typeof result !== "object" || !result) {
           showChatWarning(armusT("messages.editDenied", "Mesaj düzenlenemedi."));
         } else {
           updateMessageInPlace(result);
@@ -2068,8 +2224,18 @@
       row.dataset.msgId = message.id;
       fillMessageRow(row, message);
 
-      body.appendChild(row);
-      body.scrollTop = body.scrollHeight;
+      // in the order they were written: one that arrives while the thread
+      // is still loading was left standing above the older ones
+      const at = new Date(message.created_at).getTime();
+      const rows = body.querySelectorAll(".msg-row[data-msg-id]");
+      let next = null;
+      for (let i = rows.length - 1; i >= 0; i -= 1) {
+        const other = messagesById[rows[i].dataset.msgId];
+        if (!other || new Date(other.created_at).getTime() <= at) break;
+        next = rows[i];
+      }
+      body.insertBefore(row, next);
+      if (!next) body.scrollTop = body.scrollHeight;
     }
 
     // Applies an edited/updated message (from a successful edit, a
@@ -2107,17 +2273,38 @@
         : {};
       if (activeConversationId !== conversationId) return;
 
-      if (messages.length === 0) {
+      if (messages.failed) {
+        body.innerHTML = `<div class="thread-placeholder">${armusT("messages.threadLoadFailed", "Mesajlar yüklenemedi. İnternetini kontrol edip sayfayı yenile.")}</div>`;
+        return;
+      }
+      loadedConversationId = conversationId;
+
+      if (messages.length === 0 && !body.querySelector(".msg-row")) {
         body.innerHTML = `<div class="thread-placeholder">${armusT("messages.emptyThread", "Henüz mesaj yok, ilk mesajı sen gönder.")}</div>`;
         return;
       }
 
       messages.forEach(appendMessage);
+      body.scrollTop = body.scrollHeight;
     }
 
+    let convoListRequest = 0;
+    let lastConversations = [];
     async function refreshConvoList(activeId) {
+      const request = ++convoListRequest;
       const conversations = await armusGetConversations();
-      renderConvoList(conversations, activeId);
+      if (conversations.failed) {
+        // keep the list that's there; "no conversations yet" would be untrue
+        if (!lastConversations.length) {
+          document.getElementById("convoList").innerHTML = `<div class="convo-empty">${armusT("messages.listLoadFailed", "Yazışmaların yüklenemedi. Sayfayı yenileyip tekrar dene.")}</div>`;
+        }
+        return lastConversations;
+      }
+      // of two on the way, the older one could be drawn last
+      if (request === convoListRequest) {
+        lastConversations = conversations;
+        renderConvoList(conversations, activeConversationId || activeId);
+      }
       return conversations;
     }
 
@@ -2159,20 +2346,27 @@
       // captured before the await: a message sent from one conversation
       // was appended into whichever one was open when the send came back
       const conversationId = activeConversationId;
+      const sentTo = activeOtherLabel;
       const result = await armusSendMessage(conversationId, body);
+      const failed = !result || result === "blocked";
+      // a refused text goes back where it was written, before anything
+      // typed there since
+      const withBody = rest => (rest && rest.trim() ? `${body}\n${rest}` : body);
       if (activeConversationId !== conversationId) {
-        if (!result || result === "blocked") showChatWarning(armusT("messages.sendFailed", "Mesaj gönderilemedi. Lütfen tekrar dene."));
+        if (failed) {
+          drafts[conversationId] = withBody(drafts[conversationId]);
+          showChatWarning(armusT("messages.sendFailedTo", "{name} için yazdığın mesaj gönderilemedi. Metin o sohbette duruyor.").replace("{name}", sentTo));
+        }
         return;
       }
+      if (failed) input.value = withBody(input.value);
 
       if (result === "blocked") {
-        input.value = body;
         showChatWarning(armusT(
           "messages.contactPolicyBlockedShort",
           "Bu mesaj gönderilemedi: telefon numarası, e-posta veya platform dışı iletişim bilgisi paylaşımı, resmi bir ders rezervasyonu olana kadar yasak."
         ));
       } else if (!result) {
-        input.value = body;
         showChatWarning(armusT("messages.sendFailed", "Mesaj gönderilemedi. Lütfen tekrar dene."));
       } else {
         // appended right away instead of waiting on this same message
@@ -2238,7 +2432,11 @@
 
       const result = await armusSendMessage(conversationId, "", { attachmentUrl: uploaded.url, attachmentType: uploaded.type });
       attachBtn.disabled = false;
-      if (!result || result === "blocked") {
+      if (result === "blocked") {
+        showChatWarning(armusT("messages.fileNameBlocked", "Belge gönderilemedi: adında telefon numarası, e-posta veya platform dışı iletişim bilgisi var. Adını değiştirip tekrar dene."));
+        return;
+      }
+      if (!result) {
         showChatWarning(armusT("messages.fileFailed", "Dosya gönderilemedi. Lütfen tekrar dene."));
         return;
       }
@@ -2418,12 +2616,26 @@
 
       const conversations = await refreshConvoList(null);
 
+      // a message in another conversation: its dot, preview and place in
+      // the list. Admins may read every conversation, so only their own.
+      let inboxTimer = null;
+      armusSubscribeToInbox(message => {
+        if (currentSession.is_admin && !lastConversations.some(c => c.id === message.conversation_id)) return;
+        clearTimeout(inboxTimer);
+        inboxTimer = setTimeout(() => refreshConvoList(activeConversationId), 400);
+      });
+
+      const wanted = params.get("c");
+      if (wanted && await openConversationById(wanted)) return;
+
       if (teacherParam) {
         const convo = await armusGetOrCreateConversation(teacherParam);
         if (convo) {
           const fresh = await refreshConvoList(convo.id);
           const match = fresh.find(c => c.id === convo.id);
           if (match) await openConversation(match.id, match.otherName, match.otherPhoto, match.otherId);
+        } else {
+          showChatWarning(armusT("messages.cantOpen", "Bu kişiyle yazışma açılamadı. Hesabı kapalı olabilir ya da şu an mesaj almıyordur."));
         }
       } else if (conversations.length > 0) {
         await openConversation(conversations[0].id, conversations[0].otherName, conversations[0].otherPhoto, conversations[0].otherId);

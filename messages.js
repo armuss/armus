@@ -12,8 +12,14 @@ async function armusGetOrCreateConversation(otherUserId) {
   const session = await armusGetSession();
   if (!session) return false;
 
-  const studentId = session.role === "student" ? session.id : otherUserId;
-  const teacherId = session.role === "student" ? otherUserId : session.id;
+  let asStudent = session.role === "student";
+  // an admin can be on either side: with a student it's the other one's
+  if (session.is_admin) {
+    const { data: other } = await armusSupabase.from("masked_profiles").select("role").eq("id", otherUserId).maybeSingle();
+    if (other) asStudent = other.role === "teacher";
+  }
+  const studentId = asStudent ? session.id : otherUserId;
+  const teacherId = asStudent ? otherUserId : session.id;
 
   const { data: existing } = await armusSupabase
     .from("conversations")
@@ -52,7 +58,8 @@ async function armusGetOrCreateConversation(otherUserId) {
 }
 
 // Every conversation the current user is a participant in, newest
-// activity first, with the other participant's name/photo attached.
+// activity first, with the other participant's name/photo attached. A
+// failed read gives an empty list with .failed = true.
 async function armusGetConversations() {
 
   const session = await armusGetSession();
@@ -63,7 +70,8 @@ async function armusGetConversations() {
     .select("*")
     .or(`student_id.eq.${session.id},teacher_id.eq.${session.id}`);
 
-  if (error || !conversations.length) return [];
+  if (error) return Object.assign([], { failed: true });
+  if (!conversations.length) return [];
 
   const otherIds = conversations.map(c =>
     c.student_id === session.id ? c.teacher_id : c.student_id
@@ -143,6 +151,7 @@ async function armusFetchNewestFirst(build, pageSize = 1000, maxPages = 10) {
   return rows.reverse();
 }
 
+// (a failed read gives an empty list with .failed = true)
 async function armusGetMessages(conversationId) {
   const rows = await armusFetchNewestFirst(() => armusSupabase
     .from("messages")
@@ -150,7 +159,7 @@ async function armusGetMessages(conversationId) {
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false }));
-  return rows || [];
+  return rows || Object.assign([], { failed: true });
 }
 
 // Returns the new message row on success, false if sending failed, or
@@ -185,7 +194,7 @@ async function armusSendMessage(conversationId, body, options = {}) {
 }
 
 // Edits a message's text. Returns the updated row on success, false on
-// a generic failure, or "denied"/"expired"/"deleted" for the specific
+// a generic failure, or "denied"/"expired"/"deleted"/"blocked" for the specific
 // cases the messages_enforce_edit_rules trigger rejects - only the
 // original sender can edit, only within 15 minutes of sending (an
 // admin's own messages any time - migration_132.sql), and never once
@@ -205,6 +214,7 @@ async function armusEditMessage(messageId, newBody) {
     if (error.message && error.message.includes("message_edit_denied")) return "denied";
     if (error.message && error.message.includes("message_edit_expired")) return "expired";
     if (error.message && error.message.includes("message_deleted")) return "deleted";
+    if (error.message && error.message.includes("contact_sharing_blocked")) return "blocked";
     return false;
   }
   return data;
@@ -380,7 +390,9 @@ async function armusUploadChatAttachment(file, conversationId) {
   const type = armusAttachmentTypeForFile(file);
   if (!type) return false;
 
-  const ext = file.name && file.name.includes(".") ? file.name.split(".").pop() : (type === "audio" ? "webm" : type === "file" ? "pdf" : "bin");
+  // letters and digits only: the database takes one plain file name
+  const ownExt = file.name && file.name.includes(".") ? file.name.split(".").pop().replace(/[^A-Za-z0-9]/g, "").slice(0, 10) : "";
+  const ext = ownExt ? ownExt : (type === "audio" ? "webm" : type === "file" ? "pdf" : "bin");
   // a PDF keeps its name in its path, after "--", so the chat can show it
   // (armusChatFileName; the app does the same, mobile/lib/chatMedia.ts)
   const suffix = type === "file" ? `--${armusSafeFileName(file.name || "")}` : "";
@@ -396,31 +408,49 @@ async function armusUploadChatAttachment(file, conversationId) {
   return { url: data.publicUrl, type };
 }
 
-// Same heuristic the messages_block_contact_sharing DB trigger enforces
-// (migration_16.sql, enforce_no_contact_sharing in schema.sql) - checked
-// client-side too so a blocked message shows a clear inline reason
-// instead of a generic "couldn't send" error. The trigger is the real
-// enforcement (this can't be bypassed by skipping the UI); this is just
-// a friendlier first line - it has to match the trigger's own regex, or
-// this "friendlier first line" drifts from what the server actually
-// does. It used to check a plain substring list instead, which blocked
-// ordinary words the trigger would've allowed outright (English
-// "instant"/"limousine" contain "insta"/"imo" as substrings - the
-// trigger only matches those as whole words) and, the other direction,
-// missed some Turkish phone-sharing inflections ("numarayla") the
-// trigger's unanchored "numaray"/"numaras" stems do catch.
+// Same rule as the database's armus_has_contact_info (migration_145.sql),
+// which the messages_block_contact_sharing trigger enforces - checked here
+// too, so a refused message says why right away. The trigger is what counts;
+// this one only has to agree with it: stricter here, it stopped ordinary
+// messages ("14.00-15.00", "1000-1500 TL", "signal words") that the server
+// allows. tests/messages.test.js holds the same examples for both.
+// No lookbehind and no \p{..}: older Safari and the app's engine lack them.
+const ARMUS_CONTACT_START = "(^|[^a-z0-9_çğöşüâîû])";
+const ARMUS_CONTACT_END = "(?![a-z0-9_çğöşüâîû])";
+const ARMUS_CONTACT_PATTERNS = [
+  // an email address, written out or spelled ("ali at gmail dot com")
+  "[a-z0-9._%+-]+\\s*(@|\\(at\\)|\\[at\\])\\s*[a-z0-9.-]+\\s*(\\.|\\(dot\\)|\\[dot\\])\\s*[a-z]{2,}",
+  ARMUS_CONTACT_START + "(gmail|hotmail|outlook|yahoo|yandex|icloud)\\s*(\\.|dot|nokta)\\s*(com|net)" + ARMUS_CONTACT_END,
+  ARMUS_CONTACT_START + "gmail('?(den|im|imden|e|de))" + ARMUS_CONTACT_END,
+  // a Turkish mobile number: any signs (not letters) between the groups
+  "(^|[^0-9])(\\+?\\s*9\\s*0)?[^0-9a-z]{0,4}0?[^0-9a-z]{0,4}5[0-9]{2}[^0-9a-z]{0,4}[0-9]{3}[^0-9a-z]{0,4}[0-9]{2}[^0-9a-z]{0,4}[0-9]{2}(?![0-9])",
+  // outside apps and their links, and "my number" / "my phone"
+  ARMUS_CONTACT_START + "(whatsapp|whatsap|watsapp|telegram|instagram|snapchat|viber|skype|discord)",
+  ARMUS_CONTACT_START + "(insta|wp)('?(m|im|dan|den|da|de|ya|ye|yi|dayim|deyim|mdan|imden))?" + ARMUS_CONTACT_END,
+  ARMUS_CONTACT_START + "(numaram|telefonum)",
+  ARMUS_CONTACT_START + "((t|wa)\\.me/|(facebook|linkedin|tiktok)\\.com/|meet\\.google\\.com|zoom\\.us)",
+].map(source => new RegExp(source));
+
 function armusMessageViolatesContactPolicy(text) {
+  const t = String(text || "")
+    .replace(/[\u200b-\u200f\u2060\ufeff\u00ad\ufe0f\u20e3]/g, "")
+    .replace(/[０-９＠]/g, ch => (ch === "＠" ? "@" : String(ch.charCodeAt(0) - 0xff10)))
+    .replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x660))
+    .replace(/[İIı]/g, "i")
+    .replace(/%20/g, " ").replace(/%2B/g, "+").replace(/%40/g, "@")
+    .toLowerCase()
+    // full dates aren't phone numbers
+    .replace(/(^|[^0-9])[0-9]{1,2}[./-][0-9]{1,2}[./-](19|20)[0-9]{2}(?![0-9])/g, "$1 ; ")
+    .replace(/(^|[^0-9])(19|20)[0-9]{2}-[0-9]{1,2}-[0-9]{1,2}(?![0-9])/g, "$1 ; ");
+  if (ARMUS_CONTACT_PATTERNS.some(pattern => pattern.test(t))) return true;
 
-  if (/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(text)) return true;
-
-  // a run of 8+ digits, allowing up to 2 non-digit separators between
-  // consecutive digits - catches phone numbers written as "0532 111 22 33",
-  // "+90-532-111-22-33", etc. without flagging unrelated short numbers.
-  if (/(\d[\s\-.()]{0,2}){7,}\d/.test(text)) return true;
-
-  if (/whatsapp|telegram|instagram|\binsta\b|snapchat|\bimo\b|viber|signal|numaram|numaray|numaras|telefonum|e-?posta|eposta|gmail|hotmail|outlook/i.test(text)) return true;
-
-  return false;
+  // any other run of 10+ digits, once clock times, years and lists
+  // ("65, 70, 75") are out of it
+  const numbers = t
+    .replace(/(^|[^0-9])([01]?[0-9]|2[0-3])[.:][0-5][0-9](?![0-9])/g, "$1 ; ")
+    .replace(/(^|[^0-9])(19|20)[0-9]{2}(?![0-9])/g, "$1 ; ")
+    .replace(/,\s+/g, " ; ");
+  return /([0-9][^0-9a-z;]{0,3}){9,}[0-9]/.test(numbers);
 }
 
 // Whether the current user already has a confirmed (non-cancelled)
@@ -489,7 +519,10 @@ function armusSubscribeToReactions(conversationId, onChange) {
     .subscribe();
 }
 
-function armusSubscribeToMessages(conversationId, onInsert, onUpdate, onRemove) {
+// onLive (optional): the channel is connected, the first time and again
+// after a dropped connection. What was written meanwhile isn't sent again,
+// so the caller reads the thread once more.
+function armusSubscribeToMessages(conversationId, onInsert, onUpdate, onRemove, onLive) {
 
   const channel = armusSupabase
     // a fresh topic each time: reopening the same conversation while the
@@ -518,5 +551,16 @@ function armusSubscribeToMessages(conversationId, onInsert, onUpdate, onRemove) 
     );
   }
 
-  return channel.subscribe();
+  return channel.subscribe(status => {
+    if (status === "SUBSCRIBED" && onLive) onLive();
+  });
+}
+
+// A new message in any of the user's own conversations (row level security
+// decides which ones reach them): the conversation list and its dots.
+function armusSubscribeToInbox(onMessage) {
+  return armusSupabase
+    .channel(`inbox-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, payload => onMessage(payload.new))
+    .subscribe();
 }

@@ -19,6 +19,7 @@ type TeacherCredit = { student_id: string; teacher_id: string; source: string | 
 // such trial per student. Mirrors armusTrialCountsAsEarned (bookings.js).
 export function trialCountsAsEarned(booking: Booking, allBookings: Booking[], credits: TeacherCredit[]) {
   if (booking.type !== 'trial') return true;
+  if (booking.trialConverted) return true;
   const hasRealLesson = allBookings.some(
     (b) =>
       b.id !== booking.id &&
@@ -130,14 +131,11 @@ export function summarizeEarnings(
 
 // the teacher's own credits (lesson_credits_select_teacher policy) - a
 // package bought with them turns a trial into earnings
-export async function getTeacherCredits(teacherId: string): Promise<TeacherCredit[]> {
+// null when the read failed: without them those trials drop out of the sum
+export async function fetchTeacherCredits(teacherId: string): Promise<TeacherCredit[] | null> {
   const { data, error } = await supabase.from('lesson_credits').select('*').eq('teacher_id', teacherId);
-  if (error || !data) return [];
+  if (error || !data) return null;
   return data as TeacherCredit[];
-}
-
-export async function getWithdrawalRequests(teacherId: string): Promise<WithdrawalRequest[]> {
-  return (await fetchWithdrawalRequests(teacherId)) ?? [];
 }
 
 // null when the read failed. The withdrawable balance takes the earlier
@@ -161,8 +159,8 @@ export async function createWithdrawalRequest(params: {
   iban: string;
   ibanName: string;
   note: string;
-}): Promise<WithdrawalRequest | null> {
-  const { data, error } = await supabase
+}): Promise<'ok' | 'pending' | 'iban' | 'failed'> {
+  const { error } = await supabase
     .from('withdrawal_requests')
     .insert({
       teacher_id: params.teacherId,
@@ -171,10 +169,12 @@ export async function createWithdrawalRequest(params: {
       iban_name: params.ibanName,
       note: params.note || null,
     })
-    .select()
+    .select('id')
     .single();
-  if (error || !data) return null;
-  return data as WithdrawalRequest;
+  if (!error) return 'ok';
+  // check_withdrawal_request (migration_145.sql): one open request at a time
+  if (error.message.includes('withdrawal_pending_exists')) return 'pending';
+  return error.message.includes('withdrawal_iban_invalid') ? 'iban' : 'failed';
 }
 
 export function normalizeIban(raw: string) {

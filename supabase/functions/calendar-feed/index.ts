@@ -20,6 +20,17 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const ARMUS_LESSON_MINUTES = 50;
 
+// profiles.timezone is whatever the browser (or a hand-made request) saved:
+// a name Intl doesn't know used to throw here and stop every email after it
+function safeZone(zone: unknown): string {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: String(zone || "Europe/Istanbul") });
+    return String(zone || "Europe/Istanbul");
+  } catch {
+    return "Europe/Istanbul";
+  }
+}
+
 // verbatim port of bookings.js's armusZonedTimeToUtc - lesson_date/
 // lesson_time are wall-clock strings with no zone of their own, they mean
 // whatever the TEACHER's calendar grid meant in the teacher's own local
@@ -32,7 +43,7 @@ function zonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string) {
   const offsetAt = (instant: Date) => {
     const parts = Object.fromEntries(
       new Intl.DateTimeFormat("en-US", {
-        timeZone: timeZone || "Europe/Istanbul",
+        timeZone: safeZone(timeZone),
         hour12: false,
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit", second: "2-digit",
@@ -144,7 +155,7 @@ Deno.serve(async (req) => {
       "PRODID:-//ARMUS//Teacher Calendar//TR",
       "CALSCALE:GREGORIAN",
       "METHOD:PUBLISH",
-      foldLine(`X-WR-CALNAME:${icsEscape(`ARMUS Derslerim - ${teacher.name}`)}`),
+      foldLine(`X-WR-CALNAME:${icsEscape(`ARMUS Derslerim: ${teacher.name}`)}`),
       "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
       ...events,
       "END:VCALENDAR",

@@ -24,7 +24,8 @@ async function armusGetBlockedStudents(teacherId) {
 // reason: "harassment" | "payment_bypass" | "scam" | "dont_want_to_teach" | "other"
 // note: free text, only meaningful (and only ever shown back to the
 // teacher themselves) when reason is "other".
-// Returns { ok, cancelledCount } - cancelledCount is how many of the
+// Returns { ok, cancelledCount, failedCount } - failedCount: lessons that
+// are still booked because cancelling them failed. cancelledCount is how many of the
 // pair's own future, still-confirmed lessons got auto-cancelled as a
 // side effect (each one is a full lesson credit back to the student,
 // same as a teacher cancelling one by hand - see cancel-booking's own
@@ -35,10 +36,10 @@ async function armusBlockStudent(teacherId, studentId, reason, note) {
   if (reason === "other" && note) row.reason_note = note;
 
   const { error } = await armusSupabase.from("blocked_students").insert(row);
-  if (error) return { ok: false, cancelledCount: 0 };
+  // isAdmin: the ARMUS team can't be blocked (migration_145.sql)
+  if (error) return { ok: false, cancelledCount: 0, failedCount: 0, isAdmin: String(error.message).includes("cannot_block_admin") };
 
-  const cancelledCount = await armusCancelFutureLessonsForBlock(teacherId, studentId);
-  return { ok: true, cancelledCount };
+  return { ok: true, ...(await armusCancelFutureLessonsForBlock(teacherId, studentId)) };
 }
 
 async function armusUnblockStudent(teacherId, studentId) {
@@ -69,7 +70,7 @@ async function armusCancelFutureLessonsForBlock(teacherId, studentId) {
     .eq("student_id", studentId)
     .eq("status", "confirmed");
 
-  if (error || !data) return 0;
+  if (error || !data) return { cancelledCount: 0, failedCount: 1 };
 
   const now = new Date();
   const futureIds = data
@@ -81,7 +82,7 @@ async function armusCancelFutureLessonsForBlock(teacherId, studentId) {
     const result = await armusCancelBooking(id);
     if (result.ok) cancelledCount++;
   }
-  return cancelledCount;
+  return { cancelledCount, failedCount: futureIds.length - cancelledCount };
 }
 
 // The blocked student's own side (migration_101.sql am_i_blocked_by RPC) -

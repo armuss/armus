@@ -19,6 +19,8 @@ export async function signInThrottled(email: string, password: string, captchaTo
     const message = (!res.ok && res.error) || '';
     // the function's own words for a failed security check, in the app's language
     if (message.includes('Güvenlik doğrulaması')) return { error: tr("Güvenlik doğrulaması tamamlanamadı. Lütfen tekrar dene.") };
+    // no answer at all: people reset a password that was right
+    if (!res.ok && !res.body) return { error: tr("Bağlantı kurulamadı. Lütfen tekrar dene.") };
     return { error: message || tr("E-posta veya şifre hatalı.") };
   }
   const { error } = await supabase.auth.setSession({ access_token: res.data.access_token, refresh_token: res.data.refresh_token });

@@ -68,7 +68,7 @@ import {
   rememberCheckout,
   type CreatePaymentParams,
 } from '../../lib/payments';
-import { findMarketplaceTeacher } from '../../lib/teachers';
+import { loadMarketplaceTeacher } from '../../lib/teachers';
 import type { Teacher } from '../../lib/teachers-data';
 import { colors, fonts, radius } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
@@ -123,9 +123,12 @@ export default function Booking() {
 
   const [teacher, setTeacher] = useState<Teacher | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const dateOptions = useMemo(() => buildDateOptions(teacher?.timezone || 'Europe/Istanbul'), [teacher]);
   const [credits, setCredits] = useState<LessonCredit[]>([]);
   const [busyTimes, setBusyTimes] = useState<BusyTime[]>([]);
+  const [redrawn, setRedrawn] = useState(0);
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
@@ -149,15 +152,16 @@ export default function Booking() {
 
   useEffect(() => {
     let active = true;
-    findMarketplaceTeacher(id).then((t) => {
+    loadMarketplaceTeacher(id).then((t) => {
       if (!active) return;
-      setTeacher(t);
+      setLoadFailed(t === 'error');
+      setTeacher(t === 'error' ? null : t);
       setLoading(false);
     });
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, attempt]);
 
   useEffect(() => {
     if (!profile || !teacher?.isRegistered) return;
@@ -242,11 +246,19 @@ export default function Booking() {
     // can't be booked (create-payment refuses it) - grey it out rather than
     // let it fail at "Ödemeye Geç"
     const earliest = earliestBookable(teacher);
-    return slotsForDate(teacher, selectedDateInfo.key, selectedDateInfo.date.getDay(), busyTimes).map((slot) => ({
+    return slotsForDate(teacher, selectedDateInfo.key, selectedDateInfo.date.getDay(), busyTimes, minutes).map((slot) => ({
       ...slot,
       available: slot.available && zonedTimeToUtc(selectedDateInfo.key, slot.time, teacher.timezone).getTime() > earliest,
     }));
-  }, [teacher, selectedDateInfo, busyTimes]);
+    // redrawn: a time slipped inside the notice while the screen was open
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teacher, selectedDateInfo, busyTimes, minutes, redrawn]);
+
+  // the picked time is gone (a longer lesson doesn't fit there, someone
+  // else took it): not kept behind the button
+  useEffect(() => {
+    if (selectedTime && slots.length && !slots.some((s) => s.time === selectedTime && s.available)) setSelectedTime(null);
+  }, [slots, selectedTime]);
 
   // which of the bookable days have at least one open time (calendar dots)
   const openDays = useMemo(() => {
@@ -254,12 +266,13 @@ export default function Booking() {
     if (!teacher) return out;
     const earliest = earliestBookable(teacher);
     for (const d of dateOptions) {
-      out[d.key] = slotsForDate(teacher, d.key, d.date.getDay(), busyTimes).some(
+      out[d.key] = slotsForDate(teacher, d.key, d.date.getDay(), busyTimes, minutes).some(
         (slot) => slot.available && zonedTimeToUtc(d.key, slot.time, teacher.timezone).getTime() > earliest
       );
     }
     return out;
-  }, [teacher, busyTimes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teacher, busyTimes, minutes, redrawn]);
 
   // open on the first day that has a free time, so times show right away
   useEffect(() => {
@@ -433,6 +446,17 @@ export default function Booking() {
         return;
       }
       setError(result.error);
+      // this time can't be booked after all: off the list, so the same tap
+      // doesn't end the same way
+      if (result.code === 'slot_taken' || result.code === 'booking_notice') {
+        setSelectedTime(null);
+        refreshBusyTimes();
+        setRedrawn((n) => n + 1);
+      } else if (result.code === 'own_lesson') {
+        setSelectedTime(null);
+      } else if (result.code === 'credit_held') {
+        refreshCredits();
+      }
       return;
     }
 
@@ -460,8 +484,19 @@ export default function Booking() {
     // a way out: this screen can be the first one (a notification, a link)
     return (
       <SafeAreaView style={styles.screen}>
-        <Text style={styles.notFound}>{t("Öğretmen bulunamadı.")}</Text>
-        <View style={{ paddingHorizontal: 32, marginTop: 24 }}>
+        <Text style={styles.notFound}>
+          {loadFailed ? t("Öğretmen yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.") : t("Öğretmen bulunamadı.")}
+        </Text>
+        <View style={{ paddingHorizontal: 32, marginTop: 24, gap: 12 }}>
+          {loadFailed && (
+            <Button
+              label={t("Tekrar dene")}
+              onPress={() => {
+                setLoading(true);
+                setAttempt((n) => n + 1);
+              }}
+            />
+          )}
           <Button label={t("Geri Dön")} variant="outline" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
         </View>
       </SafeAreaView>
@@ -504,20 +539,20 @@ export default function Booking() {
             if (status === 'failed') {
               setPhase('picking');
               failure();
-              setError(t("Ödeme tamamlanmadı ya da iptal edildi. Rezervasyon oluşturulmadı — istersen tekrar deneyebilirsin."));
+              setError(t("Ödeme tamamlanmadı ya da iptal edildi. Rezervasyon oluşturulmadı, istersen tekrar deneyebilirsin."));
             } else if (status === 'slot_taken') {
               setPhase('picking');
               setSelectedTime(null);
               refreshBusyTimes();
               setError(
-                t("Bu saati sen ödemeni tamamlarken başka bir öğrenci aldı. Ödemen bir ders hakkına çevrildi — aşağıdan başka bir saat seçebilirsin.")
+                t("Bu saati sen ödemeni tamamlarken başka bir öğrenci aldı. Ödemen bir ders hakkına çevrildi, aşağıdan başka bir saat seçebilirsin.")
               );
             } else if (status === 'time_passed') {
               setPhase('picking');
               setSelectedTime(null);
               refreshBusyTimes();
               setError(
-                t("Ödemen tamamlanana kadar seçtiğin ders saati geçti. Ödemen bir ders hakkına çevrildi — aşağıdan başka bir saat seçebilirsin.")
+                t("Ödemen tamamlanana kadar seçtiğin ders saati geçti. Ödemen bir ders hakkına çevrildi, aşağıdan başka bir saat seçebilirsin.")
               );
             } else if (status === 'error') {
               setPhase('error');
@@ -540,7 +575,7 @@ export default function Booking() {
         </Text>
         {creditApplied && <Text style={styles.creditNote}>{t("Ders hakkınla ödeme yapılmadan tamamlandı.")}</Text>}
         <View style={{ width: '100%', marginTop: 28 }}>
-          <Button label={t("Derslerime Git")} onPress={() => router.replace('/(tabs)/lessons')} />
+          <Button label={t("Derslerime Git")} onPress={() => router.dismissTo('/(tabs)/lessons')} />
         </View>
       </SafeAreaView>
     );

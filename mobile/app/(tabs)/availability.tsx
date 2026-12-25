@@ -1,18 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useCallback, useRef, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { select } from '../../lib/haptics';
 import { allTimeSlots } from '../../lib/bookings';
 import { useAuth } from '../../lib/auth';
-import { confirmAsync } from '../../lib/dialogs';
-import { updateOwnProfile } from '../../lib/profile';
+import { confirmAsync, notify } from '../../lib/dialogs';
+import { deviceTimeZone, updateOwnProfile, zoneLabel } from '../../lib/profile';
 import { supabase } from '../../lib/supabase';
 import Band, { ScrollBand, useBandFit } from '../../components/Band';
 import { colors, fonts } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
+import { useFocusReload } from '../../lib/useFocusReload';
 
 // [label, JS getDay() index] - Monday-first for display, but keyed by the
 // real day-of-week index everywhere else (booking.html, marketplace.js).
@@ -27,6 +27,28 @@ const DAY_COLUMNS: [string, number][] = [
 ];
 
 const ALL_SLOTS = allTimeSlots();
+
+type Week = Record<number, string[]>;
+
+// the week as it is in the database: the same precedence as booking and
+// dashboard.html's editor - availability_dates once the teacher has saved
+// it (_set), otherwise the weekly_availability from their application.
+// Reading only availability_dates showed a teacher who never saved here
+// every day "closed" while students could book those hours, and the first
+// save then wiped them. null when it couldn't be read.
+async function readWeek(profileId: string): Promise<Week | null> {
+  const { data, error } = await supabase.from('profiles').select('availability_dates, weekly_availability').eq('id', profileId).single();
+  if (error || !data) return null;
+  const dates = data.availability_dates as Record<string, unknown> | null;
+  const weekly = data.weekly_availability as unknown[] | null;
+  const hasDates = !!dates && dates._set === true;
+  const week: Week = {};
+  DAY_COLUMNS.forEach(([, dayIdx]) => {
+    const raw = hasDates ? dates![String(dayIdx)] : Array.isArray(weekly) ? weekly[dayIdx] : null;
+    week[dayIdx] = Array.isArray(raw) ? (raw as string[]).filter((s) => ALL_SLOTS.includes(s)).sort() : [];
+  });
+  return week;
+}
 const WEEKDAYS = [1, 2, 3, 4, 5];
 
 export default function Availability() {
@@ -43,62 +65,49 @@ export default function Availability() {
   // the schedule couldn't be read: never show it as empty (saving that
   // would wipe the real one)
   const [loadFailed, setLoadFailed] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
   // migration_144.sql: how far ahead students must book (12 or 24 hours),
   // saved on tap
   const savedNotice = profile?.min_booking_notice_hours === 24 ? 24 : 12;
   const [notice, setNotice] = useState<12 | 24 | null>(null);
   const [noticeFailed, setNoticeFailed] = useState(false);
   const shownNotice = notice ?? savedNotice;
+  // once the profile has the new value it counts again: a later change on
+  // the website stayed hidden behind the one tapped here
+  useEffect(() => setNotice(null), [profile?.min_booking_notice_hours]);
   // unsaved edits survive a visit to another tab (coming back used to
   // re-read the saved schedule over them without a word)
   const dirtyRef = useRef(false);
   dirtyRef.current = dirty;
+  // the week as last read or saved, to notice a change made elsewhere
+  const loadedWeek = useRef('');
+  // the edits made so far: a slot tapped while a save is on its way isn't in it
+  const edits = useRef(0);
   const profileId = profile?.id;
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!profileId || dirtyRef.current) return;
-      let active = true;
-      setLoading(true);
-      setLoadFailed(false);
-      supabase
-        .from('profiles')
-        .select('availability_dates, weekly_availability')
-        .eq('id', profileId)
-        .single()
-        .then(({ data, error }) => {
-          if (!active) return;
-          if (error || !data) {
-            setLoadFailed(true);
-            setLoading(false);
-            return;
-          }
-          // the same precedence as booking and dashboard.html's editor:
-          // availability_dates once the teacher has saved it (_set),
-          // otherwise the weekly_availability from their application -
-          // reading only availability_dates showed a teacher who never
-          // saved here every day "closed" while students could book those
-          // hours, and the first save then wiped them
-          const dates = data.availability_dates as Record<string, unknown> | null;
-          const weekly = data.weekly_availability as unknown[] | null;
-          const hasDates = !!dates && dates._set === true;
-          const next: Record<number, string[]> = {};
-          DAY_COLUMNS.forEach(([, dayIdx]) => {
-            const raw = hasDates ? dates![String(dayIdx)] : Array.isArray(weekly) ? weekly[dayIdx] : null;
-            next[dayIdx] = Array.isArray(raw) ? (raw as string[]).filter((s) => ALL_SLOTS.includes(s)).sort() : [];
-          });
-          setWeekSlots(next);
-          setDirty(false);
-          setLoading(false);
-        });
-      return () => {
-        active = false;
-      };
-    }, [profileId, reloadKey])
-  );
+  const shown = useRef(false);
+  const load = useCallback(async () => {
+    if (!profileId || dirtyRef.current) return;
+    // the spinner only the first time: a silent refresh after that
+    if (!shown.current) setLoading(true);
+    setLoadFailed(false);
+    const before = edits.current;
+    const week = await readWeek(profileId);
+    // a slot was tapped meanwhile
+    if (edits.current !== before) return;
+    setLoading(false);
+    if (!week) {
+      if (!shown.current) setLoadFailed(true);
+      return;
+    }
+    shown.current = true;
+    loadedWeek.current = JSON.stringify(week);
+    setWeekSlots(week);
+    setDirty(false);
+  }, [profileId]);
+  useFocusReload(load);
 
   function edit(updater: (prev: Record<number, string[]>) => Record<number, string[]>) {
+    edits.current += 1;
     setStatus('');
     setDirty(true);
     setWeekSlots(updater);
@@ -145,9 +154,51 @@ export default function Availability() {
     refreshProfile().catch(() => {});
   }
 
+  // which clock the hours are on. It followed the phone: opening the app on
+  // a trip moved every open hour. The teacher changes it here.
+  const ownZone = profile?.timezone || 'Europe/Istanbul';
+  const phoneZone = deviceTimeZone();
+  const ownLabel = zoneLabel(ownZone);
+  const phoneLabel = phoneZone ? zoneLabel(phoneZone) : '';
+  // the same clock under another name is no reason to ask
+  const otherClock = !!ownLabel && !!phoneLabel && ownLabel.split('(')[1] !== phoneLabel.split('(')[1];
+  const [movingZone, setMovingZone] = useState(false);
+  async function changeZone() {
+    if (!phoneZone || movingZone) return;
+    const ok = await confirmAsync(
+      t("{0} saatine geçir", phoneLabel),
+      t("Haftalık saatlerin artık {0} saatine göre okunacak: 19:00 yazan yer, {0} saatiyle 19:00 olur. Alınmış derslerin saati değişmez. Devam edilsin mi?", phoneLabel),
+      t("Devam et")
+    );
+    if (!ok) return;
+    setMovingZone(true);
+    const saved = await updateOwnProfile({ timezone: phoneZone });
+    setMovingZone(false);
+    if (!saved) {
+      notify(t("Kaydedilemedi. Tekrar dene."));
+      return;
+    }
+    refreshProfile().catch(() => {});
+  }
+
   async function handleSave() {
-    if (saving) return;
+    if (saving || !profileId) return;
     setSaving(true);
+    const sent = edits.current;
+    // the whole week is written at once: hours closed on the website since
+    // this was read would open again without a word
+    const now = await readWeek(profileId);
+    if (now && JSON.stringify(now) !== loadedWeek.current) {
+      const ok = await confirmAsync(
+        t("Programın başka bir yerde değişmiş"),
+        t("Bu sayfayı açtıktan sonra programını başka bir cihazda ya da sitede değiştirmişsin. Buradakini kaydedersen oradaki değişiklikler silinir. Yine de kaydedilsin mi?"),
+        t("Yine de kaydet")
+      );
+      if (!ok) {
+        setSaving(false);
+        return;
+      }
+    }
     // _set:true marks this as a real, deliberate save - without it, a
     // teacher who manages their schedule only from the app would have it
     // silently ignored everywhere availability is read (both here and on
@@ -165,7 +216,12 @@ export default function Availability() {
 
     const ok = await updateOwnProfile({ availability_dates: cleaned });
     setSaving(false);
-    if (ok) setDirty(false);
+    if (ok) {
+      loadedWeek.current = JSON.stringify(Object.fromEntries(DAY_COLUMNS.map(([, d]) => [d, weekSlots[d] || []])));
+      // a slot tapped during the save still has to be saved
+      if (edits.current !== sent) return;
+      setDirty(false);
+    }
     setStatus(ok ? 'saved' : 'failed');
   }
 
@@ -181,7 +237,7 @@ export default function Availability() {
           {loading ? (
             <ActivityIndicator color={colors.red} />
           ) : (
-            <Pressable onPress={() => setReloadKey((k) => k + 1)} style={styles.retry}>
+            <Pressable onPress={load} style={styles.retry}>
               <Text style={styles.retryText}>{t("Programın yüklenemedi.")}</Text>
               <Text style={[styles.retryText, styles.retryLink]}>{t("Tekrar dene")}</Text>
             </Pressable>
@@ -198,6 +254,12 @@ export default function Availability() {
         <ScrollBand height={bandH} />
         <Text style={styles.title}>{t("Programım")}</Text>
         <Text style={styles.subtitle}>{t("Öğrenciler sadece buradaki saatlerde ders alabilir. Program her hafta tekrarlanır.")}</Text>
+        {!!ownLabel && <Text style={styles.zone}>{t("Bu saatler {0} saatine göre.", ownLabel)}</Text>}
+        {otherClock && (
+          <Pressable onPress={changeZone} disabled={movingZone} style={({ pressed }) => [styles.zoneBtn, (pressed || movingZone) && { opacity: 0.7 }]}>
+            <Text style={styles.zoneBtnText}>{t("{0} saatine geçir", phoneLabel)}</Text>
+          </Pressable>
+        )}
 
         <ScrollView
           horizontal
@@ -329,6 +391,9 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 24 },
   title: { fontFamily: fonts.display, fontSize: 26, color: colors.ink, letterSpacing: -0.8 },
   subtitle: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 19, color: colors.muted, marginTop: 4 },
+  zone: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.ink, marginTop: 8 },
+  zoneBtn: { alignSelf: 'flex-start', marginTop: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 8, backgroundColor: colors.panel, paddingHorizontal: 13, paddingVertical: 8 },
+  zoneBtnText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.red },
   presets: { marginHorizontal: -16, marginTop: 14, marginBottom: 12 },
   presetsInner: { paddingHorizontal: 16, gap: 8 },
   // quick-fill chips on the white header

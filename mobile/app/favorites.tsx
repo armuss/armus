@@ -9,7 +9,7 @@ import SimpleHeader from '../components/SimpleHeader';
 import { useTeacherActions } from '../components/TeacherActions';
 import TeacherCard from '../components/TeacherCard';
 import { getFavorites, setFavorite } from '../lib/favorites';
-import { loadMarketplaceTeachers } from '../lib/teachers';
+import { isTeacherOnline, loadMarketplaceTeachers } from '../lib/teachers';
 import type { Teacher } from '../lib/teachers-data';
 import { colors, fonts, radius } from '../lib/theme';
 import { useT } from '../lib/i18n';
@@ -88,6 +88,7 @@ export default function Favorites() {
             renderItem={({ item }) => (
               <TeacherCard
                 teacher={item}
+                online={isTeacherOnline(item)}
                 onPress={() => router.push(`/teacher/${item.id}`)}
                 isFavorite
                 onToggleFavorite={() => unfavorite(item.id)}
@@ -105,7 +106,7 @@ export default function Favorites() {
                 </View>
                 <Text style={styles.emptyTitle}>{t("Henüz favorin yok")}</Text>
                 <Text style={styles.emptyText}>{t("Keşfet'te bir öğretmenin kartındaki kalbe dokunarak buraya ekleyebilirsin.")}</Text>
-                <Pressable onPress={() => router.navigate('/(tabs)')} style={styles.btn}>
+                <Pressable onPress={() => router.dismissTo('/(tabs)')} style={styles.btn}>
                   <Text style={styles.btnText}>{t("Öğretmenlere göz at")}</Text>
                 </Pressable>
               </View>

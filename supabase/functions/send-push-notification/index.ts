@@ -184,6 +184,7 @@ function isPushServiceUrl(endpoint: string): boolean {
 async function sendWebPush(
   subscription: { endpoint: string; p256dh: string; auth: string },
   payload: Record<string, unknown>,
+  ttlSeconds = 604800,
 ) {
   if (!isPushServiceUrl(subscription.endpoint)) {
     return new Response(null, { status: 410 });
@@ -197,7 +198,7 @@ async function sendWebPush(
   return await fetch(subscription.endpoint, {
     method: "POST",
     headers: {
-      TTL: "604800",
+      TTL: String(ttlSeconds),
       "Content-Type": "application/octet-stream",
       "Content-Encoding": "aes128gcm",
       Authorization: `vapid t=${jwt}, k=${VAPID_PUBLIC_KEY}`,
@@ -210,7 +211,9 @@ async function sendWebPush(
 
 // One notification, one person.
 // url: where the browser notification opens; path: the app screen.
-type Notice = { userId: string; title: string; body: string; url: string; path: string };
+// ttl: seconds after which it isn't worth showing anymore ("starts in an
+// hour" on a phone that was off all day)
+type Notice = { userId: string; title: string; body: string; url: string; path: string; ttl?: number };
 
 // Expo's push service takes up to 100 messages per request and answers
 // with one ticket per message, in the same order.
@@ -229,6 +232,7 @@ async function sendExpoPush(supabaseAdmin: any, notices: Notice[]) {
       sound: "default",
       channelId: "default",
       priority: "high",
+      ...(n.ttl ? { ttl: n.ttl } : {}),
     }))
   );
 
@@ -278,7 +282,7 @@ async function sendBrowserPush(supabaseAdmin: any, notices: Notice[]) {
 
     await Promise.all(subscriptions.map(async (sub: any) => {
       try {
-        const resp = await sendWebPush(sub, { title: n.title, body: n.body, url: n.url });
+        const resp = await sendWebPush(sub, { title: n.title, body: n.body, url: n.url }, n.ttl);
         // 404/410 = the push service says this subscription is gone for
         // good (browser uninstalled, storage cleared, etc) - clean it up
         // so it doesn't keep getting retried on every future notification
@@ -318,7 +322,7 @@ Deno.serve(async (req) => {
       notices.push({
         userId: booking.teacher_id,
         title: "Yeni ders rezervasyonu",
-        body: `${booking.student_name} - ${booking.lesson_date} ${booking.lesson_time}`,
+        body: `${booking.student_name}, ${booking.lesson_date} ${booking.lesson_time}`,
         url: `${SITE_URL}/dashboard.html?panel=bookings`,
         // the teacher's "Bugün" tab lists every upcoming lesson
         path: "/",
@@ -347,7 +351,9 @@ Deno.serve(async (req) => {
         userId: targetUserId,
         title: `${senderName} sana mesaj gönderdi`,
         body: message.body ? message.body.slice(0, 120) : "Yeni bir mesaj",
-        url: `${SITE_URL}/mesajlar.html`,
+        // the conversation it's about: without it the page opens on the
+        // newest one, which can be somebody else's
+        url: `${SITE_URL}/mesajlar.html?c=${message.conversation_id}`,
         path: `/chat/${message.conversation_id}?otherName=${encodeURIComponent(senderName)}`,
       });
 
@@ -368,6 +374,7 @@ Deno.serve(async (req) => {
           body: `${shortDisplayName(booking.teacher_name)} ile dersin yaklaşık 1 saat sonra başlıyor.`,
           url,
           path: "/lessons",
+          ttl: 3600,
         });
       }
       if (isUuid(booking.teacher_id)) {
@@ -377,6 +384,7 @@ Deno.serve(async (req) => {
           body: `${booking.student_name} ile dersin yaklaşık 1 saat sonra başlıyor.`,
           url,
           path: "/",
+          ttl: 3600,
         });
       }
 

@@ -24,7 +24,8 @@ async function armusGetTicketMessages(ticketId) {
     .eq("ticket_id", ticketId)
     .order("created_at", { ascending: true });
 
-  if (error || !data) return [];
+  // null: couldn't be read - not the same as a ticket without messages
+  if (error || !data) return null;
   return data;
 }
 

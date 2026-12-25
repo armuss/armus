@@ -65,6 +65,17 @@ function shortDisplayName(fullName: string) {
   return `${parts[0]} ${parts[parts.length - 1][0]}.`;
 }
 
+// profiles.timezone is whatever the browser (or a hand-made request) saved:
+// a name Intl doesn't know used to throw here and stop every email after it
+function safeZone(zone: unknown): string {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: String(zone || "Europe/Istanbul") });
+    return String(zone || "Europe/Istanbul");
+  } catch {
+    return "Europe/Istanbul";
+  }
+}
+
 // mirrors cancel-booking/index.ts's armusZonedTimeToUtc
 function armusZonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string): Date {
   const guess = new Date(`${dateStr}T${timeStr}:00Z`);
@@ -72,7 +83,7 @@ function armusZonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string)
   const offsetAt = (instant: Date) => {
     const parts = Object.fromEntries(
       new Intl.DateTimeFormat("en-US", {
-        timeZone: timeZone || "Europe/Istanbul",
+        timeZone: safeZone(timeZone),
         hour12: false,
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit", second: "2-digit",
@@ -98,7 +109,7 @@ function armusZonedTimeToUtc(dateStr: string, timeStr: string, timeZone: string)
 function formatDateTimeLabel(lessonInstant: Date, recipientTimezone: string) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
-      timeZone: recipientTimezone || "Europe/Istanbul",
+      timeZone: safeZone(recipientTimezone),
       hour12: false,
       year: "numeric", month: "2-digit", day: "2-digit",
       hour: "2-digit", minute: "2-digit", weekday: "short",
@@ -138,12 +149,12 @@ function noteFor(reason: string, refunded: boolean) {
     // a generic "you got a credit" the student then can't use the way
     // they'd expect.
     return refunded
-      ? "Öğretmenin hesabı kapatıldığı için bu ders iptal edildi. Bu ders için bir ders hakkı kazandın - başka bir öğretmenle deneme dersi almak için kullanabilirsin."
+      ? "Öğretmenin hesabı kapatıldığı için bu ders iptal edildi. Bu ders için bir ders hakkı kazandın, başka bir öğretmenle deneme dersi almak için kullanabilirsin."
       : "Öğretmenin hesabı kapatıldığı için bu ders iptal edildi.";
   }
   if (reason === "teacher_no_show") {
     return refunded
-      ? "Öğretmenin bu derse gelmediği doğrulandı. Ders, ders hakkı olarak bakiyene geri eklendi - aynı öğretmenle ya da başka bir öğretmenle deneme dersi için kullanabilirsin."
+      ? "Öğretmenin bu derse gelmediği doğrulandı. Ders, ders hakkı olarak bakiyene geri eklendi, aynı öğretmenle ya da başka bir öğretmenle deneme dersi için kullanabilirsin."
       : "Öğretmenin bu derse gelmediği doğrulandı.";
   }
   return refunded
@@ -178,14 +189,17 @@ function packageEmailHtml(recipientName: string, teacherName: string, lessons: n
 }
 
 function subjectFor(reason: string) {
-  if (reason === "teacher_deleted") return "Öğretmenin ARMUS'tan ayrıldı - ARMUS";
+  if (reason === "teacher_deleted") return "Öğretmenin ARMUS'tan ayrıldı | ARMUS";
   return reason === "teacher_no_show"
-    ? "Dersin iade edildi - ARMUS"
-    : "Bir dersin iptal edildi - ARMUS";
+    ? "Dersin iade edildi | ARMUS"
+    : "Bir dersin iptal edildi | ARMUS";
 }
 
-async function sendEmail(to: string, subject: string, html: string) {
+// The html is built inside the try as well: one student's odd data must
+// not keep everyone after them from hearing about their lesson
+async function sendEmail(to: string, subject: string, buildHtml: () => string) {
   try {
+    const html = buildHtml();
     const resp = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
@@ -282,7 +296,7 @@ Deno.serve(async (req) => {
       await sendEmail(
         student.email,
         subjectFor(reason),
-        cancelledEmailHtml(
+        () => cancelledEmailHtml(
           student.name,
           shortDisplayName(b.teacher_name),
           formatDateTimeLabel(lessonStart, student.timezone),
@@ -297,8 +311,8 @@ Deno.serve(async (req) => {
       if (!student?.email) continue;
       await sendEmail(
         student.email,
-        reason === "teacher_deleted" ? subjectFor(reason) : "Paket derslerin hakkında - ARMUS",
-        packageEmailHtml(student.name, shortDisplayName(entry.teacherName), entry.lessons, entry.other),
+        reason === "teacher_deleted" ? subjectFor(reason) : "Paket derslerin hakkında | ARMUS",
+        () => packageEmailHtml(student.name, shortDisplayName(entry.teacherName), entry.lessons, entry.other),
       );
     }
 

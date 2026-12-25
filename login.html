@@ -292,14 +292,14 @@
 
   </main>
 
-  <script src="i18n.js?v=61"></script>
+  <script src="i18n.js?v=62"></script>
   <script src="/vendor/supabase-js-2.112.3.js"></script>
 
-  <script src="supabase-config.js?v=4"></script>
-  <script src="site-settings.js?v=5"></script>
+  <script src="supabase-config.js?v=5"></script>
+  <script src="site-settings.js?v=6"></script>
 
-  <script src="captcha.js?v=2"></script>
-  <script src="auth.js?v=19"></script>
+  <script src="captcha.js?v=3"></script>
+  <script src="auth.js?v=20"></script>
   <script>
 
     const nextParam = new URLSearchParams(window.location.search).get("next");
@@ -356,6 +356,14 @@
       // null here still gets them to student-dashboard below instead.
       const session = await armusGetSession().catch(() => null);
 
+      // the page that sent them here (a lesson's join link, a booking), for
+      // teachers and admins too - each page checks who may see it
+      const next = armusSafeNextUrl(new URLSearchParams(window.location.search).get("next"));
+      if (next) {
+        window.location.href = next;
+        return;
+      }
+
       if (session && session.is_admin) {
         window.location.href = "admin";
         return;
@@ -366,8 +374,7 @@
         return;
       }
 
-      const next = armusSafeNextUrl(new URLSearchParams(window.location.search).get("next"));
-      window.location.href = next || "student-dashboard";
+      window.location.href = "student-dashboard";
     });
 
   </script>

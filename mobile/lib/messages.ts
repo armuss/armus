@@ -320,12 +320,18 @@ export async function markMessagesRead(conversationId: string, myUserId: string)
 // filter DELETE events by conversation and only sends the id, so the
 // caller just drops that id if it has it. Returns the channel so the
 // caller can supabase.removeChannel(channel) when leaving the thread.
+// onUpdate's hasBody: false when the event came without the text (the
+// database leaves a long text that didn't change out of it) - keep the old
+// one. onRejoin: the connection dropped and is back; what was written
+// meanwhile isn't sent again, so read the conversation once more.
 export function subscribeToMessages(
   conversationId: string,
   onInsert: (message: Message) => void,
-  onUpdate?: (message: Message) => void,
-  onRemove?: (messageId: string) => void
+  onUpdate?: (message: Message, hasBody: boolean) => void,
+  onRemove?: (messageId: string) => void,
+  onRejoin?: () => void
 ): RealtimeChannel {
+  let joined = false;
   const filter = `conversation_id=eq.${conversationId}`;
   return supabase
     .channel(uniqueTopic(`messages-${conversationId}`))
@@ -333,13 +339,60 @@ export function subscribeToMessages(
       onInsert(mapMessageRow(payload.new))
     )
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter }, (payload) =>
-      onUpdate?.(mapMessageRow(payload.new))
+      onUpdate?.(mapMessageRow(payload.new), 'body' in payload.new)
     )
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, (payload) => {
       const removedId = (payload.old as { id?: string } | null)?.id;
       if (removedId) onRemove?.(removedId);
     })
-    .subscribe();
+    .subscribe((status) => {
+      if (status !== 'SUBSCRIBED') return;
+      if (joined) onRejoin?.();
+      joined = true;
+    });
+}
+
+// Any new message for this person, in whatever conversation (RLS lets only
+// their own through) - the Mesajlar tab reads its list again on each.
+export function subscribeToAllMessages(onMessage: () => void): RealtimeChannel {
+  let joined = false;
+  return supabase
+    .channel(uniqueTopic('messages-all'))
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => onMessage())
+    .subscribe((status) => {
+      if (status !== 'SUBSCRIBED') return;
+      if (joined) onMessage();
+      joined = true;
+    });
+}
+
+// "Bildir" on the other person's message (message_reports, migration_102.sql),
+// with the website's reasons (mesajlar.html). It goes to the ARMUS team.
+export type MessageReportReason = 'harassment' | 'spam' | 'other';
+export const MESSAGE_REPORT_REASONS: { value: MessageReportReason; label: string }[] = [
+  { value: 'harassment', label: 'Taciz / uygunsuz davranış' },
+  { value: 'spam', label: 'Spam / istenmeyen içerik' },
+  { value: 'other', label: 'Diğer' },
+];
+
+export async function reportMessage(
+  message: Message,
+  conversationId: string,
+  reporterId: string,
+  reason: MessageReportReason,
+  note: string
+): Promise<'ok' | 'already' | 'failed'> {
+  const row: Record<string, unknown> = {
+    message_id: message.id,
+    conversation_id: conversationId,
+    reporter_id: reporterId,
+    reported_user_id: message.senderId,
+    reason,
+  };
+  if (note) row.note = note;
+  const { error } = await supabase.from('message_reports').insert(row);
+  if (!error) return 'ok';
+  return error.code === '23505' ? 'already' : 'failed';
 }
 
 // Whether the current user already has a confirmed (non-cancelled) booking
@@ -366,24 +419,49 @@ export async function hasBookingWithOtherParty(
   return Boolean(data && data.length);
 }
 
-// Same heuristic the messages_block_contact_sharing DB trigger enforces
-// (enforce_no_contact_sharing) - checked client-side too so a blocked
-// message shows a clear inline reason instead of a generic send failure.
-// Word for word the website's armusMessageViolatesContactPolicy
-// (messages.js), which matches the trigger's own regex: "insta" and "imo"
-// only as whole words (so "instant", "limousine" pass), and the
-// "numaray"/"numaras" stems (so "numarayla" is caught too).
+// Same rule as the database's armus_has_contact_info (migration_145.sql),
+// which the messages_block_contact_sharing trigger enforces - checked here
+// too, so a refused message says why right away. The trigger is what counts;
+// this one only has to agree with it: stricter here, it stopped ordinary
+// messages ("14.00-15.00", "1000-1500 TL", "signal words") that the server
+// allows. Word for word the website's (messages.js).
+// No lookbehind and no \p{..}: older Safari and the app's engine lack them.
+const CONTACT_START = "(^|[^a-z0-9_çğöşüâîû])";
+const CONTACT_END = "(?![a-z0-9_çğöşüâîû])";
+const CONTACT_PATTERNS = [
+  // an email address, written out or spelled ("ali at gmail dot com")
+  "[a-z0-9._%+-]+\\s*(@|\\(at\\)|\\[at\\])\\s*[a-z0-9.-]+\\s*(\\.|\\(dot\\)|\\[dot\\])\\s*[a-z]{2,}",
+  CONTACT_START + "(gmail|hotmail|outlook|yahoo|yandex|icloud)\\s*(\\.|dot|nokta)\\s*(com|net)" + CONTACT_END,
+  CONTACT_START + "gmail('?(den|im|imden|e|de))" + CONTACT_END,
+  // a Turkish mobile number: any signs (not letters) between the groups
+  "(^|[^0-9])(\\+?\\s*9\\s*0)?[^0-9a-z]{0,4}0?[^0-9a-z]{0,4}5[0-9]{2}[^0-9a-z]{0,4}[0-9]{3}[^0-9a-z]{0,4}[0-9]{2}[^0-9a-z]{0,4}[0-9]{2}(?![0-9])",
+  // outside apps and their links, and "my number" / "my phone"
+  CONTACT_START + "(whatsapp|whatsap|watsapp|telegram|instagram|snapchat|viber|skype|discord)",
+  CONTACT_START + "(insta|wp)('?(m|im|dan|den|da|de|ya|ye|yi|dayim|deyim|mdan|imden))?" + CONTACT_END,
+  CONTACT_START + "(numaram|telefonum)",
+  CONTACT_START + "((t|wa)\\.me/|(facebook|linkedin|tiktok)\\.com/|meet\\.google\\.com|zoom\\.us)",
+].map(source => new RegExp(source));
+
 export function messageViolatesContactPolicy(text: string): boolean {
-  if (/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(text)) return true;
+  const t = String(text || "")
+    .replace(/[\u200b-\u200f\u2060\ufeff\u00ad\ufe0f\u20e3]/g, "")
+    .replace(/[０-９＠]/g, ch => (ch === "＠" ? "@" : String(ch.charCodeAt(0) - 0xff10)))
+    .replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x660))
+    .replace(/[İIı]/g, "i")
+    .replace(/%20/g, " ").replace(/%2B/g, "+").replace(/%40/g, "@")
+    .toLowerCase()
+    // full dates aren't phone numbers
+    .replace(/(^|[^0-9])[0-9]{1,2}[./-][0-9]{1,2}[./-](19|20)[0-9]{2}(?![0-9])/g, "$1 ; ")
+    .replace(/(^|[^0-9])(19|20)[0-9]{2}-[0-9]{1,2}-[0-9]{1,2}(?![0-9])/g, "$1 ; ");
+  if (CONTACT_PATTERNS.some(pattern => pattern.test(t))) return true;
 
-  // a run of 8+ digits, allowing up to 2 non-digit separators between
-  // consecutive digits - catches phone numbers written as "0532 111 22 33",
-  // "+90-532-111-22-33", etc. without flagging unrelated short numbers.
-  if (/(\d[\s\-.()]{0,2}){7,}\d/.test(text)) return true;
-
-  if (/whatsapp|telegram|instagram|\binsta\b|snapchat|\bimo\b|viber|signal|numaram|numaray|numaras|telefonum|e-?posta|eposta|gmail|hotmail|outlook/i.test(text)) return true;
-
-  return false;
+  // any other run of 10+ digits, once clock times, years and lists
+  // ("65, 70, 75") are out of it
+  const numbers = t
+    .replace(/(^|[^0-9])([01]?[0-9]|2[0-3])[.:][0-5][0-9](?![0-9])/g, "$1 ; ")
+    .replace(/(^|[^0-9])(19|20)[0-9]{2}(?![0-9])/g, "$1 ; ")
+    .replace(/,\s+/g, " ; ");
+  return /([0-9][^0-9a-z;]{0,3}){9,}[0-9]/.test(numbers);
 }
 
 // ---------- reactions (migration_139.sql) ----------

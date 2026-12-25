@@ -74,6 +74,7 @@ import { findMarketplaceTeacher } from '../../lib/teachers';
 import type { Teacher } from '../../lib/teachers-data';
 import { colors, fonts, radius } from '../../lib/theme';
 import { getLocale, useT, tr } from '../../lib/i18n';
+import { useFocusReload } from '../../lib/useFocusReload';
 
 // a real (signed-up) teacher's id - the demo teachers can't be reported (my-lessons.html)
 const isRealTeacherId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || ''));
@@ -296,11 +297,7 @@ export default function Lessons() {
 
   const disputeByBooking = new Map(disputes.filter((d) => d.bookingId).map((d) => [d.bookingId, d]));
 
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load])
-  );
+  useFocusReload(load);
 
   // "Katıl", the countdown, and which lessons are past all depend on the
   // clock: redraw every minute while the tab is open (like TeacherHome).
@@ -394,12 +391,15 @@ export default function Lessons() {
       notify(t("Saat değiştirilemedi"), result.error);
       return;
     }
+    const when = formatRescheduleSlot(pick.date, pick.time, picker.booking.teacherTimezone, picker.booking.durationMinutes);
     setPicker(null);
     notify(
       result.applied ? t("Dersin yeni saate taşındı") : t("İsteğin gönderildi"),
-      result.applied
-        ? t("Öğretmenine e-posta ile haber verildi. Ücret değişmedi.")
-        : t("Öğretmenin onaylarsa ders yeni saate taşınır. Ders başlayana kadar onaylamazsa ders eski saatinde kalır.")
+      t("Yeni saat: {0}", when) +
+        '\n' +
+        (result.applied
+          ? t("Öğretmenine e-posta ile haber verildi. Ücret değişmedi.")
+          : t("Öğretmenin onaylarsa ders yeni saate taşınır. Ders başlayana kadar onaylamazsa ders eski saatinde kalır."))
     );
     load();
   }
@@ -545,7 +545,7 @@ export default function Lessons() {
             </Text>
           </View>
           <View style={[styles.statusPill, isCancelled && styles.statusPillCancelled]}>
-            <Text style={[styles.statusText, isCancelled && styles.statusTextCancelled]}>{isCancelled ? t("İptal") : t("Tamamlandı")}</Text>
+            <Text style={[styles.statusText, isCancelled && styles.statusTextCancelled]}>{isCancelled ? t("İptal edildi") : t("Tamamlandı")}</Text>
           </View>
         </View>
         {isCancelled && <Text style={styles.cancelLine}>{cancelledLine(item)}</Text>}
@@ -853,7 +853,7 @@ export default function Lessons() {
                   <Ionicons name="close-circle-outline" size={20} color={colors.error} />
                   <Text style={[styles.sheetRowText, { color: colors.error }]}>{t("Dersi iptal et")}</Text>
                 </Pressable>
-                {sheetMoveLimit && <Text style={styles.sheetHint}>{t("Bu ders 2 kez taşındı - bir ders en fazla 2 kez taşınabilir.")}</Text>}
+                {sheetMoveLimit && <Text style={styles.sheetHint}>{t("Bu ders 2 kez taşındı; bir ders en fazla 2 kez taşınabilir.")}</Text>}
                 <Text style={styles.sheetHint}>
                   {!sheetLate
                     ? t("Derse 12 saatten fazla var: iptal edersen ders bakiyene geri eklenir. Saati değiştirirsen ders hemen yeni saate taşınır.")
@@ -906,14 +906,16 @@ export default function Lessons() {
         <ReschedulePicker
           visible
           teacher={picker.teacher}
-          timeZone={picker.booking.teacherTimezone || picker.teacher.timezone}
+          bookedZone={picker.booking.teacherTimezone || picker.teacher.timezone}
+          teacherZone={picker.teacher.timezone}
           busyTimes={picker.busy}
           current={{ date: picker.booking.date, time: picker.booking.time }}
+          minutes={picker.booking.durationMinutes}
           title={t("Dersin için yeni bir saat seç")}
           note={
             picker.late
               ? t("Derse 12 saatten az kaldı: seçtiğin saat öğretmenin onayına gönderilir. Ders başlayana kadar onaylamazsa ders eski saatinde kalır.")
-              : t("Dersin hemen yeni saate taşınır - ücret değişmez, öğretmenine e-posta ile haber verilir.")
+              : t("Dersin hemen yeni saate taşınır. Ücret değişmez, öğretmenine e-posta ile haber verilir.")
           }
           confirmLabel={picker.late ? t("Öğretmene İstek Gönder") : t("Dersi Bu Saate Taşı")}
           submitting={submittingMove}

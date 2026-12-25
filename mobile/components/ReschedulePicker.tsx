@@ -6,7 +6,9 @@ import {
   ANY_TIME_AVAILABILITY,
   DAY_NAMES,
   formatLessonWhenForViewer,
+  formatRescheduleSlot,
   localDateKey,
+  moveToZone,
   slotsForDate,
   earliestBookable,
   todayIn,
@@ -31,16 +33,21 @@ type AvailabilitySource = {
 // migration_107.sql). Mirrors reschedule.js's armusOpenReschedulePicker:
 //   - teacher: whose open hours to offer, or null for "any free time"
 //     (a teacher proposing a time of their own)
-//   - timeZone: the lesson's (teacher's) timezone - dates/times are
-//     wall-clock in it, shown in the viewer's own time
+//   - bookedZone: the zone the lesson was booked in - its own date and time
+//     (current), and the ones onConfirm gets, are wall-clock in it
+//   - teacherZone: the zone the teacher is in now - their open hours and
+//     busyTimes are wall-clock in this one. Times are shown in the viewer's
 //   - busyTimes: already taken; current: the lesson's own slot (never
 //     offered, and not blocking its neighbours)
+//   - minutes: how long the lesson is (25 for a short trial)
 export default function ReschedulePicker({
   visible,
   teacher,
-  timeZone,
+  bookedZone,
+  teacherZone,
   busyTimes,
-  current,
+  current: booked,
+  minutes,
   title,
   note,
   confirmLabel,
@@ -50,9 +57,11 @@ export default function ReschedulePicker({
 }: {
   visible: boolean;
   teacher: AvailabilitySource | null;
-  timeZone: string;
+  bookedZone: string;
+  teacherZone: string;
   busyTimes: BusyTime[];
   current: { date: string; time: string };
+  minutes: number;
   title: string;
   note: string;
   confirmLabel: string;
@@ -62,6 +71,8 @@ export default function ReschedulePicker({
 }) {
   const t = useT();
   const insets = useSafeAreaInsets();
+  const timeZone = teacherZone || bookedZone;
+  const current = moveToZone(booked.date, booked.time, bookedZone, timeZone);
   const dates = useMemo(() => {
     const today = todayIn(timeZone);
     return Array.from({ length: DAYS_SHOWN }, (_, i) => {
@@ -90,7 +101,7 @@ export default function ReschedulePicker({
   // a student moving a lesson keeps to the teacher's notice; a teacher
   // proposing a time (no teacher passed) has none
   const earliest = earliestBookable(teacher);
-  const open = slotsForDate(source, selectedDay.key, selectedDay.day, busy).filter(
+  const open = slotsForDate(source, selectedDay.key, selectedDay.day, busy, minutes).filter(
     (s) =>
       s.available &&
       !(selectedDay.key === current.date && s.time === current.time) &&
@@ -128,12 +139,16 @@ export default function ReschedulePicker({
               open.map((s) => (
                 <Pressable key={s.time} onPress={() => setTime(s.time)} style={[styles.slot, time === s.time && styles.selected]}>
                   <Text style={[styles.slotText, time === s.time && styles.selectedText]}>
-                    {formatLessonWhenForViewer({ date: selectedDay.key, time: s.time, teacherTimezone: timeZone }).timeRange}
+                    {formatLessonWhenForViewer({ date: selectedDay.key, time: s.time, teacherTimezone: timeZone, durationMinutes: minutes }).timeRange}
                   </Text>
                 </Pressable>
               ))
             )}
           </ScrollView>
+
+          {/* the days above are the teacher's; far from their zone the lesson
+              falls on the day before or after for the person reading this */}
+          {!!time && <Text style={styles.picked}>{t("Yeni saat: {0}", formatRescheduleSlot(selectedDay.key, time, timeZone, minutes))}</Text>}
 
           <View style={styles.actions}>
             <View style={{ flex: 1 }}>
@@ -144,7 +159,7 @@ export default function ReschedulePicker({
                 label={confirmLabel}
                 disabled={!time}
                 loading={submitting}
-                onPress={() => time && onConfirm({ date: selectedDay.key, time })}
+                onPress={() => time && onConfirm(moveToZone(selectedDay.key, time, timeZone, bookedZone))}
               />
             </View>
           </View>
@@ -239,6 +254,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.muted,
     paddingVertical: 12,
+  },
+  picked: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 14,
+    color: colors.ink,
+    marginTop: 12,
   },
   actions: {
     flexDirection: 'row',
