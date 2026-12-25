@@ -87,7 +87,7 @@
     <p class="intro" data-i18n="status.intro">
       ARMUS'un web sitesi, veritabanı ve rezervasyon sisteminin şu anki
       canlı durumu. Bir sorun yaşıyorsan ve aşağıda da bir sorun
-      görünüyorsa, bilgimiz var demektir - görünmüyorsa <a href="iletisim" style="color: var(--armus-gold-3);">bize yaz</a>.
+      görünüyorsa, bilgimiz var demektir. Görünmüyorsa <a href="iletisim" style="color: var(--armus-gold-3);">bize yaz</a>.
     </p>
 
     <div id="overallBanner" class="overall-banner ok">
@@ -108,7 +108,7 @@
         <div class="label" data-i18n="status.dbLabel">Veritabanı ve Rezervasyon Sistemi</div>
         <div class="detail" id="dbDetail">Kontrol ediliyor...</div>
       </div>
-      <span class="status-badge unknown" id="dbBadge">—</span>
+      <span class="status-badge unknown" id="dbBadge">-</span>
     </div>
 
     <div class="status-card">
@@ -116,7 +116,7 @@
         <div class="label" data-i18n="status.errorLabel">Genel Hata Oranı</div>
         <div class="detail" id="errorDetail">Kontrol ediliyor...</div>
       </div>
-      <span class="status-badge unknown" id="errorBadge">—</span>
+      <span class="status-badge unknown" id="errorBadge">-</span>
     </div>
 
     <div class="checked-at" id="checkedAt"></div>
@@ -138,7 +138,7 @@
 
     async function runStatusCheck() {
       document.getElementById("dbBadge").className = "status-badge unknown";
-      document.getElementById("dbBadge").textContent = "—";
+      document.getElementById("dbBadge").textContent = "-";
       document.getElementById("errorBadge").className = "status-badge unknown";
       document.getElementById("errorBadge").textContent = "—";
       document.getElementById("dbDetail").textContent = armusT("status.checking", "Kontrol ediliyor...");

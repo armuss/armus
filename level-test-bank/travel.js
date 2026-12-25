@@ -23,7 +23,7 @@ armusAddLevelTestBank("travel", {
     reading: [
       ["Museum. Open 9:00 to 17:00. Closed on Mondays. Tickets: €8.", "How much is a ticket?", "€8", "€9", "€17", "It's free."],
       ["Hotel Sunrise: free Wi-Fi, breakfast from 7 to 10, swimming pool open from 8 a.m. to 8 p.m.", "When is breakfast?", "From 7 to 10", "From 8 to 8", "All day", "At 10 only"],
-      ["Hi! I'm in Rome with my family. The weather is hot and sunny. We go to the beach every afternoon. – Ayla", "What does Ayla's family do in the afternoon?", "Go to the beach", "Visit museums", "Sleep at the hotel", "Go shopping"],
+      ["Hi! I'm in Rome with my family. The weather is hot and sunny. We go to the beach every afternoon. Ayla", "What does Ayla's family do in the afternoon?", "Go to the beach", "Visit museums", "Sleep at the hotel", "Go shopping"],
     ],
   },
   A2: {

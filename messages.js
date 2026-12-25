@@ -109,7 +109,7 @@ async function armusGetConversations() {
       // last message (this page, the nav bell, the dashboards) says so
       if (lastMessage && !lastMessage.body && !lastMessage.attachment_type) {
         lastMessage.deleted = true;
-        lastMessage.body = armusT("messages.deletedPreview", "🚫 Bu mesaj silindi");
+        lastMessage.body = armusT("messages.deletedPreview", "Bu mesaj silindi");
       }
       const unreadCount = preview ? Number(preview.unread_count) : 0;
 

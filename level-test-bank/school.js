@@ -22,7 +22,7 @@ armusAddLevelTestBank("school", {
     ],
     reading: [
       ["Timetable. Monday: Maths 9:00, English 10:00, Art 11:00. Tuesday: Science 9:00, History 10:00, Music 11:00.", "When is the English lesson?", "Monday at 10:00", "Tuesday at 10:00", "Monday at 9:00", "Tuesday at 11:00"],
-      ["Hi Mum, I'm at the library with Ece. We are studying for our test. I'll be home at 6. – Kaan", "Why is Kaan at the library?", "To study for a test", "To meet a teacher", "To buy books", "To have lunch"],
+      ["Hi Mum, I'm at the library with Ece. We are studying for our test. I'll be home at 6. Kaan", "Why is Kaan at the library?", "To study for a test", "To meet a teacher", "To buy books", "To have lunch"],
       ["School notice: There is no school tomorrow because of the snow. Stay safe and warm!", "Why is there no school tomorrow?", "Because of the snow", "Because it is a holiday", "Because the teacher is ill", "Because of a test"],
     ],
   },

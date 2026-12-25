@@ -2545,8 +2545,8 @@
         <p class="section-hint" style="margin-top: -12px;" data-i18n="admin.keyboardHint">Klavye: bekleyen başvurular arasında <kbd>j</kbd>/<kbd>k</kbd> ile gezin, <kbd>a</kbd> onayla, <kbd>r</kbd> reddet. Her yerden <kbd>Ctrl</kbd>+<kbd>K</kbd> ile hızlı ara.</p>
 
         <div id="atRiskSection" style="display: none;">
-          <h3 style="color: #b3261e;" data-i18n="admin.atRiskHeading">⚠️ Riskli öğretmenler</h3>
-          <p class="section-hint" data-i18n="admin.atRiskHint">Rezervasyonu duran, uzun süredir hiç ders almamış ya da son değerlendirmeleri düşen onaylı öğretmenler - erken müdahale için.</p>
+          <h3 style="color: #b3261e;" data-i18n="admin.atRiskHeading">Riskli öğretmenler</h3>
+          <p class="section-hint" data-i18n="admin.atRiskHint">Rezervasyonu duran, uzun süredir hiç ders almamış ya da son değerlendirmeleri düşen onaylı öğretmenler. Erken müdahale için.</p>
           <div id="atRiskList"></div>
         </div>
 
@@ -2693,7 +2693,7 @@
       <div class="panel" id="panel-errorlog">
         <h2 data-i18n="admin.navErrorLog">Hata Günlüğü</h2>
         <p class="section-hint" data-i18n="admin.errorLogHint">
-          Ziyaretçilerin cihazında yakalanan JavaScript hataları - gerçek bir
+          Ziyaretçilerin cihazında yakalanan JavaScript hataları. Gerçek bir
           APM değil, sadece tekrar eden bir hatayı fark edebilmen için. (Bu
           panel client_errors tablosu Supabase'de oluşturulduktan sonra
           dolmaya başlar.)
@@ -2741,7 +2741,7 @@
           <button class="btn btn-approve" id="addTestimonialBtn" data-i18n="admin.addBtn">Ekle</button>
 
           <div style="margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--armus-border-soft);">
-            <h4 style="font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--armus-faint); margin-bottom: 12px;" data-i18n="admin.livePreviewHeading">Canlı önizleme - ana sayfada böyle görünecek</h4>
+            <h4 style="font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--armus-faint); margin-bottom: 12px;" data-i18n="admin.livePreviewHeading">Canlı önizleme: ana sayfada böyle görünecek</h4>
             <div id="testimonialPreview" class="testimonial-preview"></div>
           </div>
         </div>
@@ -2758,8 +2758,8 @@
           kaldı" ya da "teknik sorun" bildirimleri burada listelenir. Her
           kartta iki tarafın derse ne zaman girip ne kadar kaldığı görünür.
           "Gelmedi" bildirimi geldiği an öğretmenin profili yeni öğrencilerden
-          gizlenir. Kural: öğretmen derse hiç girmediyse - öğrenci de girmemiş
-          olsa bile - gelmedi sayılır. Geç kalma (15 dk'ya kadar) uyarıdır;
+          gizlenir. Kural: öğretmen derse hiç girmediyse, öğrenci de girmemiş
+          olsa bile gelmedi sayılır. Geç kalma (15 dk'ya kadar) uyarıdır;
           öğretmen tarafındaki teknik sorunda ders 25 dk'dan az yapıldıysa
           "Doğrula" dersi öğrenciye iade eder. Uydurma bir bildirimi "Asılsız"
           ile kapat: öğrenci uyarılır, 3. asılsız bildirimde hesabı kapanır.
@@ -2848,7 +2848,7 @@
         <h2 data-i18n="admin.navWithdrawals">Para Çekme Talepleri</h2>
         <p class="section-hint" data-i18n="admin.withdrawalsHint">
           Öğretmenlerin kazançlarını IBAN'larına çekmek için gönderdiği
-          talepler. ARMUS'un otomatik bir ödeme sistemi yok - tutarı
+          talepler. ARMUS'un otomatik bir ödeme sistemi yok; tutarı
           öğretmenin gerçek kazancıyla burada elle doğrulayıp havaleyi
           kendin gönderdikten sonra "Ödendi" olarak işaretle, ya da geçersiz
           bir talebi "Reddet" ile kapat.
@@ -2981,8 +2981,7 @@
         <p class="section-hint" data-i18n="admin.fraudHint">
           Bir öğretmenle öğrencisinin aynı IP adresinden giriş yapması (ya da
           ödeme yapması) ve aynı kartın aynı öğretmenin birden fazla öğrenci
-          hesabında kullanılması - öğretmenin sahte hesapla kendine ders/yorum
-          alması olabilir. Bunlar kanıt değil, bakılması gereken işaretlerdir
+          hesabında kullanılması. Öğretmen sahte hesapla kendine ders/yorum alıyor olabilir. Bunlar kanıt değil, bakılması gereken işaretlerdir
           (aynı evde yaşayan aile üyeleri de aynı IP'yi kullanır).
         </p>
         <table id="fraudTable">
@@ -3014,15 +3013,15 @@
             <span data-i18n="admin.announcementActiveLabel">Aktif (sitede göster)</span>
           </label>
           <button class="btn btn-approve" id="saveAnnouncementBtn" data-i18n="admin.saveBtn">Kaydet</button>
-          <span id="announcementSavedNote" style="margin-left: 10px; color: #1f7a4d; font-size: 12.5px; display: none;" data-i18n="admin.savedNote">Kaydedildi ✓</span>
+          <span id="announcementSavedNote" style="margin-left: 10px; color: #1f7a4d; font-size: 12.5px; display: none;" data-i18n="admin.savedNote">Kaydedildi</span>
         </div>
       </div>
 
       <div class="panel" id="panel-demand">
         <h2 data-i18n="admin.navDemand">Talep Haritası</h2>
         <p class="section-hint" data-i18n="admin.demandHint">
-          Rezervasyonların hangi gün ve saatlerde yoğunlaştığını gösterir -
-          koyu hücreler yoğun talebi işaret eder. Yeni öğretmen ararken
+          Rezervasyonların hangi gün ve saatlerde yoğunlaştığını gösterir.
+          Koyu hücreler yoğun talebi işaret eder. Yeni öğretmen ararken
           hangi saatlere öncelik vermen gerektiğini buradan görebilirsin.
         </p>
         <div id="demandHeatmap" class="heatmap-wrap"></div>
@@ -3033,7 +3032,7 @@
         <h2 data-i18n="admin.citiesHeading">Şehirlere Göre Dağılım</h2>
         <p class="section-hint" data-i18n="admin.citiesHint">
           Öğrenci ve öğretmenlerin bildirdiği şehirlere göre dağılım. Yeni
-          kayıtlarda toplanan şehir bilgisine göre dolar - eski hesaplarda
+          kayıtlarda toplanan şehir bilgisine göre dolar; eski hesaplarda
           şehir bilgisi olmayabilir.
         </p>
         <div id="cityList" class="city-bars"></div>
@@ -3054,7 +3053,7 @@
         <div class="detail-panel">
           <div class="detail-head">
             <h3 id="detailTitle"></h3>
-            <button class="btn" id="detailCloseBtn" data-i18n="admin.closeBtn">Kapat ✕</button>
+            <button class="btn" id="detailCloseBtn" data-i18n="admin.closeBtn">Kapat</button>
           </div>
           <div id="detailBody"></div>
         </div>
@@ -3081,7 +3080,7 @@
   <script src="reviews.js?v=7"></script>
   <script src="testimonials.js?v=4"></script>
   <script src="disputes.js?v=4"></script>
-  <script src="attendance.js?v=10"></script>
+  <script src="attendance.js?v=11"></script>
   <script src="support-tickets.js?v=1"></script>
   <script src="messages.js?v=10"></script>
   <script src="site-settings.js?v=5"></script>
@@ -3205,7 +3204,7 @@
         const slots = (Array.isArray(daySlots) ? daySlots : []).map(String).sort();
         const inner = slots.length
           ? slots.map(s => `<div class="slot">${armusEscapeHtml(/^\d{2}:\d{2}$/.test(s) ? armusFormatTimeRange(s) : s)}</div>`).join("")
-          : '<div class="none">—</div>';
+          : '<div class="none">-</div>';
         return `<div class="avail-day"><div class="day-label">${label}</div>${inner}</div>`;
       }).join("");
 
@@ -3222,7 +3221,7 @@
       const list = (Array.isArray(languages) ? languages : [])
         .filter(l => l && typeof l === "object")
         .map(l => `${armusEscapeHtml(l.language)} (${armusEscapeHtml(l.level)})`);
-      return list.join(", ") || "—";
+      return list.join(", ") || "-";
     }
 
     function renderTeacherCard(user) {
@@ -3258,7 +3257,7 @@
       // migration_112.sql: 3 upheld no-shows in 30 days
       const banSuggested = !user.is_banned && user.ban_suggested_at && (Date.now() - new Date(user.ban_suggested_at).getTime()) < 30 * 86_400_000;
       if (banSuggested) {
-        statusExtraBadges += `<span class="app-badge banned">${armusT("admin.banSuggestedBadge", "⚠ Ban önerisi: 30 günde 3 gelmeme")}</span>`;
+        statusExtraBadges += `<span class="app-badge banned">${armusT("admin.banSuggestedBadge", "Ban önerisi: 30 günde 3 gelmeme")}</span>`;
       }
 
       let actions = "";
@@ -3312,11 +3311,11 @@
         <div class="app-details">
           <div>
             <h4>${armusT("admin.locationSubject", "Konum / Konu")}</h4>
-            <p>${armusEscapeHtml(user.country) || "—"} · ${armusEscapeHtml(user.subject_taught) || "—"}</p>
+            <p>${armusEscapeHtml(user.country) || "-"} · ${armusEscapeHtml(user.subject_taught) || "-"}</p>
           </div>
           <div>
             <h4>${armusT("admin.priceAvailability", "Ücret / Uygunluk")}</h4>
-            <p>₺${armusEscapeHtml(user.price ?? "—")} / 50 dk · ${armusEscapeHtml(user.availability) || "—"}</p>
+            <p>₺${armusEscapeHtml(user.price ?? "-")} / 50 dk · ${armusEscapeHtml(user.availability) || "-"}</p>
           </div>
 
           <div>
@@ -3325,14 +3324,14 @@
           </div>
           <div>
             <h4>${armusT("admin.phone", "Telefon")}</h4>
-            <p>${armusEscapeHtml(user.phone) || "—"}</p>
+            <p>${armusEscapeHtml(user.phone) || "-"}</p>
           </div>
 
           <div>
             <h4>${armusT("admin.certificate", "Sertifika")}</h4>
             <p>
               ${user.has_certificate
-                ? `${armusEscapeHtml(user.certificate_name) || "—"} (${armusEscapeHtml(user.certificate_years) || "—"})` +
+                ? `${armusEscapeHtml(user.certificate_name) || "-"} (${armusEscapeHtml(user.certificate_years) || "-"})` +
                   (armusSafeUrl(user.certificate_file_url) ? ` · <a href="${armusSafeUrl(user.certificate_file_url)}" target="_blank" rel="noopener">${armusEscapeHtml(user.certificate_file_name) || armusT("admin.file", "dosya")}</a>` : "")
                 : armusT("admin.notSpecified", "Belirtilmedi")}
             </p>
@@ -3341,14 +3340,14 @@
             <h4>${armusT("admin.education", "Eğitim")}</h4>
             <p>
               ${user.has_education
-                ? `${armusEscapeHtml(user.university) || "—"} · ${armusEscapeHtml(user.degree_type) || "—"} (${armusEscapeHtml(user.graduation_year) || "—"})<br>${armusEscapeHtml(user.specialization) || ""}`
+                ? `${armusEscapeHtml(user.university) || "-"} · ${armusEscapeHtml(user.degree_type) || "-"} (${armusEscapeHtml(user.graduation_year) || "-"})<br>${armusEscapeHtml(user.specialization) || ""}`
                 : armusT("admin.notSpecified", "Belirtilmedi")}
             </p>
           </div>
 
           <div class="app-full">
             <h4>${armusT("admin.description", "Açıklama")}</h4>
-            <p>${armusEscapeHtml(user.bio) || "—"}</p>
+            <p>${armusEscapeHtml(user.bio) || "-"}</p>
           </div>
 
           <div class="app-full">
@@ -3511,19 +3510,19 @@
       let rows = "";
 
       if (pc.title !== undefined) {
-        rows += `<div><h4>${armusT("admin.specialtyTitle", "Uzmanlık başlığı")}</h4><p>${armusEscapeHtml(user.title) || "—"} → <strong>${armusEscapeHtml(pc.title)}</strong></p></div>`;
+        rows += `<div><h4>${armusT("admin.specialtyTitle", "Uzmanlık başlığı")}</h4><p>${armusEscapeHtml(user.title) || "-"} → <strong>${armusEscapeHtml(pc.title)}</strong></p></div>`;
       }
       if (pc.price !== undefined) {
-        rows += `<div><h4>${armusT("admin.price", "Ücret")}</h4><p>₺${armusEscapeHtml(user.price ?? "—")} → <strong>₺${armusEscapeHtml(pc.price)}</strong></p></div>`;
+        rows += `<div><h4>${armusT("admin.price", "Ücret")}</h4><p>₺${armusEscapeHtml(user.price ?? "-")} → <strong>₺${armusEscapeHtml(pc.price)}</strong></p></div>`;
       }
       if (pc.availability !== undefined) {
-        rows += `<div><h4>${armusT("admin.availabilityStatus", "Uygunluk durumu")}</h4><p>${armusEscapeHtml(user.availability) || "—"} → <strong>${armusEscapeHtml(pc.availability)}</strong></p></div>`;
+        rows += `<div><h4>${armusT("admin.availabilityStatus", "Uygunluk durumu")}</h4><p>${armusEscapeHtml(user.availability) || "-"} → <strong>${armusEscapeHtml(pc.availability)}</strong></p></div>`;
       }
       if (pc.bio !== undefined) {
         rows += `<div class="app-full"><h4>${armusT("admin.description", "Açıklama")}</h4><p><strong>${armusEscapeHtml(pc.bio)}</strong></p></div>`;
       }
       if (pc.subject_taught !== undefined) {
-        rows += `<div><h4>${armusT("applyTeacher.subject", "Öğrettiğin konu")}</h4><p>${armusEscapeHtml(user.subject_taught) || "—"} → <strong>${armusEscapeHtml(pc.subject_taught)}</strong></p></div>`;
+        rows += `<div><h4>${armusT("applyTeacher.subject", "Öğrettiğin konu")}</h4><p>${armusEscapeHtml(user.subject_taught) || "-"} → <strong>${armusEscapeHtml(pc.subject_taught)}</strong></p></div>`;
       }
       if (Array.isArray(pc.languages)) {
         rows += `<div class="app-full"><h4>${armusT("teacherProfile.languages", "Diller")}</h4><p>${languagesLabel(user.languages)} → <strong>${languagesLabel(pc.languages)}</strong></p></div>`;
@@ -3622,7 +3621,7 @@
                 ? armusT("admin.creditAddedSuffix", " · ders hakkı eklendi")
                 : (b.lateCancel ? armusT("admin.lateCancelSuffix", " · son dakika iptali (ücretli)") : "")))
             : !armusBookingCancellable(b)
-              ? "—"
+              ? "-"
               : `<button class="btn btn-reject" data-cancel-booking="${b.id}">${armusT("admin.cancelBtn", "İptal Et")}</button>`;
           const tr = document.createElement("tr");
           tr.dataset.id = b.id;
@@ -3652,7 +3651,7 @@
               cancelled.refunded = result.refunded;
             }
             await armusLogAdminAction("booking_cancel", "booking", bookingId,
-              cancelled ? `${cancelled.studentName} → ${cancelled.teacherName} (${cancelled.dateLabel})${result.refunded ? armusT("admin.creditAddedSuffixDash", " - ders hakkı eklendi") : ""}` : bookingId);
+              cancelled ? `${cancelled.studentName} → ${cancelled.teacherName} (${cancelled.dateLabel})${result.refunded ? armusT("admin.creditAddedSuffixDash", ", ders hakkı eklendi") : ""}` : bookingId);
             renderAllFromState();
           } else {
             button.disabled = false;
@@ -3816,10 +3815,10 @@
     }
 
     function attachmentPreviewLabel(type) {
-      if (type === "image") return armusT("messages.photo", "📷 Fotoğraf");
-      if (type === "video") return armusT("messages.video", "🎥 Video");
-      if (type === "audio") return armusT("messages.voiceMessage", "🎤 Sesli mesaj");
-      if (type === "file") return armusT("messages.file", "📄 Belge");
+      if (type === "image") return armusT("messages.photo", "Fotoğraf");
+      if (type === "video") return armusT("messages.video", "Video");
+      if (type === "audio") return armusT("messages.voiceMessage", "Sesli mesaj");
+      if (type === "file") return armusT("messages.file", "Belge");
       return "";
     }
 
@@ -3889,7 +3888,7 @@
                 ${deletion
                   ? renderAdminMsgVersion(senderLabel, timeLabel(m.created_at), deletion.body, deletion.attachment_type)
                   : renderAdminMsgVersion(senderLabel, timeLabel(m.created_at), m.body, m.attachment_type)}
-                ${m.deleted_at ? `<span class="admin-msg-deleted-tag">🚫 ${armusT("admin.messageDeleted", "gönderen sildi")} · ${timeLabel(m.deleted_at)}</span>` : ""}
+                ${m.deleted_at ? `<span class="admin-msg-deleted-tag">${armusT("admin.messageDeleted", "gönderen sildi")} · ${timeLabel(m.deleted_at)}</span>` : ""}
                 ${m.edited_at ? `<span class="admin-msg-edited-tag">${armusT("admin.messageEdited", "düzenlendi")}</span>` : ""}
                 ${history.length ? `
                   <details class="admin-msg-history">
@@ -4094,7 +4093,7 @@
       const fullStars = avgRating === null ? 0 : Math.round(avgRating);
       document.getElementById("tileQuality").innerHTML = `
         <div class="tl">${ovIcon("star")}${armusT("admin.tileQuality", "Kalite")}${ovGo("reviews", armusT("admin.navReviews", "İncelemeler"))}</div>
-        <div class="tn">${avgRating === null ? "—" : avgRating.toLocaleString(ovLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</div>
+        <div class="tn">${avgRating === null ? "-" : avgRating.toLocaleString(ovLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</div>
         <div class="stars" aria-hidden="true">${"★".repeat(fullStars)}<span>${"★".repeat(5 - fullStars)}</span></div>
         <p class="ts">${reviews.length
           ? armusT("admin.tileReviews", "{n} değerlendirme").replace("{n}", reviews.length)
@@ -4173,7 +4172,7 @@
         <div class="tl">${ovIcon("inbox")}${armusT("admin.tileWaiting", "Bekleyenler")} · ${total}</div>
         ${shown.map(({ t, kind }) => `
           <div class="w-item">
-            <b>${armusEscapeHtml(t.name || "—")}</b>
+            <b>${armusEscapeHtml(t.name || "-")}</b>
             <small>${kind === "application"
               ? armusT("admin.waitApplication", "Öğretmen başvurusu")
               : armusT("admin.waitChange", "Profil değişikliği")} · ${ovDaysAgo(kind === "change" ? (t.pending_changes && t.pending_changes.submitted_at) : t.created_at)}</small>
@@ -4476,7 +4475,7 @@
         const label = labels[log.action] || armusEscapeHtml(log.action);
         const isEnter = log.action === "panel_enter";
         const isRights = ["admin_grant", "admin_revoke", "owner_grant", "owner_revoke"].includes(log.action);
-        const target = isEnter ? "—" : (armusEscapeHtml(log.target_label) || armusEscapeHtml(log.target_id) || "—");
+        const target = isEnter ? "-" : (armusEscapeHtml(log.target_label) || armusEscapeHtml(log.target_id) || "-");
         const device = armusDescribeDevice(log.user_agent);
 
         const tr = document.createElement("tr");
@@ -4485,7 +4484,7 @@
           <td>${armusEscapeHtml(whoName(log))}</td>
           <td>${isEnter || isRights ? `<span class="log-chip${isRights ? " rights" : ""}">${label}</span>` : label}</td>
           <td>${target}${log.details ? `<span class="log-detail">${armusEscapeHtml(log.details)}</span>` : ""}</td>
-          <td class="log-device">${armusEscapeHtml(device) || "—"}${log.ip ? `<small>${armusEscapeHtml(log.ip)}</small>` : ""}</td>
+          <td class="log-device">${armusEscapeHtml(device) || "-"}${log.ip ? `<small>${armusEscapeHtml(log.ip)}</small>` : ""}</td>
         `;
         body.appendChild(tr);
       });
@@ -4518,7 +4517,7 @@
           : "";
         tr.innerHTML = `
           <td>${armusEscapeHtml(err.message)}${stackDetail}</td>
-          <td style="max-width:220px;overflow-wrap:anywhere;">${armusEscapeHtml(err.page_url) || "—"}</td>
+          <td style="max-width:220px;overflow-wrap:anywhere;">${armusEscapeHtml(err.page_url) || "-"}</td>
           <td>${new Date(err.created_at).toLocaleString(armusGetLang() === "en" ? "en-US" : "tr-TR")}</td>
         `;
         body.appendChild(tr);
@@ -4859,7 +4858,7 @@
         card.innerHTML = `
           <div class="app-top">
             <div>
-              <div class="app-name">${icon}${armusEscapeHtml(teacherName)} - ${typeLabel}</div>
+              <div class="app-name">${icon}${armusEscapeHtml(teacherName)} · ${typeLabel}</div>
               <div class="app-email">${armusT("admin.attendanceReportedBy", "Bildiren:")} ${armusEscapeHtml(studentName)}</div>
               <span class="app-badge attendance-${r.status}">${statusLabels[r.status] || r.status}</span>
               ${r.falseReport ? `<span class="app-badge banned">${armusT("admin.attendanceFalseBadge", "Asılsız")}</span>` : ""}
@@ -5067,13 +5066,13 @@
           <td>₺${w.amount}${payableNote}</td>
           <td>${armusEscapeHtml(w.iban)}</td>
           <td>${armusEscapeHtml(w.iban_name)}</td>
-          <td>${w.note ? armusEscapeHtml(w.note) : "—"}</td>
+          <td>${w.note ? armusEscapeHtml(w.note) : "-"}</td>
           <td><span class="app-badge withdrawal-${w.status}">${statusLabels[w.status] || w.status}</span></td>
           <td>
             ${w.status === "pending" ? `
               <button class="btn btn-approve" data-withdrawal-action="${w.id}" data-new-status="paid">${armusT("admin.withdrawalMarkPaid", "Ödendi işaretle")}</button>
               <button class="btn btn-reject" data-withdrawal-action="${w.id}" data-new-status="rejected">${armusT("admin.attendanceDismiss", "Reddet")}</button>
-            ` : "—"}
+            ` : "-"}
           </td>
         `;
         body.appendChild(row);
@@ -5236,7 +5235,7 @@
 
       body.querySelectorAll("[data-resolve-teacher-report]").forEach(button => {
         button.addEventListener("click", async () => {
-          const note = prompt(armusT("admin.teacherReportResolvePrompt", "Kapatma notu (isteğe bağlı) - ne yaptın?"), "");
+          const note = prompt(armusT("admin.teacherReportResolvePrompt", "Kapatma notu (isteğe bağlı): ne yaptın?"), "");
           if (note === null) return;
           button.disabled = true;
           const updated = await armusAdminResolveTeacherReport(button.dataset.resolveTeacherReport, note.trim());
@@ -5310,7 +5309,7 @@
           <td>${armusEscapeHtml(p.teacher_name || "")}</td>
           <td>${typeLabels[p.type] || armusEscapeHtml(p.type)}${p.lesson_date ? `<br><small>${armusEscapeHtml(p.lesson_date)} ${armusEscapeHtml(p.lesson_time || "")}</small>` : ""}</td>
           <td>₺${armusEscapeHtml(String(p.price))}</td>
-          <td><small>${armusEscapeHtml(p.iyzico_payment_id || "—")}<br>${armusEscapeHtml(p.card_fingerprint || "")}</small></td>
+          <td><small>${armusEscapeHtml(p.iyzico_payment_id || "-")}<br>${armusEscapeHtml(p.card_fingerprint || "")}</small></td>
           <td>${status}${p.chargeback_note ? `<br><small>${armusEscapeHtml(p.chargeback_note)}</small>` : ""}</td>
           <td class="row-actions">
             ${!p.chargeback_at ? `<button class="btn btn-reject" data-payment-action="chargeback" data-payment-id="${p.id}">${armusT("admin.chargebackRecord", "İtiraz Geldi")}</button>` : ""}
@@ -5368,7 +5367,7 @@
         return;
       }
       const lang = armusGetLang() === "en" ? "en-US" : "tr-TR";
-      const fmt = iso => iso ? new Date(iso).toLocaleString(lang) : "—";
+      const fmt = iso => iso ? new Date(iso).toLocaleString(lang) : "-";
       const pay = data.payment || {};
       const student = data.student || {};
       // this summary goes to the bank - named, not the stored codes
@@ -5389,15 +5388,15 @@
           <td>${armusEscapeHtml(l.teacher_name || "")}</td>
           <td>${armusEscapeHtml(lessonStatuses[l.status] || l.status)}</td>
           <td>${(l.presence || []).map(p => `${p.role === "teacher" ? armusT("admin.colTeacher", "Öğretmen") : armusT("admin.colStudent", "Öğrenci")}: ${fmt(p.first_seen_at)} · ~${p.minutes} ${armusT("admin.minutesShort", "dk")}`).join("<br>") || armusT("admin.presenceNoneRecorded", "kayıt yok")}</td>
-          <td>${l.report ? `${attendanceTypeName(l.report.type)} · ${armusEscapeHtml(reportStatuses[l.report.status] || l.report.status)}` : "—"}</td>
-          <td>${l.review ? `${"★".repeat(l.review.stars)} ${armusEscapeHtml(l.review.comment || "")}` : "—"}</td>
+          <td>${l.report ? `${attendanceTypeName(l.report.type)} · ${armusEscapeHtml(reportStatuses[l.report.status] || l.report.status)}` : "-"}</td>
+          <td>${l.review ? `${"★".repeat(l.review.stars)} ${armusEscapeHtml(l.review.comment || "")}` : "-"}</td>
         </tr>
       `).join("");
       document.getElementById("detailTitle").textContent = armusT("admin.chargebackEvidenceTitle", "Ödeme itirazı kanıt özeti");
       document.getElementById("detailBody").innerHTML = `
         <div class="app-details" style="margin-bottom:16px;">
           <div><h4>${armusT("admin.colStudent", "Öğrenci")}</h4><p>${armusEscapeHtml(student.name || "")}<br>${armusEscapeHtml(student.email || "")}<br>${armusT("admin.memberSince", "Üyelik:")} ${fmt(student.created_at)}</p></div>
-          <div><h4>${armusT("admin.paymentLabel", "Ödeme")}</h4><p>₺${armusEscapeHtml(String(pay.price))} · ${armusEscapeHtml(paymentTypes[pay.type] || pay.type || "")}<br>${fmt(pay.created_at)}<br>iyzico: ${armusEscapeHtml(pay.iyzico_payment_id || "—")}<br>${armusT("admin.cardLabel", "Kart:")} ${armusEscapeHtml(pay.card_fingerprint || "—")}<br>${armusT("admin.consentLabel", "Cayma onayı:")} ${fmt(pay.withdrawal_consent_at)}</p></div>
+          <div><h4>${armusT("admin.paymentLabel", "Ödeme")}</h4><p>₺${armusEscapeHtml(String(pay.price))} · ${armusEscapeHtml(paymentTypes[pay.type] || pay.type || "")}<br>${fmt(pay.created_at)}<br>iyzico: ${armusEscapeHtml(pay.iyzico_payment_id || "-")}<br>${armusT("admin.cardLabel", "Kart:")} ${armusEscapeHtml(pay.card_fingerprint || "-")}<br>${armusT("admin.consentLabel", "Cayma onayı:")} ${fmt(pay.withdrawal_consent_at)}</p></div>
         </div>
         <table>
           <thead><tr><th>${armusT("admin.colDate", "Tarih")}</th><th>${armusT("admin.colTeacher", "Öğretmen")}</th><th>${armusT("admin.colStatus", "Durum")}</th><th>${armusT("admin.attendancePresence", "Derse kim, ne zaman girdi?")}</th><th>${armusT("admin.colReport", "Bildirim")}</th><th>${armusT("admin.colReview", "Değerlendirme")}</th></tr></thead>
@@ -5439,7 +5438,7 @@
           <td>${armusEscapeHtml(f.student_name || f.student_id)}</td>
           <td>${reasonLabels[f.reason] || armusEscapeHtml(f.reason)}</td>
           <td><small>${armusEscapeHtml(f.detail || "")}</small></td>
-          <td>${f.last_seen ? new Date(f.last_seen).toLocaleString(lang) : "—"}</td>
+          <td>${f.last_seen ? new Date(f.last_seen).toLocaleString(lang) : "-"}</td>
         `;
         body.appendChild(tr);
       });
@@ -5456,7 +5455,7 @@
     }
 
     function growthMoney(value) {
-      if (value === null || value === undefined) return "—";
+      if (value === null || value === undefined) return "-";
       return Number(value).toLocaleString(growthLocale(), { style: "currency", currency: "TRY", maximumFractionDigits: 0 });
     }
 
@@ -5467,7 +5466,7 @@
     }
 
     function growthRatio(part, whole) {
-      if (!whole) return `<span class="growth-muted">—</span>`;
+      if (!whole) return `<span class="growth-muted">-</span>`;
       return `${part} / ${whole} <small>(${growthPct(part, whole)})</small>`;
     }
 
@@ -5490,7 +5489,7 @@
 
       const cards = [
         {
-          value: growthPct(totals.converted_same, totals.trials) ?? "—",
+          value: growthPct(totals.converted_same, totals.trials) ?? "-",
           label: armusT("admin.growthConvLabel", "Deneme dersinden sonra aynı öğretmenle devam"),
           sub: totals.trials
             ? armusT("admin.growthConvSub", "{n} / {m} deneme dersi · herhangi bir öğretmenle: {any}")
@@ -5498,14 +5497,14 @@
             : armusT("admin.growthNoTrials", "Bu dönemde yapılmış deneme dersi yok"),
         },
         {
-          value: growthPct(totals.retained, totals.cohort) ?? "—",
+          value: growthPct(totals.retained, totals.cohort) ?? "-",
           label: armusT("admin.growthRetLabel", "Düzenli derse başlayıp sonraki ay da devam eden"),
           sub: totals.cohort
             ? armusT("admin.growthRetSub", "{n} / {m} öğrenci (biten aylar)").replace("{n}", totals.retained).replace("{m}", totals.cohort)
             : armusT("admin.growthNoCohort", "Henüz biten bir ay yok"),
         },
         {
-          value: costPerStudent === null ? "—" : growthMoney(costPerStudent),
+          value: costPerStudent === null ? "-" : growthMoney(costPerStudent),
           label: armusT("admin.growthCostLabel", "Ödeme yapan bir öğrenciyi getirme maliyeti"),
           sub: costPerStudent === null
             ? (Number(totals.spend) > 0
@@ -5537,7 +5536,7 @@
         <tr>
           <td>${growthMonthLabel(m.month)}</td>
           <td>${m.signups}</td>
-          <td>${m.level_tests === undefined ? `<span class="growth-muted">—</span>` : `${m.level_tests}${m.level_tests ? ` <small>(${armusT("admin.growthLevelTestAccounts", "{n} hesapta").replace("{n}", m.level_test_accounts)})</small>` : ""}`}</td>
+          <td>${m.level_tests === undefined ? `<span class="growth-muted">-</span>` : `${m.level_tests}${m.level_tests ? ` <small>(${armusT("admin.growthLevelTestAccounts", "{n} hesapta").replace("{n}", m.level_test_accounts)})</small>` : ""}`}</td>
           <td>${m.trials}</td>
           <td>${growthRatio(m.converted_same, m.trials)}</td>
           <td>${growthRatio(m.converted_any, m.trials)}</td>
@@ -5545,8 +5544,8 @@
           <td>${growthRatio(m.retained, m.cohort)}${m.cohort && !m.cohort_complete ? ` <small>· ${running}</small>` : ""}</td>
           <td>${m.new_paying}</td>
           <td>${growthMoney(m.cash_in)}</td>
-          <td>${m.spend === null ? `<span class="growth-muted">—</span>` : growthMoney(m.spend)}${m.spend_note ? `<br><small>${armusEscapeHtml(m.spend_note)}</small>` : ""}</td>
-          <td>${m.spend !== null && m.new_paying ? growthMoney(Number(m.spend) / m.new_paying) : `<span class="growth-muted">—</span>`}</td>
+          <td>${m.spend === null ? `<span class="growth-muted">-</span>` : growthMoney(m.spend)}${m.spend_note ? `<br><small>${armusEscapeHtml(m.spend_note)}</small>` : ""}</td>
+          <td>${m.spend !== null && m.new_paying ? growthMoney(Number(m.spend) / m.new_paying) : `<span class="growth-muted">-</span>`}</td>
         </tr>
       `).join("");
 
@@ -5651,7 +5650,7 @@
         const dateLabel = new Date(r.created_at).toLocaleDateString(lang);
         const deletedOriginal = r.message && r.message.deleted_at ? r.message.deleted_original : null;
         const messageBody = r.message && r.message.deleted_at
-          ? `🚫 ${armusT("admin.messageDeleted", "gönderen sildi")}: ${(deletedOriginal && deletedOriginal.body) || armusT("admin.messageReportAttachmentOnly", "(sadece ek dosya)")}`
+          ? `${armusT("admin.messageDeleted", "gönderen sildi")}: ${(deletedOriginal && deletedOriginal.body) || armusT("admin.messageReportAttachmentOnly", "(sadece ek dosya)")}`
           : (r.message && r.message.body) || armusT("admin.messageReportAttachmentOnly", "(sadece ek dosya)");
 
         const row = document.createElement("tr");
@@ -5702,7 +5701,7 @@
       const teacher = profileById.get(ticket.teacher_id);
       const teacherLabel = (teacher && teacher.name) || armusT("admin.colTeacher", "Öğretmen");
 
-      document.getElementById("detailTitle").textContent = `${ticket.subject} — ${teacherLabel}`;
+      document.getElementById("detailTitle").textContent = `${ticket.subject} · ${teacherLabel}`;
       document.getElementById("detailBody").innerHTML = `<p class="section-hint">${armusT("admin.loading", "Yükleniyor...")}</p>`;
       document.getElementById("detailOverlay").classList.add("visible");
 
@@ -5886,7 +5885,7 @@
           if (updated) {
             armusLogAdminAction("dispute_note", "dispute", id, updated.subject);
             armusAdminDisputes = armusAdminDisputes.map(x => x.id === id ? updated : x);
-            button.textContent = armusT("admin.savedNote", "Kaydedildi ✓");
+            button.textContent = armusT("admin.savedNote", "Kaydedildi");
             setTimeout(() => { button.textContent = armusT("admin.saveNote", "Notu Kaydet"); }, 1500);
           }
         });
@@ -5965,7 +5964,7 @@
             ${teacher ? `<div class="app-actions"><a class="btn" href="mesajlar?teacher=${encodeURIComponent(teacher.id)}">${armusT("admin.messageTeacher", "Öğretmene Mesaj")}</a></div>` : ""}
           </div>
           <div class="app-details">
-            <div class="app-full"><h4>${armusT("admin.testimonialQuote", "Yorum")}</h4><p>${armusEscapeHtml(r.comment) || "—"}</p></div>
+            <div class="app-full"><h4>${armusT("admin.testimonialQuote", "Yorum")}</h4><p>${armusEscapeHtml(r.comment) || "-"}</p></div>
           </div>
         </div>
       `;
@@ -6155,7 +6154,7 @@
           const teacher = armusAdminProfiles.find(p => p.id === a.teacher_id);
           // a technical-problem report used to read "Derse geç kaldı"
           const typeLabel = attendanceTypeName(a.type);
-          pushPulseEvent("alert", armusT("admin.pulseAttendanceReport", "Devamsızlık bildirimi: <strong>{teacher}</strong> - {type}")
+          pushPulseEvent("alert", armusT("admin.pulseAttendanceReport", "Devamsızlık bildirimi: <strong>{teacher}</strong> · {type}")
             .replace("{teacher}", armusEscapeHtml(teacher ? teacher.name : a.teacher_id)).replace("{type}", typeLabel));
         })
         .subscribe();
@@ -6232,7 +6231,7 @@
       const dateLabel = new Date().toLocaleDateString(ovLocale(), { weekday: "long", day: "numeric", month: "long" });
       let text = `${armusEscapeHtml(dateLabel)} · ${parts.join(", ")}.`;
       if (openDisputes > 0) {
-        text += " " + armusT("admin.digestOpenDisputes", "⚑ <strong>{n}</strong> çözülmemiş anlaşmazlık var, göz atmalısın.").replace("{n}", openDisputes);
+        text += " " + armusT("admin.digestOpenDisputes", "<strong>{n}</strong> çözülmemiş anlaşmazlık var, göz atmalısın.").replace("{n}", openDisputes);
       }
 
       el.innerHTML = text;

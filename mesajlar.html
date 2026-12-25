@@ -1661,10 +1661,10 @@
     }
 
     function attachmentPreviewLabel(type) {
-      if (type === "image") return armusT("messages.photo", "📷 Fotoğraf");
-      if (type === "video") return armusT("messages.video", "🎥 Video");
-      if (type === "audio") return armusT("messages.voiceMessage", "🎤 Sesli mesaj");
-      if (type === "file") return armusT("messages.file", "📄 Belge");
+      if (type === "image") return armusT("messages.photo", "Fotoğraf");
+      if (type === "video") return armusT("messages.video", "Video");
+      if (type === "audio") return armusT("messages.voiceMessage", "Sesli mesaj");
+      if (type === "file") return armusT("messages.file", "Belge");
       return armusT("messages.message", "Mesaj");
     }
 
@@ -1885,7 +1885,7 @@
     function buildDeletedContent(message) {
 
       const isMine = message.sender_id === currentSession.id;
-      let html = `<span class="msg-deleted-label">🚫 ${isMine
+      let html = `<span class="msg-deleted-label">${isMine
         ? armusT("messages.deletedByMe", "Bu mesajı sildin")
         : armusT("messages.deleted", "Bu mesaj silindi")}</span>`;
 

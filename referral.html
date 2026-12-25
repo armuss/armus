@@ -434,7 +434,7 @@
         })
         .catch(() => {});
 
-      // a second click inside the 2 seconds read "Kopyalandı ✓" as the
+      // a second click inside the 2 seconds read "Kopyalandı" as the
       // label to go back to, so the button stuck on it for good - always
       // go back to the real label, from the last click's timer only
       let copyResetTimer = null;
@@ -448,7 +448,7 @@
           document.execCommand("copy");
         }
         const btn = document.getElementById("referralCopyBtn");
-        btn.textContent = armusT("studentDash.referralCopied", "Kopyalandı ✓");
+        btn.textContent = armusT("studentDash.referralCopied", "Kopyalandı");
         clearTimeout(copyResetTimer);
         copyResetTimer = setTimeout(() => { btn.textContent = armusT("studentDash.referralCopy", "Kopyala"); }, 2000);
       });
