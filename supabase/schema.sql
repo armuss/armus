@@ -9371,6 +9371,26 @@ create trigger conversations_open_account
   before insert on public.conversations
   for each row execute function public.conversations_open_account();
 
+-- the chat has a block button now, and the ARMUS team writes to teachers
+-- from an ordinary conversation
+create or replace function public.blocked_students_not_admin()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if exists (select 1 from profiles where id = new.student_id and is_admin) then
+    raise exception 'cannot_block_admin: the ARMUS team cannot be blocked';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists blocked_students_not_admin on public.blocked_students;
+create trigger blocked_students_not_admin
+  before insert on public.blocked_students
+  for each row execute function public.blocked_students_not_admin();
+
 -- === 12. WHAT THE ADMIN SEES ==========================================
 -- a complaint could be filed under anyone's name, as often as one liked: the
 -- name is the account's own now, and one without a lesson names nobody else

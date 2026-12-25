@@ -36,7 +36,8 @@ async function armusBlockStudent(teacherId, studentId, reason, note) {
   if (reason === "other" && note) row.reason_note = note;
 
   const { error } = await armusSupabase.from("blocked_students").insert(row);
-  if (error) return { ok: false, cancelledCount: 0, failedCount: 0 };
+  // isAdmin: the ARMUS team can't be blocked (migration_145.sql)
+  if (error) return { ok: false, cancelledCount: 0, failedCount: 0, isAdmin: String(error.message).includes("cannot_block_admin") };
 
   return { ok: true, ...(await armusCancelFutureLessonsForBlock(teacherId, studentId)) };
 }

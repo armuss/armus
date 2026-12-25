@@ -3083,12 +3083,12 @@
   <script src="auth.js?v=20"></script>
   <script src="bookings.js?v=16"></script>
   <script src="reviews.js?v=7"></script>
-  <script src="testimonials.js?v=4"></script>
+  <script src="testimonials.js?v=5"></script>
   <script src="disputes.js?v=4"></script>
   <script src="attendance.js?v=11"></script>
-  <script src="support-tickets.js?v=1"></script>
+  <script src="support-tickets.js?v=2"></script>
   <script src="messages.js?v=11"></script>
-  <script src="site-settings.js?v=5"></script>
+  <script src="site-settings.js?v=6"></script>
   <script>
 
     const gate = document.getElementById("gate");
@@ -4372,6 +4372,8 @@
         feature_flag_on: armusT("admin.logFlagOn", "Ana sayfa bölümü açıldı"),
         feature_flag_off: armusT("admin.logFlagOff", "Ana sayfa bölümü kapatıldı"),
         db_update: armusT("admin.logDbUpdate", "Doğrudan değişiklik (veritabanı)"),
+        db_insert: armusT("admin.logDbInsert", "Doğrudan ekleme (veritabanı)"),
+        db_delete: armusT("admin.logDbDelete", "Doğrudan silme (veritabanı)"),
       };
     }
 
@@ -4401,24 +4403,28 @@
       const more = document.getElementById("logMore");
       const locale = armusGetLang() === "en" ? "en-US" : "tr-TR";
       const labels = armusLogActionLabels();
-      // The database keeps its own "db_update" row for every change an admin
+      // The database keeps its own "db_..." row for every change an admin
       // makes, next to the readable one the panel writes. Shown together,
       // each action appeared and was counted twice - so the database's row
       // is left out when the same admin's readable row for the same record
       // is there, and one without a partner stands out.
       // What the database saw change is kept on the readable row, so a row
       // that names the wrong action still shows it.
+      const fromDb = log => String(log.action).startsWith("db_");
+      // the homepage switches are one stored setting, whatever the switch
+      const twinKey = log => log.admin_id + "|"
+        + (/^site_settings?$/.test(log.target_type) ? "site_setting" : log.target_id);
       const named = new Map();
-      logs.filter(log => log.action !== "db_update").forEach(log => {
-        const key = log.admin_id + "|" + log.target_id;
+      logs.filter(log => !fromDb(log)).forEach(log => {
+        const key = twinKey(log);
         if (!named.has(key)) named.set(key, []);
         named.get(key).push(log);
       });
       const changedBy = new Map();
       const at = log => new Date(log.created_at).getTime();
       const isTwin = log => {
-        if (log.action !== "db_update") return false;
-        const partner = (named.get(log.admin_id + "|" + log.target_id) || []).find(n => Math.abs(at(n) - at(log)) <= 15000);
+        if (!fromDb(log)) return false;
+        const partner = (named.get(twinKey(log)) || []).find(n => Math.abs(at(n) - at(log)) <= 15000);
         if (partner) changedBy.set(partner.id, [changedBy.get(partner.id), log.details].filter(Boolean).join(", "));
         return Boolean(partner);
       };

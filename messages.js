@@ -390,7 +390,9 @@ async function armusUploadChatAttachment(file, conversationId) {
   const type = armusAttachmentTypeForFile(file);
   if (!type) return false;
 
-  const ext = file.name && file.name.includes(".") ? file.name.split(".").pop() : (type === "audio" ? "webm" : type === "file" ? "pdf" : "bin");
+  // letters and digits only: the database takes one plain file name
+  const ownExt = file.name && file.name.includes(".") ? file.name.split(".").pop().replace(/[^A-Za-z0-9]/g, "").slice(0, 10) : "";
+  const ext = ownExt ? ownExt : (type === "audio" ? "webm" : type === "file" ? "pdf" : "bin");
   // a PDF keeps its name in its path, after "--", so the chat can show it
   // (armusChatFileName; the app does the same, mobile/lib/chatMedia.ts)
   const suffix = type === "file" ? `--${armusSafeFileName(file.name || "")}` : "";
